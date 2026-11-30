@@ -9,7 +9,7 @@ const initialJob = {
   description: 'Viết nội dung hằng tuần.', descriptionHtml: '<p><strong>Viết nội dung hằng tuần.</strong></p>',
 };
 
-async function mockRecruiter(page: Page) {
+async function mockRecruiter(page: Page, verificationStatus = 'VERIFIED') {
   let job = { ...initialJob };
   let publications = 0;
   const submissions: Record<string, unknown>[] = [];
@@ -25,7 +25,7 @@ async function mockRecruiter(page: Page) {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
     const method = route.request().method();
     const send = (data: unknown) => route.fulfill({ json: { success: true, data } });
-    if (path === '/recruiter/company') return send({ name: 'Demo', verificationStatus: 'VERIFIED' });
+    if (path === '/recruiter/company') return send({ name: 'Demo', verificationStatus });
     if (path === `/recruiter/jobs/${id}`) return send(job);
     if (path === '/recruiter/jobs') return send([job]);
     if (path === '/jobs/draft' || (path === `/jobs/${id}` && method === 'PUT')) {
@@ -64,6 +64,12 @@ test('editor sends a fixed salary, openings, deadline, formatted text and select
   await skill.fill('Canva');
   await skill.press('Enter');
   await page.getByLabel('Loại yêu cầu · Canva').selectOption('PREFERRED');
+  await page.getByRole('button', { name: 'Xem trước bản tin' }).click();
+  const preview = page.getByRole('article', { name: 'Bản xem trước cho ứng viên' });
+  await expect(preview.getByRole('heading', { name: initialJob.title })).toBeVisible();
+  await expect(preview.getByText(initialJob.description)).toBeVisible();
+  await expect(preview.getByRole('region', { name: 'Ưu tiên' }).getByText('Canva')).toBeVisible();
+  expect(fixture.submissions).toHaveLength(0);
   await page.getByRole('button', { name: 'Đăng tin', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(fixture.submissions).toHaveLength(0);
@@ -75,6 +81,52 @@ test('editor sends a fixed salary, openings, deadline, formatted text and select
     requirements: [{ skillName: 'Canva', type: 'PREFERRED', minYearsExp: 0 }],
   });
   expect(fixture.submissions[0].descriptionHtml).toMatch(/<(b|strong)>/);
+});
+
+test('mobile editor preserves entries and keeps an unverified company in the draft flow', async ({ page }) => {
+  const fixture = await mockRecruiter(page, 'PENDING');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/recruiter/jobs/new');
+
+  const previewButton = page.getByRole('button', { name: 'Xem trước', exact: true });
+  await previewButton.click();
+  await expect(previewButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Chờ xác minh' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  const missingTitle = 'Vui lòng nhập tiêu đề vị trí tuyển dụng.';
+  await expect(page.getByRole('alert').filter({ hasText: missingTitle })).toHaveText(missingTitle);
+  await expect(page.getByRole('button', { name: 'Soạn thảo' })).toBeFocused();
+
+  const editorNav = page.getByRole('navigation', { name: 'Các phần của tin' });
+  await editorNav.getByRole('link', { name: 'Nội dung JD' }).click();
+  await expect(page).toHaveURL(/#job-content$/);
+  await page.getByLabel('Tiêu đề vị trí tuyển dụng').fill(initialJob.title);
+  await page.getByRole('textbox', { name: 'Mô tả công việc' }).fill(initialJob.description);
+  await page.getByLabel('Ngành nghề', { exact: true }).selectOption('OTHER');
+  await page.getByLabel('Lĩnh vực khác').fill('Dịch vụ chăm sóc sức khỏe');
+
+  await page.getByRole('button', { name: 'Xem trước bản tin' }).click();
+  const preview = page.getByRole('article', { name: 'Bản xem trước cho ứng viên' });
+  await expect(preview.getByText('Dịch vụ chăm sóc sức khỏe')).toBeVisible();
+  expect(await preview.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(await preview.evaluate(node => node.clientWidth));
+  expect(fixture.submissions).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Quay lại soạn thảo' }).click();
+  await expect(page.getByLabel('Tiêu đề vị trí tuyển dụng')).toHaveValue(initialJob.title);
+  await expect(page.getByRole('textbox', { name: 'Mô tả công việc' })).toHaveText(initialJob.description);
+  await page.getByRole('button', { name: 'Quay lại Quản lý bài đăng' }).click();
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Rời trình chỉnh sửa?');
+  await page.getByRole('dialog').getByRole('button', { name: 'Quay lại' }).click();
+  await expect(page.getByLabel('Lĩnh vực khác')).toHaveValue('Dịch vụ chăm sóc sức khỏe');
+
+  await previewButton.click();
+  await page.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  await expect.poll(() => fixture.submissions.length).toBe(1);
+  expect(fixture.submissions[0]).toMatchObject({
+    title: initialJob.title, industry: 'OTHER', industryOther: 'Dịch vụ chăm sóc sức khỏe',
+    description: initialJob.description,
+  });
+  expect(fixture.publications()).toBe(0);
 });
 
 test('draft keeps buttons below its long title and confirms publish and close', async ({ page }) => {
