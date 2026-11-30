@@ -180,6 +180,7 @@ public class CandidateRankingAndRecruiterDecisionIntegrationTest {
     @Test
     void standardRecruiterRankingDoesNotLeakScores() {
         myCompany.setRecruiterPlan("STANDARD");
+        mr1.setStatus("PGVECTOR_READY");
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiter));
         when(jobRepository.findById(job.getId())).thenReturn(Optional.of(job));
         when(candidateRankingService.getRankedCandidatesForJob(job.getId(), null)).thenReturn(List.of(mr1));
@@ -189,6 +190,11 @@ public class CandidateRankingAndRecruiterDecisionIntegrationTest {
         ApplicationResponse response = applicationService.getRankedApplicationsForJob(recruiterUser, job.getId(), null).get(0);
         assertNull(response.getMatchScore());
         assertEquals("PHU_HOP", response.getMatchClassification());
+
+        mr1.setStatus("FALLBACK_USED");
+        var provisional = applicationService.getRankedApplicationsForJob(recruiterUser, job.getId(), null).get(0);
+        assertNull(provisional.getMatchScore());
+        assertEquals("CHUA_KHA_DUNG", provisional.getMatchClassification());
     }
 
     @Test

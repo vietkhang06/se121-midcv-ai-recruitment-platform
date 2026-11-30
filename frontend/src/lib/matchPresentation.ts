@@ -12,6 +12,21 @@ export function matchPresentation(input: ScoreInput): { phase: MatchPhase; score
   return { phase: 'UNAVAILABLE', score: null };
 }
 
+const ACTIVE_AI_STATES = new Set(['AI_WAITING_DISPATCH', 'AI_QUEUED', 'AI_RUNNING', 'AI_RETRYING']);
+const TERMINAL_AI_STATES = new Set([
+  'CONSENT_NOT_GIVEN', 'PACKAGE_NOT_ELIGIBLE', 'AI_FAILED', 'AI_VECTOR_FAILED', 'AI_CANCELLED',
+]);
+
+export function shouldRefreshApplicationMatch(
+  consent: boolean | null | undefined,
+  processing: string | null | undefined,
+  calculation: string | null | undefined,
+): boolean {
+  if (consent !== true || TERMINAL_AI_STATES.has(processing ?? '')) return false;
+  return ACTIVE_AI_STATES.has(processing ?? '')
+    || calculation === 'PENDING_VECTOR' || calculation === 'STALE_POLICY';
+}
+
 export const matchPhaseLabels: Record<MatchPhase, readonly [string, string]> = {
   FINAL: ['Đã chấm', 'Scored'],
   PROVISIONAL: ['Điểm tạm', 'Provisional score'],

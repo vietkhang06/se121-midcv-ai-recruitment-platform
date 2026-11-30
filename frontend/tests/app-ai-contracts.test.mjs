@@ -157,3 +157,21 @@ test('APP-AI-07 unavailable and processing states never fabricate a score', () =
   assert.deepEqual(matchPresentation({ matchStatus: 'PGVECTOR_READY', matchScore: 0 }), { phase: 'FINAL', score: 0 });
   assert.deepEqual(matchPresentation({ matchStatus: 'PGVECTOR_READY', matchScore: 90, aiAnalysisConsent: false }), { phase: 'DECLINED', score: null });
 });
+
+
+test('auto refresh follows only consented, active matching states', async () => {
+  const { shouldRefreshApplicationMatch: watch } = await import(scoreUrl);
+  for (const state of ['AI_WAITING_DISPATCH', 'AI_QUEUED', 'AI_RUNNING', 'AI_RETRYING']) {
+    assert.equal(watch(true, state, null), true);
+  }
+  assert.equal(watch(true, 'PENDING_VECTOR', 'PENDING_VECTOR'), true);
+  assert.equal(watch(true, null, 'STALE_POLICY'), true);
+  assert.equal(watch(true, null, null), false);
+  assert.equal(watch(true, 'FALLBACK_USED', 'FALLBACK_USED'), false);
+  assert.equal(watch(true, 'PGVECTOR_READY', 'PGVECTOR_READY'), false);
+  for (const terminal of ['PACKAGE_NOT_ELIGIBLE', 'AI_FAILED', 'AI_VECTOR_FAILED', 'AI_CANCELLED']) {
+    assert.equal(watch(true, terminal, 'PENDING_VECTOR'), false);
+  }
+  assert.equal(watch(false, 'AI_RUNNING', null), false);
+  assert.equal(watch(undefined, 'AI_RUNNING', null), false);
+});

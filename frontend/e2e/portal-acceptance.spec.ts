@@ -163,3 +163,31 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: 'Yêu cầu sửa', exact: true })).toBeFocused();
   });
 }
+
+
+test('candidate application refreshes the score without reloading unchanged history', async ({ page }) => {
+  await seed(page, 'CANDIDATE', 'light');
+  let ready = false;
+  let historyReads = 0;
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const send = (data: unknown) => route.fulfill({ json: { data } });
+    if (path.endsWith('/candidate/applications/app')) return send({
+      ...app, aiConsent: true, matchScore: ready ? 77 : null,
+      matchStatus: ready ? 'PGVECTOR_READY' : 'PENDING_VECTOR',
+      aiProcessingStatus: ready ? 'PGVECTOR_READY' : 'AI_QUEUED',
+      skillGapAvailable: false,
+    });
+    if (path.endsWith('/app/history')) {
+      historyReads += 1;
+      return send({ items: [], page: 0, hasNext: false });
+    }
+    return send([]);
+  });
+  await page.goto('/candidate/applications/app');
+  await expect(page.getByText('Kết quả sẽ tự cập nhật.')).toBeVisible();
+  await expect(page.getByText('77,0%')).toHaveCount(0);
+  ready = true;
+  await expect(page.getByText(/Đã chấm · 77,0%/)).toBeVisible({ timeout: 8000 });
+  expect(historyReads).toBe(1);
+});

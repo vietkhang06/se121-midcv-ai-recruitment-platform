@@ -3,13 +3,19 @@ package com.platform.recruitment;
 import com.platform.recruitment.admin.repository.*;
 import com.platform.recruitment.admin.service.*;
 import com.platform.recruitment.ai.AiClient;
+import com.platform.recruitment.application.Application;
 import com.platform.recruitment.application.ApplicationRepository;
+import com.platform.recruitment.candidate.CandidateProfile;
 import com.platform.recruitment.candidate.CandidateProfileRepository;
 import com.platform.recruitment.company.*;
 import com.platform.recruitment.cv.CVRepository;
 import com.platform.recruitment.job.*;
+import com.platform.recruitment.matching.CandidateRankingService;
+import com.platform.recruitment.matching.MatchResult;
+import com.platform.recruitment.matching.MatchResultRepository;
 import com.platform.recruitment.taxonomy.TaxonomyService;
 import com.platform.recruitment.user.*;
+import java.math.BigDecimal;
 import java.util.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
@@ -34,10 +40,12 @@ import static org.mockito.Mockito.*;
 @ContextConfiguration(classes=BusinessRepositoryIntegrationTest.ConfigurationForTest.class)
 class BusinessRepositoryIntegrationTest {
     @Configuration @EnableAutoConfiguration
-    @EntityScan(basePackageClasses={User.class,Company.class,Job.class})
-    @EnableJpaRepositories(basePackageClasses={UserRepository.class,JobRepository.class})
+    @EntityScan("com.platform.recruitment")
+    @EnableJpaRepositories(basePackageClasses={UserRepository.class,JobRepository.class,MatchResultRepository.class})
     static class ConfigurationForTest {}
     @Autowired JobRepository jobs; @Autowired UserRepository users; @Autowired EntityManager em;
+    @Autowired MatchResultRepository matches;
+
     Company company(String name,CompanyOperationalStatus status) {
         Company c=Company.builder().name(name).verificationStatus(CompanyVerification.VERIFIED).operationalStatus(status).build();em.persist(c);return c;
     }
@@ -61,6 +69,55 @@ class BusinessRepositoryIntegrationTest {
         var j=job(company("JD fixture",CompanyOperationalStatus.ACTIVE),"JD",JobStatus.DRAFT);UUID id=j.getId();em.clear();
         assertEquals(List.of("Maintain REST APIs"),jobs.findById(id).orElseThrow().getResponsibilities());
     }
+    @Test void rankingPagesPreserveEligibilityPriorityAndStableGlobalRanks() {
+        var company = company("Ranking fixture", CompanyOperationalStatus.ACTIVE);
+        var job = job(company, "Ranked JD", JobStatus.PUBLISHED);
+        var otherJob = job(company, "Other JD", JobStatus.PUBLISHED);
+
+        recordMatch(job, "Required complete", "PGVECTOR_READY", 80, 0, true, true);
+        recordMatch(job, "Required missing", "PGVECTOR_READY", 90, 1, true, true);
+        recordMatch(job, "Provisional", "PENDING_VECTOR", 99, 0, true, true);
+        recordMatch(job, "Legacy", null, 70, 1, null, false);
+        recordMatch(job, "Stale", "STALE_POLICY", 100, 0, true, true);
+        recordMatch(job, "Insufficient", "INSUFFICIENT_DATA", 100, 0, true, true);
+        recordMatch(job, "Non-consent", "PGVECTOR_READY", 100, 0, true, false);
+        recordMatch(job, "Non-eligible", "PGVECTOR_READY", 100, 0, false, true);
+        recordMatch(otherJob, "Another job", "PGVECTOR_READY", 100, 0, true, true);
+        em.flush();
+        em.clear();
+
+        var service = new CandidateRankingService(matches);
+        var page = service.getRankedCandidatesPage(job.getId(), null, 1, 2, null, null);
+        assertEquals(4, page.getTotalElements());
+        assertEquals(2, page.getTotalPages());
+        assertEquals(List.of("Provisional", "Legacy"),
+                page.getContent().stream().map(entry -> entry.getCandidateName()).toList());
+        assertEquals(List.of(3, 4), page.getContent().stream().map(entry -> entry.getRank()).toList());
+        var firstPage = service.getRankedCandidatesPage(job.getId(), null, 0, 2, null, null);
+        assertEquals(List.of("Required complete", "Required missing"),
+                firstPage.getContent().stream().map(entry -> entry.getCandidateName()).toList());
+        var filtered = service.getRankedCandidatesPage(job.getId(), BigDecimal.valueOf(85), 0, 10, null, null);
+        assertEquals(List.of("Required missing", "Provisional"),
+                filtered.getContent().stream().map(entry -> entry.getCandidateName()).toList());
+        assertTrue(service.getRankedCandidatesPage(job.getId(), null, 10, 2, null, null).getContent().isEmpty());
+    }
+
+    private void recordMatch(Job job, String name, String status, int score, int missing,
+                             Boolean eligible, boolean consent) {
+        User user = User.builder().email(UUID.randomUUID() + "@ranking.example.invalid")
+                .passwordHash("fixture").role(Role.CANDIDATE).build();
+        em.persist(user);
+        var candidate = CandidateProfile.builder().user(user).fullName(name).build();
+        em.persist(candidate);
+        var application = Application.builder().job(job).candidate(candidate)
+                .aiAnalysisConsent(consent).aiConsentVersion(eligible == null ? null : "quick-apply-v1")
+                .aiScoringEligibleSnapshot(eligible).build();
+        em.persist(application);
+        em.persist(MatchResult.builder().application(application).status(status)
+                .coreScore(BigDecimal.valueOf(score)).overallScore(BigDecimal.valueOf(score))
+                .requiredSkillsMissing(missing).build());
+    }
+
     @Test void adminUserFiltersUseOneServerPageAndExactAccountStatus() {
         for(Role role:List.of(Role.CANDIDATE,Role.HR,Role.ADMIN)){
             User u=User.builder().email(role.name().toLowerCase()+"@filter.example.invalid").passwordHash("fixture").role(role).build();

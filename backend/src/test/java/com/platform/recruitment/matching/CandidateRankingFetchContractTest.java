@@ -6,6 +6,8 @@ import com.platform.recruitment.candidate.CandidateProfile;
 import com.platform.recruitment.user.Role;
 import com.platform.recruitment.user.User;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
@@ -37,19 +39,22 @@ class CandidateRankingFetchContractTest {
                 MatchResultRepository.class.getClassLoader(),
                 new Class<?>[]{MatchResultRepository.class},
                 (proxy, method, args) -> {
-                    if (method.getName().equals("findByApplicationJobIdWithCandidate")) {
+                    if (method.getName().equals("findRankedPage")) {
                         fetchQueryCalled[0] = true;
-                        return List.of(result);
+                        assertEquals(PageRequest.of(1, 2), args[2]);
+                        return new PageImpl<>(List.of(result), PageRequest.of(1, 2), 3);
                     }
                     throw new UnsupportedOperationException("Unexpected repository call: " + method.getName());
                 });
 
         var page = new CandidateRankingService(repository)
-                .getRankedCandidatesPage(jobId, null, 0, 20, null, null);
+                .getRankedCandidatesPage(jobId, null, 1, 2, null, null);
         String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(page);
 
         assertTrue(fetchQueryCalled[0]);
         assertEquals(1, page.getContent().size());
+        assertEquals(3, page.getTotalElements());
+        assertEquals(3, page.getContent().getFirst().getRank());
         assertEquals("Synthetic Candidate", page.getContent().get(0).getCandidateName());
         assertTrue(json.contains("overallScore"));
         assertFalse(json.contains("\"application\""));

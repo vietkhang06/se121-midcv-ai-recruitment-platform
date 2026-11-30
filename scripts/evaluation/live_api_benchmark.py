@@ -11,9 +11,9 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
-import statistics
 import sys
 import time
 from urllib.error import HTTPError, URLError
@@ -25,7 +25,6 @@ def percentile(values: list[float], p: int) -> float | None:
     if not values:
         return None
     ordered = sorted(values)
-    import math
     index = max(0, math.ceil(len(ordered) * p / 100) - 1)
     return round(ordered[index], 3)
 
@@ -66,6 +65,12 @@ def measure(url: str, concurrency: int, count: int, timeout: float, token: str |
     }
 
 
+def meets_thresholds(result: dict, max_p95: float | None, max_error_rate: float) -> bool:
+    p95 = result["p95_ms"]
+    return (p95 is not None and result["failures"] / result["requests"] <= max_error_rate
+            and (max_p95 is None or p95 <= max_p95))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True, help="Real deployed GET endpoint")
@@ -73,6 +78,11 @@ def main() -> int:
     parser.add_argument("--concurrency", type=int, nargs="+", default=[5, 10, 20])
     parser.add_argument("--requests-per-level", type=int, default=40)
     parser.add_argument("--timeout", type=float, default=15.0)
+    parser.add_argument("--warmup-requests", type=int, default=0, help="Unmeasured requests before each concurrency level")
+    parser.add_argument("--trials", type=int, default=1, help="Measured repeats per concurrency level")
+    parser.add_argument("--deployment-revision", help="Commit or image tag of the tested deployment")
+    parser.add_argument("--max-p95-ms", type=float, help="Optional maximum p95 per measured trial")
+    parser.add_argument("--max-error-rate", type=float, default=0, help="Maximum error rate per trial, from 0 to 1")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     u = urlsplit(args.url)
@@ -80,24 +90,42 @@ def main() -> int:
         parser.error("--url must be an HTTP(S) endpoint without credentials")
     if args.requests_per_level < 1 or any(x < 1 or x > 100 for x in args.concurrency):
         parser.error("requests-per-level must be positive; concurrency must be 1..100")
-    if args.timeout <= 0:
-        parser.error("timeout must be positive")
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("timeout must be finite and positive")
+    if not 0 <= args.warmup_requests <= 1000 or not 1 <= args.trials <= 20:
+        parser.error("warmup-requests must be 0..1000 and trials must be 1..20")
+    if args.max_p95_ms is not None and (not math.isfinite(args.max_p95_ms) or args.max_p95_ms <= 0):
+        parser.error("max-p95-ms must be finite and positive")
+    if not 0 <= args.max_error_rate <= 1:
+        parser.error("max-error-rate must be between 0 and 1")
     token = os.environ.get(args.token_env)
     # Do not log the query string: it may contain sensitive tokens.
     safe_url = urlunsplit((u.scheme, u.netloc, u.path, "", ""))
     output = {
         "mode": "REAL_HTTP_NO_MOCK", "kind": "ENDPOINT_ONLY_NOT_FULL_PIPELINE",
         "recorded_at": datetime.now(timezone.utc).isoformat(), "endpoint": safe_url,
-        "python_version": sys.version.split()[0], "results": [],
+        "python_version": sys.version.split()[0], "deployment_revision": args.deployment_revision,
+        "settings": {
+            "concurrency": args.concurrency, "requests_per_level": args.requests_per_level,
+            "warmup_requests": args.warmup_requests, "trials": args.trials, "timeout_seconds": args.timeout,
+            "max_p95_ms": args.max_p95_ms, "max_error_rate": args.max_error_rate,
+        },
+        "warmup": [], "results": [],
     }
     for level in args.concurrency:
-        result = measure(args.url, level, args.requests_per_level, args.timeout, token)
-        output["results"].append(result)
-        print(f"concurrency={level} success={result['successes']}/{result['requests']} p95_ms={result['p95_ms']} error_rate={result['error_rate']}")
+        if args.warmup_requests:
+            output["warmup"].append(measure(args.url, level, args.warmup_requests, args.timeout, token))
+        for trial in range(1, args.trials + 1):
+            result = measure(args.url, level, args.requests_per_level, args.timeout, token)
+            result["trial"] = trial
+            result["passed"] = meets_thresholds(result, args.max_p95_ms, args.max_error_rate)
+            output["results"].append(result)
+            print(f"concurrency={level} trial={trial} success={result['successes']}/{result['requests']} "
+                  f"p95_ms={result['p95_ms']} error_rate={result['error_rate']} passed={result['passed']}")
     target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return 0 if all(x["failures"] == 0 for x in output["results"]) else 1
+    return 0 if all(x["passed"] for x in output["results"]) else 1
 
 
 if __name__ == "__main__":

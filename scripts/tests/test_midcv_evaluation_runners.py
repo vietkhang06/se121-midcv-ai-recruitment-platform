@@ -63,3 +63,27 @@ def test_binary_metrics_use_declared_threshold_and_real_labels():
 def test_invalid_k_rejected_at_library_boundary():
     with pytest.raises(ValueError, match='positive integer'):
         ranking.evaluate([], [], 0)
+
+
+def test_benchmark_threshold_uses_actual_error_ratio_and_requires_success():
+    values = {"p95_ms": 11.0, "failures": 1, "requests": 3}
+    assert not benchmark.meets_thresholds(values, 12, 0.3333)
+    assert not benchmark.meets_thresholds(values, 10, 0.34)
+    assert benchmark.meets_thresholds(values, 11, 0.34)
+    assert not benchmark.meets_thresholds({"p95_ms": None, "failures": 3, "requests": 3}, None, 1)
+
+
+def test_rejects_mixed_policies_within_a_case():
+    labels = [
+        dict(case_id="jd", candidate_id=x, relevance=grade, dataset_version="v1", annotator="reviewer")
+        for x, grade in [("a", 3), ("b", 0)]
+    ]
+    predictions = [
+        dict(case_id="jd", candidate_id=x, score=80, rank=rank, method="HYBRID",
+             source="BACKEND_API", policy_version=version)
+        for x, rank, version in [("a", 1, "v1"), ("b", 2, "v2")]
+    ]
+    with pytest.raises(ValueError, match="Mixed scoring policy versions"):
+        ranking.evaluate(predictions, labels, 2)
+    predictions[1]["policy_version"] = "v1"
+    assert ranking.evaluate(predictions, labels, 2)["methods"]["HYBRID"]["by_case"][0]["policy_version"] == "v1"
