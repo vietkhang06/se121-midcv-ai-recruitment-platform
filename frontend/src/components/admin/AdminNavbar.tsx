@@ -10,6 +10,7 @@ import {
   Building2,
   Users,
   ShieldAlert,
+  ReceiptText,
   Tags,
   History,
   Globe,
@@ -101,6 +102,18 @@ export const AdminNavbar: React.FC = () => {
             >
               <Users className="w-3.5 h-3.5 text-indigo-400" />
               <span>{locale === 'vi' ? 'Người Dùng' : 'Users'}</span>
+            </Link>
+
+            <Link
+              href="/admin/billing"
+              className={`px-2.5 py-1.5 rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isActive('/admin/billing')
+                  ? 'bg-indigo-600 text-white font-bold shadow-xs'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+              }`}
+            >
+              <ReceiptText className="w-3.5 h-3.5 text-indigo-400" />
+              <span>{locale === 'vi' ? 'Giao dịch' : 'Billing'}</span>
             </Link>
 
             <Link
@@ -246,6 +259,19 @@ export const AdminNavbar: React.FC = () => {
               >
                 <Users className="w-4 h-4 text-indigo-400" />
                 <span>{locale === 'vi' ? 'Quản lý Người Dùng' : 'User Management'}</span>
+              </Link>
+
+              <Link
+                href="/admin/billing"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition ${
+                  isActive('/admin/billing')
+                    ? 'bg-indigo-600 text-white font-bold'
+                    : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                <ReceiptText className="w-4 h-4 text-indigo-400" />
+                <span>{locale === 'vi' ? 'Giao dịch gói tài khoản' : 'Plan transactions'}</span>
               </Link>
 
               <Link

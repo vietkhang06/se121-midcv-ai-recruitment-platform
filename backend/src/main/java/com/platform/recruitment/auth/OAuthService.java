@@ -102,15 +102,37 @@ public class OAuthService {
         String hash = sha256(stateValue); Instant now = Instant.now();
         OAuthLoginState row = states.findById(hash).orElseThrow(() -> failure("invalid_state", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."));
         if (!stateConsumer.consume(hash, provider, now)) throw failure("invalid_state", "Phiên đăng nhập đã hết hạn hoặc đã được sử dụng.");
-        if (!blank(providerError)) throw failure("cancelled", "Đăng nhập đã bị hủy hoặc nhà cung cấp từ chối yêu cầu.");
-        if (blank(code)) throw failure("invalid_callback", "Phản hồi đăng nhập thiếu mã xác thực.");
-        if (row.getLinkUser() != null && (row.getLinkUser().isDeactivated() || row.getLinkUser().isSuspended())) throw failure("account_disabled", "Tài khoản MidCV hiện không thể liên kết.");
-        Identity identity = provider.equals("google") ? googleIdentity(code, row) : provider.equals("github") ? githubIdentity(code, row) : linkedinIdentity(code, row);
+        if (!blank(providerError)) {
+            if (row.getLinkUser() != null) {
+                return new CallbackResult(row.getReturnTo(), null, true, false, provider, "cancelled");
+            }
+            throw failure("cancelled", "Đăng nhập đã bị hủy hoặc nhà cung cấp từ chối yêu cầu.");
+        }
+        if (blank(code)) {
+            if (row.getLinkUser() != null) {
+                return new CallbackResult(row.getReturnTo(), null, true, false, provider, "invalid_callback");
+            }
+            throw failure("invalid_callback", "Phản hồi đăng nhập thiếu mã xác thực.");
+        }
+        if (row.getLinkUser() != null && (row.getLinkUser().isDeactivated() || row.getLinkUser().isSuspended())) {
+            return new CallbackResult(row.getReturnTo(), null, true, false, provider, "account_disabled");
+        }
+        Identity identity;
+        try {
+            identity = provider.equals("google") ? googleIdentity(code, row) : provider.equals("github") ? githubIdentity(code, row) : linkedinIdentity(code, row);
+        } catch (OAuthFlowException ex) {
+            if (row.getLinkUser() != null) {
+                return new CallbackResult(row.getReturnTo(), null, true, false, provider, ex.getReason());
+            }
+            throw ex;
+        }
         Optional<OAuthAccount> linked = accounts.findByProviderAndProviderSubject(provider, identity.subject());
         if (row.getLinkUser() != null) {
-            if (linked.isPresent() && !linked.get().getUser().getId().equals(row.getLinkUser().getId())) throw failure("account_conflict", "Tài khoản nhà cung cấp này đã được liên kết với tài khoản MidCV khác.");
+            if (linked.isPresent() && !linked.get().getUser().getId().equals(row.getLinkUser().getId())) {
+                return new CallbackResult(row.getReturnTo(), null, true, false, provider, "account_conflict");
+            }
             if (linked.isEmpty()) { OAuthAccount account = new OAuthAccount(); account.setProvider(provider); account.setProviderSubject(identity.subject()); account.setProviderEmail(identity.email()); account.setProviderLogin(identity.login()); account.setUser(row.getLinkUser()); accounts.save(account); }
-            return new CallbackResult(row.getReturnTo(), null, true, false, provider);
+            return new CallbackResult(row.getReturnTo(), null, true, false, provider, null);
         }
         User user;
         if (linked.isPresent()) {
@@ -121,7 +143,7 @@ public class OAuthService {
             if (blank(identity.email())) {
                 String pendingTicket = randomToken(32);
                 OAuthPendingRegistration pending = new OAuthPendingRegistration(); pending.setTicketHash(sha256(pendingTicket)); pending.setProvider(provider); pending.setProviderSubject(identity.subject()); pending.setProviderLogin(identity.login()); pending.setDisplayName(nonBlank(identity.name(), identity.login())); pending.setExpiresAt(now.plusSeconds(600)); pendingRegistrations.save(pending);
-                return new CallbackResult("/candidate", pendingTicket, false, true, provider);
+                return new CallbackResult("/candidate", pendingTicket, false, true, provider, null);
             }
             String email = identity.email().trim().toLowerCase(Locale.ROOT);
             if (users.existsByEmail(email)) throw failure("account_conflict", "Email này đã có tài khoản MidCV. Hãy đăng nhập bằng phương thức hiện có rồi liên kết nhà cung cấp trong hồ sơ tài khoản.");
@@ -132,7 +154,7 @@ public class OAuthService {
         }
         String ticket = randomToken(32);
         OAuthLoginTicket loginTicket = new OAuthLoginTicket(); loginTicket.setTicketHash(sha256(ticket)); loginTicket.setUser(user); loginTicket.setExpiresAt(now.plusSeconds(60)); tickets.save(loginTicket);
-        return new CallbackResult(row.getReturnTo(), ticket, false, false, provider);
+        return new CallbackResult(row.getReturnTo(), ticket, false, false, provider, null);
     }
 
     @Transactional
@@ -263,8 +285,21 @@ public class OAuthService {
     private static String providerName(String value) { if ("google".equalsIgnoreCase(value) || "github".equalsIgnoreCase(value) || "linkedin".equalsIgnoreCase(value)) return value.toLowerCase(Locale.ROOT); throw failure("unsupported_provider", "Nhà cung cấp đăng nhập không được hỗ trợ."); }
     private String callback(String provider) { return backendBaseUrl.replaceAll("/+$", "") + "/api/v1/auth/oauth/" + provider + "/callback"; }
     private String validateReturnTo(String path) { if (blank(path)) return "/candidate"; try { URI uri = URI.create(path); if (!path.startsWith("/") || path.startsWith("//") || path.contains("\\") || uri.isAbsolute() || uri.getHost() != null || path.chars().anyMatch(Character::isISOControl)) return "/candidate"; return uri.toString(); } catch (Exception e) { return "/candidate"; } }
-    private String frontendRedirect(String returnTo, String ticket, boolean linked, boolean completionRequired, String provider) { String origin = frontendUrl.replaceAll("/+$", ""); String path = linked ? returnTo : (completionRequired ? "/oauth/complete" : "/oauth/callback"); String query = linked ? (path.contains("?") ? "&" : "?") + "linked=1&provider=" + enc(provider) : "?ticket=" + enc(ticket) + "&next=" + enc(returnTo); return origin + path + query; }
-    public String redirectFor(CallbackResult result) { return frontendRedirect(result.returnTo(), result.ticket(), result.linked(), result.completionRequired(), result.provider()); }
+    private String frontendRedirect(String returnTo, String ticket, boolean linked, boolean completionRequired, String provider, String linkErrorReason) {
+        String origin = frontendUrl.replaceAll("/+$", "");
+        String path = linked ? returnTo : (completionRequired ? "/oauth/complete" : "/oauth/callback");
+        String query;
+        if (linked) {
+            String sep = path.contains("?") ? "&" : "?";
+            query = blank(linkErrorReason)
+                    ? sep + "linked=1&provider=" + enc(provider)
+                    : sep + "linkError=1&provider=" + enc(provider) + "&reason=" + enc(linkErrorReason);
+        } else {
+            query = "?ticket=" + enc(ticket) + "&next=" + enc(returnTo);
+        }
+        return origin + path + query;
+    }
+    public String redirectFor(CallbackResult result) { return frontendRedirect(result.returnTo(), result.ticket(), result.linked(), result.completionRequired(), result.provider(), result.linkErrorReason()); }
     private static String randomToken(int bytes) { byte[] data = new byte[bytes]; new java.security.SecureRandom().nextBytes(data); return B64URL.encodeToString(data); }
     private static String sha256(String value) { return HexFormat.of().formatHex(sha256Bytes(value)); }
     private static byte[] sha256Bytes(String value) { return sha256Bytes(value.getBytes(StandardCharsets.UTF_8)); }
@@ -290,6 +325,30 @@ public class OAuthService {
         result.put("scanScope", "PUBLIC_PROFILE_ONLY");
         return result;
     }
-    public record CallbackResult(String returnTo, String ticket, boolean linked, boolean completionRequired, String provider) {}
+    public Map<String, Object> connections(UUID userId) {
+        List<OAuthAccount> linkedAccounts = accounts.findByUserId(userId);
+        Map<String, OAuthAccount> byProvider = new LinkedHashMap<>();
+        for (OAuthAccount account : linkedAccounts) {
+            if (account.getProvider() != null) {
+                byProvider.putIfAbsent(account.getProvider().toLowerCase(Locale.ROOT), account);
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (String provider : List.of("github", "google", "linkedin")) {
+            OAuthAccount account = byProvider.get(provider);
+            boolean configured = !blank(clientId(provider)) && !blank(clientSecret(provider));
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("connected", account != null);
+            entry.put("configured", configured);
+            entry.put("login", account != null ? account.getProviderLogin() : null);
+            entry.put("email", account != null ? account.getProviderEmail() : null);
+            if ("github".equals(provider)) {
+                entry.put("ownershipVerified", account != null);
+            }
+            result.put(provider, entry);
+        }
+        return result;
+    }
+    public record CallbackResult(String returnTo, String ticket, boolean linked, boolean completionRequired, String provider, String linkErrorReason) {}
     private record Identity(String subject, String email, boolean emailVerified, String name, String login) {}
 }

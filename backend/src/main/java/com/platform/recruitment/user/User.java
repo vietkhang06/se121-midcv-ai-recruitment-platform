@@ -48,7 +48,14 @@ public class User extends BaseEntity {
     @Column(name = "account_plan", nullable = false)
     private AccountPlan accountPlan = AccountPlan.STANDARD;
 
+    @Column(name = "candidate_pro_until")
+    private java.time.Instant candidateProUntil;
+
     public AccountPlan getAccountPlan() {
+        if (this.role == Role.CANDIDATE && candidateProUntil != null
+                && !candidateProUntil.isAfter(java.time.Instant.now())) {
+            return AccountPlan.STANDARD;
+        }
         return this.accountPlan != null ? this.accountPlan : AccountPlan.STANDARD;
     }
 

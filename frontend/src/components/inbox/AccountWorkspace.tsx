@@ -7,8 +7,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { fetchCVQuota } from "@/lib/api";
-import type { CVQuota } from "@/types";
+import { PlanWorkspace } from "@/components/billing/PlanWorkspace";
 import {
   inbox,
   failure,
@@ -95,8 +94,6 @@ function AccountSection({
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [letters, setLetters] = useState<Letter[]>([]);
   const [views, setViews] = useState<ProfileView[]>([]);
-  const [quota, setQuota] = useState<CVQuota | null>(null);
-  const [requested, setRequested] = useState(false);
   const [page, setPage] = useState(0);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -136,14 +133,6 @@ function AccountSection({
         if (tab === "views") {
           const v = await inbox<ProfileView[]>("/profile-views?page=" + page);
           if (active) setViews(v);
-        }
-        if (tab === "plan") {
-          const r = await inbox<{ requested: boolean }>("/upgrade-request");
-          if (active) setRequested(r.requested);
-          if (candidate) {
-            const q = await fetchCVQuota();
-            if (active) setQuota(q);
-          }
         }
         if (active) setLoaded(true);
       } catch (e) {
@@ -559,41 +548,7 @@ function AccountSection({
           </form>
         </>
       )}
-      {loaded && tab === "plan" && (
-        <>
-          <h2>{account?.account_plan}</h2>
-          {quota && (
-            <p>
-              {vi ? "CV đã dùng / giới hạn" : "CVs used / limit"}:{" "}
-              {quota.currentCount} / {quota.maxLimit}
-            </p>
-          )}
-          <p>
-            {vi
-              ? "Nâng cấp do quản trị viên xử lý. Hệ thống chưa cung cấp thanh toán trực tuyến."
-              : "Upgrades are handled by an administrator. Online payments are not available."}
-          </p>
-          {account?.account_plan !== "PRO" && (
-            <button
-              disabled={busy || requested}
-              onClick={() =>
-                void run(async () => {
-                  await inbox("/upgrade-request", "POST");
-                  setRequested(true);
-                })
-              }
-            >
-              {requested
-                ? vi
-                  ? "Đã gửi yêu cầu nâng cấp"
-                  : "Upgrade requested"
-                : vi
-                  ? "Yêu cầu nâng cấp"
-                  : "Request upgrade"}
-            </button>
-          )}
-        </>
-      )}
+      {loaded && tab === "plan" && <PlanWorkspace key={user?.id} />}
       {loaded && ["saved", "jobs", "letters", "views"].includes(tab) && (
         <div className="inbox-row">
           <button

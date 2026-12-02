@@ -1,9 +1,11 @@
 'use client';
 
+import { statusLabel as aiStateLabel } from '@/lib/statusLabels';
+
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { APPLICATION_STATUS_LABELS, APPLICATION_TRANSITIONS } from '@/lib/applicationWorkflow';
 
-import React, { Suspense, useState, useEffect, use } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useRef, use } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { rankingReturnPath } from '@/lib/navigationIntent';
@@ -15,13 +17,16 @@ import {
 } from '@/types';
 import {
   fetchMatchInspection,
+  recalculateApplicationMatch,
   fetchApplicationById,
   updateApplicationStatus,
   fetchApplicationAuditLogs,
   ApiError
 } from '@/lib/api';
 import { AnimatedModalShell } from '@/components/motion';
-import { formatMatchScore, matchPhaseLabels, matchPresentation } from '@/lib/matchPresentation';
+import { formatMatchScore, matchPhaseLabels, matchPresentation, shouldRefreshApplicationMatch } from '@/lib/matchPresentation';
+import { useApplicationMatchRefresh } from '@/lib/useApplicationMatchRefresh';
+import { useAuth } from '@/context/AuthContext';
 
 import { SubmittedCvViewer } from '@/components/recruiter/SubmittedCvViewer';
 import { ScoreBreakdownCard } from '@/components/recruiter/ScoreBreakdownCard';
@@ -124,7 +129,8 @@ export default function CandidateMatchInspectionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  return <Suspense fallback={<p role="status">Loading application…</p>}><CandidateMatchInspection key={id} id={id} /></Suspense>;
+  const { user } = useAuth();
+  return <Suspense fallback={<p role="status">Loading application…</p>}><CandidateMatchInspection key={JSON.stringify([id, user?.id])} id={id} /></Suspense>;
 }
 
 function CandidateMatchInspection({ id }: { id: string }) {
@@ -143,9 +149,15 @@ function CandidateMatchInspection({ id }: { id: string }) {
   const [auditLogs, setAuditLogs] = useState<ApplicationAuditLogItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [inspectionFailed, setInspectionFailed] = useState(false);
+  const [inspectionError, setInspectionError] = useState<number | null>(null);
   const [inspectionRevision, setInspectionRevision] = useState(0);
-  const [inspectionRetrying, setInspectionRetrying] = useState(false);
+  const [loadedRevision, setLoadedRevision] = useState(-1);
+  const inspectionRetrying = loadedRevision !== inspectionRevision;
+  const decisionRevision = useRef(0);
+  const refreshInspection = useCallback(() => setInspectionRevision(value => value + 1), []);
+  const watchingMatch = !fetchError && inspectionError === null && shouldRefreshApplicationMatch(
+    application?.aiAnalysisConsent, application?.aiProcessingStatus, data?.calculationStatus ?? application?.matchStatus,
+  );
 
   // Decision Modal State
   const [selectedDecision, setSelectedDecision] =
@@ -154,32 +166,49 @@ function CandidateMatchInspection({ id }: { id: string }) {
   const [isSubmittingDecision, setIsSubmittingDecision] =
     useState<boolean>(false);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      fetchMatchInspection(id).then(value => ({ value, failed: false })).catch(() => ({ value: null, failed: true })),
-      fetchApplicationById(id)
-    ])
-      .then(([inspectionData, appData]) => {
-        if (!active) return;
-        setData(inspectionData.value);
-        setInspectionFailed(inspectionData.failed);
-        setApplication(appData);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setFetchError(
-          err instanceof Error ? err.message : 'Không tải được hồ sơ. / Could not load application.'
-        );
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [id]);
+  const refresh = useApplicationMatchRefresh(watchingMatch, inspectionRetrying || isSubmittingDecision, refreshInspection);
+  const reloadInspection = async () => {
+    refresh.reset();
+    if (application?.aiAnalysisConsent) {
+      try {
+        await recalculateApplicationMatch(id);
+      } catch {
+        // Fallback to refreshing inspection state even if recalculate returns a transient error.
+      }
+    }
+    refreshInspection();
+  };
 
   useEffect(() => {
-    if (!inspectionRevision) return;
     let active = true;
-    fetchMatchInspection(id).then(value => { if (active) { setData(value); setInspectionFailed(false); } }).catch(() => { if (active) setInspectionFailed(true); }).finally(() => { if (active) setInspectionRetrying(false); });
+    const requestedDecision = decisionRevision.current;
+    void Promise.allSettled([fetchApplicationById(id), fetchMatchInspection(id)]).then(([record, report]) => {
+      if (!active) return;
+      setLoadedRevision(inspectionRevision);
+      setLoading(false);
+
+      if (record.status === 'rejected') {
+        const error: unknown = record.reason;
+        setApplication(null);
+        setData(null);
+        setFetchError(error instanceof Error ? error.message : 'Không tải được hồ sơ.');
+        return;
+      }
+
+      setFetchError(null);
+      setApplication(current => {
+        const next = record.value;
+        return current && next && requestedDecision !== decisionRevision.current
+          ? { ...next, status: current.status } : next;
+      });
+      if (report.status === 'fulfilled') {
+        setData(report.value);
+        setInspectionError(null);
+      } else {
+        setData(null);
+        setInspectionError(report.reason instanceof ApiError ? report.reason.status : 0);
+      }
+    });
     return () => { active = false; };
   }, [id, inspectionRevision]);
 
@@ -216,6 +245,7 @@ function CandidateMatchInspection({ id }: { id: string }) {
         application.status
       );
 
+      decisionRevision.current += 1;
       setApplication(current => current ? { ...current, status: updated.status } : current);
       setSelectedDecision(null);
       setDecisionNote('');
@@ -354,7 +384,15 @@ function CandidateMatchInspection({ id }: { id: string }) {
     matchStatus: data?.calculationStatus ?? application?.matchStatus,
     aiAnalysisConsent: application?.aiAnalysisConsent,
   });
-  const matchTitle = inspectionFailed ? (vi ? 'Chưa tải được báo cáo AI' : 'AI report could not be loaded') : score !== null ? formatMatchScore(score, locale)
+  const aiNotEligible = application?.aiAnalysisConsent === false || application?.aiProcessingStatus === 'PACKAGE_NOT_ELIGIBLE';
+  const inspectionFailed = inspectionError !== null && !aiNotEligible;
+  const reportFailed = inspectionFailed;
+  const inspectionMessage = inspectionError === 403
+    ? (vi ? 'Bạn chưa có quyền xem báo cáo AI này.' : 'You do not have access to this AI report.')
+    : inspectionError === 404
+      ? (vi ? 'Chưa tìm thấy báo cáo AI cho đơn này.' : 'The AI report was not found for this application.')
+      : (vi ? 'Không tải được báo cáo AI. Bạn có thể thử lại.' : 'The AI report could not be loaded. Try again.');
+  const matchTitle = aiNotEligible ? (application?.aiAnalysisConsent === false ? (vi ? 'Không đồng ý AI' : 'AI consent declined') : (vi ? 'Không đủ điều kiện AI' : 'AI not eligible')) : reportFailed ? (vi ? 'Chưa tải được báo cáo AI' : 'AI report could not be loaded') : score !== null ? formatMatchScore(score, locale)
     : classificationOnly && classification ? (classificationLabels[classification] ?? classification)
     : matchPhaseLabels[phase][language];
   const matchNote = score !== null ? matchPhaseLabels[phase][language]
@@ -386,7 +424,7 @@ function CandidateMatchInspection({ id }: { id: string }) {
               <div className="min-w-0 space-y-1">
               <h1 className="break-words text-2xl font-bold text-[var(--heading)] sm:text-3xl">{candidateDisplayName}</h1>
               <p className="break-words text-sm text-[var(--text-secondary)] sm:text-base">
-                {application?.job?.title || data?.jobTitle || (vi ? 'Vị trí tuyển dụng' : 'Job opening')}
+                {application?.submittedJobTitle || data?.jobTitle || application?.job?.title || (vi ? 'Vị trí tuyển dụng' : 'Job opening')}
               </p>
               </div>
             </div>
@@ -420,8 +458,15 @@ function CandidateMatchInspection({ id }: { id: string }) {
           <section className="min-w-0 space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
             <h2 className="text-sm font-semibold text-[var(--text-secondary)]">{vi ? 'Đối sánh với vị trí' : 'Job match'}</h2>
             <p className="break-words text-xl font-bold text-[var(--heading)] sm:text-2xl">{matchTitle}</p>
-            {inspectionFailed && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{vi ? 'Không tải được báo cáo AI. Dữ liệu đơn vẫn khả dụng.' : 'Could not load the AI report. Application data remains available.'} <button type="button" disabled={inspectionRetrying} className="underline disabled:opacity-50" onClick={() => { setInspectionRetrying(true); setInspectionRevision(value => value + 1); }}>{inspectionRetrying ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Thử lại' : 'Retry')}</button></p>}
-            {!inspectionFailed && matchNote && <p className="text-sm text-[var(--text-secondary)]">{matchNote}</p>}
+            {reportFailed && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{inspectionMessage} {inspectionError !== 403 && <button type="button" disabled={inspectionRetrying} className="underline disabled:opacity-50" onClick={reloadInspection}>{inspectionRetrying ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Thử lại' : 'Retry')}</button>}</p>}
+            {!reportFailed && !aiNotEligible && matchNote && <p className="text-sm text-[var(--text-secondary)]">{matchNote}</p>}
+            {!reportFailed && !aiNotEligible && application?.aiProcessingStatus?.startsWith('AI_') && <p className="text-sm text-[var(--text-secondary)]" role="status">{aiStateLabel(application.aiProcessingStatus, locale)} <button type="button" className="underline" disabled={inspectionRetrying} onClick={reloadInspection}>{vi ? 'Cập nhật báo cáo' : 'Refresh report'}</button></p>}
+            {!reportFailed && watchingMatch && <p className="text-sm text-[var(--text-secondary)]">
+              {refresh.exhausted
+                ? (vi ? 'Đã dừng tự cập nhật. Bạn có thể tải lại báo cáo.' : 'Automatic refresh paused. You can reload the report.')
+                : (vi ? 'Báo cáo tự cập nhật khi có kết quả mới.' : 'This report refreshes automatically while processing.')}
+              {!application?.aiProcessingStatus?.startsWith('AI_') && <button type="button" className="ml-2 underline" disabled={inspectionRetrying} onClick={reloadInspection}>{vi ? 'Cập nhật báo cáo' : 'Refresh report'}</button>}
+            </p>}
             {hasDetailedScore && score !== null && (
               <meter className="block h-2 w-full accent-[var(--primary)]" min={0} max={100}
                 value={Math.min(100, Math.max(0, score))} aria-label={vi ? 'Điểm đối sánh' : 'Match score'} />

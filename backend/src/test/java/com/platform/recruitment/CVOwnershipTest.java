@@ -149,4 +149,28 @@ class CVOwnershipTest {
         verify(cvVersionRepository,never()).save(any());
         verifyNoInteractions(textReader);
     }
+
+    @Test
+    void reviewKeepsCanonicalVersionOcrMetadataAndActiveProcessingState() {
+        var cv=CV.builder().candidate(profileA).status("DRAFT").build();cv.setId(UUID.randomUUID());
+        var version=CVVersion.builder().cv(cv).status("DRAFT").versionNumber(2)
+            .structuredJsonContent("{\"summary\":{\"content\":\"Edited by candidate\"}}")
+            .rawStructuredContent("{\"ocr_corrections\":{\"status\":\"APPLIED\",\"applied_count\":1,\"human_review_required\":true,\"suggestions\":[{\"original\":\"Javo\",\"corrected\":\"Java\"}]}}")
+            .build();version.setId(UUID.randomUUID());
+        when(candidateProfileRepository.findByUserId(candidateUserA.getId())).thenReturn(Optional.of(profileA));
+        when(cvRepository.findById(cv.getId())).thenReturn(Optional.of(cv));
+        when(cvVersionRepository.findByCvIdOrderByVersionNumberDesc(cv.getId())).thenReturn(java.util.List.of(version));
+        for(String state:java.util.List.of("DRAFT","CONFIRMED","PROCESSING","FAILED")) {
+            cv.setStatus(state);version.setStatus(state.equals("CONFIRMED")?"CONFIRMED":"DRAFT");
+            var review=cvService.getCVReview(candidateUserA,cv.getId());
+            assertEquals(state.equals("DRAFT")?"READY":state,review.getStatus());
+            assertEquals(version.getId(),review.getVersionId());
+            assertEquals(java.util.Map.of("content","Edited by candidate"),review.getStructured().get("summary"));
+            assertEquals("APPLIED",review.getOcrCorrectionStatus());
+            assertEquals(1,review.getOcrAppliedCount());
+            assertTrue(review.getOcrHumanReviewRequired());
+            assertEquals("Java",review.getOcrCorrections().getFirst().get("corrected"));
+        }
+        verify(cvVersionRepository,times(4)).findByCvIdOrderByVersionNumberDesc(cv.getId());
+    }
 }

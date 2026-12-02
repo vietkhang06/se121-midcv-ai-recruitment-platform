@@ -42,6 +42,39 @@ public class GithubClient {
     return null;
   }
 
+  public static class RateLimitException extends CustomException {
+    private final Instant retryAfter;
+
+    public RateLimitException(String message, Instant retryAfter) {
+      super(ErrorCode.RATE_LIMIT_EXCEEDED, message);
+      this.retryAfter = retryAfter;
+    }
+
+    public Instant getRetryAfter() {
+      return retryAfter;
+    }
+  }
+
+  public Optional<JsonNode> findCachedFallback(String rawUsername) {
+    String username = sanitizeUsername(rawUsername);
+    if (username == null) return Optional.empty();
+    String cacheKey = username.toLowerCase(Locale.ROOT);
+    List<String> cached =
+        jdbc.query(
+            "SELECT payload::text FROM github_cache WHERE username=? ORDER BY fetched_at DESC LIMIT 1",
+            (rs, rowNum) -> rs.getString("payload"),
+            cacheKey);
+    if (cached.isEmpty()) return Optional.empty();
+    try {
+      JsonNode entry = mapper.readTree(cached.get(0));
+      if (entry.path("scan_version").asInt() == 2 && entry.path("repos").isArray()) {
+        return Optional.of(entry);
+      }
+    } catch (Exception ignored) {
+    }
+    return Optional.empty();
+  }
+
   public JsonNode fetch(String rawUsername) {
     String username = sanitizeUsername(rawUsername);
     if (username == null)
@@ -212,8 +245,9 @@ public class GithubClient {
           continue;
         }
         if (r.statusCode() == 403 || r.statusCode() == 429)
-          throw new CustomException(ErrorCode.RATE_LIMIT_EXCEEDED,
-              "GitHub giới hạn lượt gọi hoặc từ chối truy cập. Điểm JD–CV vẫn được giữ.");
+          throw new RateLimitException(
+              "GitHub giới hạn lượt gọi hoặc từ chối truy cập. Điểm JD–CV vẫn được giữ.",
+              extractRetryAfter(r));
         if ((r.statusCode() == 500 || r.statusCode() == 502 || r.statusCode() == 503 || r.statusCode() == 504) && attempt < 2) {
           Thread.sleep(200L * (attempt + 1));
           continue;
@@ -238,6 +272,24 @@ public class GithubClient {
       }
     }
     throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR, "Chưa kết nối được GitHub. Kết quả dùng dữ liệu JD–CV hiện có.");
+  }
+
+  private Instant extractRetryAfter(HttpResponse<?> response) {
+    String retryAfter = response.headers().firstValue("Retry-After").orElse("").trim();
+    if (!retryAfter.isEmpty()) {
+      try {
+        return Instant.now().plusSeconds(Math.max(1L, Long.parseLong(retryAfter)));
+      } catch (NumberFormatException ignored) {
+      }
+    }
+    String reset = response.headers().firstValue("X-RateLimit-Reset").orElse("").trim();
+    if (!reset.isEmpty()) {
+      try {
+        return Instant.ofEpochSecond(Long.parseLong(reset));
+      } catch (NumberFormatException ignored) {
+      }
+    }
+    return null;
   }
 
   private long retryDelayMillis(HttpResponse<?> response) {

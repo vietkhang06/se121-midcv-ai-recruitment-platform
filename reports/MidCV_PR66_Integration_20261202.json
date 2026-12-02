@@ -1,0 +1,133 @@
+{
+  "created_at": "2026-12-02T14:15:45.014892+00:00",
+  "pull_request": 66,
+  "feature_branch": "feature/m06-m10-workflows-20261202",
+  "feature_before_merge": "de9a01f1a349f605a17ebbec8d688fccc8dbbb11",
+  "master_integrated": "f26407d77855ca6b9a38806a8bd2f20298283c49",
+  "tested_source_index_tree_before_report": "bf1ae95cdcf81c98e42cdb3debe032a4c0691958",
+  "conflicts_resolved": {
+    "provider_health": "Primary-provider-only contract, verified model aliases and health/OCR cache checks retained.",
+    "admin_settings": "New cloud settings validation/API retained with stable audit UUID and masked key.",
+    "application_detail": "Both immutable structured CV snapshot and submitted JD title returned after ownership/entitlement checks.",
+    "cv_review": "Read latest version once; keep canonical edits and immutable OCR metadata; PROCESSING/FAILED precedence, confirmed version/retry protection retained."
+  },
+  "fixture_repairs": [
+    "HTML verification and plain reset email",
+    "outbox kind and billing receipt opt-out semantics",
+    "CV rename reads version identity without changing version",
+    "policy dependency mock for RBAC slice",
+    "EntityManagerFactory for missing-repository injection check",
+    "live GitHub dependency skip when worker disabled",
+    "JDK HTTP client handles 401 without authentication replay",
+    "expired JD checks disabled apply button and reason"
+  ],
+  "results": {
+    "backend_full_initial": {
+      "tests": 617,
+      "passed": 550,
+      "failures": 2,
+      "errors": 23,
+      "skipped": 42,
+      "exit_code": 1,
+      "log": "scratch/pr66-integration/backend.log"
+    },
+    "backend_repaired_groups": {
+      "tests": 46,
+      "passed": 46,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/backend-rerun.log"
+    },
+    "http_application_ai_and_github_dependency": {
+      "tests": 3,
+      "passed": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/http-ai.log"
+    },
+    "http_workflows": {
+      "tests": 6,
+      "passed": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/http-workflows.log"
+    },
+    "migration_fresh_v1_to_v49": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/migration-fresh.log"
+    },
+    "migration_upgrade_v20_to_v49_preserves_business_records": {
+      "tests": 1,
+      "passed": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/migration-upgrade.log"
+    },
+    "worker_offline": {
+      "passed": 264,
+      "skipped": 8,
+      "deselected_live": 2,
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/worker.log"
+    },
+    "frontend_contracts": {
+      "passed": 80,
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/frontend-contracts.log"
+    },
+    "frontend_typecheck": {
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/frontend-typecheck.log"
+    },
+    "frontend_production_build": {
+      "exit_code": 0,
+      "log": "scratch/pr66-integration/frontend-build.log"
+    },
+    "browser_mock_latest_per_case": {
+      "tests": 31,
+      "passed": 31,
+      "initial_passed": 29,
+      "initial_failed": 2,
+      "focused_rerun_passed": 2,
+      "focused_rerun_timeout_ms": 60000,
+      "logs": [
+        "scratch/pr66-integration/browser.json",
+        "scratch/pr66-integration/browser-rerun.json"
+      ]
+    },
+    "module_boundaries_vs_master": {
+      "base": "origin/master",
+      "added_repository_access": [],
+      "added_cyclic_edges": [],
+      "integration_regression": false,
+      "note": "The checked-in historical boundary gate fails on master-owned dependencies; its baseline is not changed."
+    }
+  },
+  "database": {
+    "container": "midcv-pr66-integration-20261202",
+    "host_port": 62991,
+    "existing_application_database_modified": false,
+    "migration_version": 49,
+    "upgrade_assertion": "Exact user/candidate/CV/version IDs and selected credentials fixture, titles, raw and structured content preserved."
+  },
+  "limits": [
+    "Initial full Backend run: 617 cases, 2 failures, 23 errors, 42 skipped. Affected groups repaired and rerun; no second full Backend run claimed.",
+    "Historical architecture baseline gate still fails on dependencies already in master. Integration adds no repository access or cyclic edge compared to master; baseline not relaxed.",
+    "External LLM/embedding/GitHub/OAuth/payment providers and real SMTP are not accepted by this integration run. HTTP tests use actual PostgreSQL and HTTP, disabled worker and MOCK mail.",
+    "Browser tests execute production FE with routed fixture APIs. One live GitHub test is skipped when PipelineWorker is disabled.",
+    "Local raw logs/traces are retained outside the commit; previous reports remain historical."
+  ]
+}

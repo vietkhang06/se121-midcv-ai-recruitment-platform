@@ -13,7 +13,7 @@ interface GitHubAssessmentCardProps {
 export const GitHubAssessmentCard: React.FC<GitHubAssessmentCardProps> = ({ assessment }) => {
   const { locale } = useLanguage();
 
-  if (!assessment.connected || assessment.status === 'NOT_CONNECTED' || assessment.status === 'NOT_APPLICABLE' || assessment.status === 'API_UNAVAILABLE' || assessment.status === 'PRIVATE_ONLY' || assessment.status === 'RATE_LIMITED' || assessment.status === 'NOT_FOUND' || assessment.status === 'PENDING' || assessment.status === 'LEGACY_MISSING_DATA') {
+  if (!assessment.connected || assessment.status === 'NOT_CONNECTED' || assessment.status === 'NOT_APPLICABLE' || assessment.status === 'API_UNAVAILABLE' || (assessment.status === 'PRIVATE_ONLY' || assessment.status === 'NO_PUBLIC_REPOSITORIES') || assessment.status === 'RATE_LIMITED' || assessment.status === 'NOT_FOUND' || assessment.status === 'PENDING' || assessment.status === 'LEGACY_MISSING_DATA') {
     let branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Chưa liên kết (Not Connected)" : "GitHub Signal: Not Connected";
     let branchDesc = locale === 'vi' ? "Ứng viên chưa liên kết tài khoản GitHub cá nhân." : "Candidate has not connected a personal GitHub account.";
     let badgeColor = "bg-slate-100 text-slate-700 border-slate-200";
@@ -29,16 +29,22 @@ export const GitHubAssessmentCard: React.FC<GitHubAssessmentCardProps> = ({ asse
     }
 
     if (assessment.status === 'NOT_APPLICABLE') {
-      branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Không áp dụng (Not Applicable)" : "GitHub Signal: Not Applicable";
-      branchDesc = locale === 'vi' ? "Vị trí tuyển dụng thuộc ngành phi kỹ thuật, tín hiệu GitHub không được áp dụng." : "Job position is non-technical, GitHub signals do not apply.";
+      branchTitle = assessment.reasonCode === 'GITHUB_DISABLED'
+        ? (locale === 'vi' ? "Tín hiệu GitHub: Đang tắt theo chính sách tin" : "GitHub Signal: Disabled by Job Policy")
+        : (locale === 'vi' ? "Tín hiệu GitHub: Không áp dụng (Not Applicable)" : "GitHub Signal: Not Applicable");
+      branchDesc = assessment.overallAssessment
+        || (locale === 'vi' ? "Vị trí tuyển dụng thuộc ngành phi kỹ thuật, tín hiệu GitHub không được áp dụng." : "Job position is non-technical, GitHub signals do not apply.");
       badgeColor = "bg-blue-50 text-blue-700 border-blue-200";
-    } else if (assessment.status === 'API_UNAVAILABLE') {
+    } else if (assessment.status === 'API_UNAVAILABLE' || assessment.status === 'RATE_LIMITED') {
       branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Tạm thời không khả dụng (API Unavailable / Rate Limited)" : "GitHub Signal: API Unavailable / Rate Limited";
-      branchDesc = locale === 'vi' ? "Dịch vụ GitHub API tạm thời vượt giới hạn tần suất hoặc không phản hồi." : "GitHub API rate limit reached or temporarily unavailable.";
+      branchDesc = assessment.overallAssessment
+        || (locale === 'vi' ? "Dịch vụ GitHub API tạm thời vượt giới hạn tần suất hoặc không phản hồi." : "GitHub API rate limit reached or temporarily unavailable.");
       badgeColor = "bg-amber-50 text-amber-700 border-amber-200";
-    } else if (assessment.status === 'PRIVATE_ONLY') {
-      branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Kho lưu trữ riêng tư / Không thể truy cập (Private / Inaccessible)" : "GitHub Signal: Private / Inaccessible";
-      branchDesc = locale === 'vi' ? "Ứng viên có tài khoản GitHub nhưng kho lưu trữ liên quan ở chế độ riêng tư hoặc không có mã nguồn công khai." : "Candidate has a GitHub account but repositories are private or without public code.";
+    } else if (assessment.overallAssessment) {
+      branchDesc = assessment.overallAssessment;
+    } else if ((assessment.status === 'PRIVATE_ONLY' || assessment.status === 'NO_PUBLIC_REPOSITORIES')) {
+      branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Chưa có kho công khai trong lần quét" : "GitHub signal: No public repositories observed";
+      branchDesc = locale === 'vi' ? "Lần quét không ghi nhận kho công khai đủ điều kiện để chấm điểm." : "The scan found no public repositories eligible for scoring.";
       badgeColor = "bg-purple-50 text-purple-700 border-purple-200";
     }
 
@@ -91,6 +97,13 @@ export const GitHubAssessmentCard: React.FC<GitHubAssessmentCardProps> = ({ asse
             <span>{locale === 'vi' ? 'Tài khoản GitHub Công khai:' : 'Public GitHub Account:'}</span>
             <span data-testid="candidate-identifier" className="font-bold text-[var(--primary)] font-sans">@{assessment.username}</span>
           </div>
+          {assessment.refreshStatus === 'RATE_LIMITED' && (
+            <p className="text-[11px] text-amber-300">
+              {locale === 'vi'
+                ? `Làm mới gần nhất bị giới hạn API (RATE_LIMITED); đang giữ dữ liệu repo hợp lệ trước đó.${assessment.retryAfter ? ` Thử lại sau: ${assessment.retryAfter}` : ''}`
+                : `Latest refresh was rate-limited (RATE_LIMITED); retaining previous valid repository data.${assessment.retryAfter ? ` Retry after: ${assessment.retryAfter}` : ''}`}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3">

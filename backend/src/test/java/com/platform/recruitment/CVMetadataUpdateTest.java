@@ -29,12 +29,13 @@ class CVMetadataUpdateTest {
                 .creationPath(CVCreationPath.UPLOAD).status("CONFIRMED").build();
         cv.setId(UUID.randomUUID());
         CVVersion confirmedVersion = CVVersion.builder().cv(cv).title("Immutable version title")
-                .status("CONFIRMED").structuredJsonContent("{\"summary\":\"Original CV content\"}").build();
+                .status("CONFIRMED").versionNumber(1).structuredJsonContent("{\"summary\":\"Original CV content\"}").build();
         confirmedVersion.setId(UUID.randomUUID());
 
         when(candidates.findByUserId(owner.getId())).thenReturn(Optional.of(profile));
         when(cvs.findByIdForUpdate(cv.getId())).thenReturn(Optional.of(cv));
         when(cvs.save(cv)).thenReturn(cv);
+        when(versions.findByCvIdOrderByVersionNumberDesc(cv.getId())).thenReturn(java.util.List.of(confirmedVersion));
 
         CVService service = new CVService(cvs, versions, mock(CVSectionRepository.class), candidates,
                 null, null, null);
@@ -48,7 +49,9 @@ class CVMetadataUpdateTest {
         assertEquals("Immutable version title", confirmedVersion.getTitle());
         assertEquals("{\"summary\":\"Original CV content\"}", confirmedVersion.getStructuredJsonContent());
         verify(cvs).save(cv);
-        verifyNoInteractions(versions);
+        assertEquals(confirmedVersion.getId(),response.getConfirmedVersionId());
+        verify(versions).findByCvIdOrderByVersionNumberDesc(cv.getId());
+        verifyNoMoreInteractions(versions);
     }
 
     @Test

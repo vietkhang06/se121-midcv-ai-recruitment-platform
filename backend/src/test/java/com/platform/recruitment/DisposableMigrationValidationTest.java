@@ -28,7 +28,7 @@ class DisposableMigrationValidationTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "MIDCV_MIGRATION_TEST_MODE", matches = "FRESH|UPGRADE")
-    void migrationsReachV45AndHibernateValidatesTheMappedSchema() {
+    void migrationsReachV49AndHibernateValidatesTheMappedSchema() {
         String mode = requiredEnvironment("MIDCV_MIGRATION_TEST_MODE");
         DataSource dataSource = createDataSource();
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
@@ -80,7 +80,7 @@ class DisposableMigrationValidationTest {
             assertNotNull(context.getBean(EntityManagerFactory.class));
         }
 
-        assertCurrentVersion(dataSource, "45");
+        assertCurrentVersion(dataSource, "49");
         if (before != null) {
             assertEquals(before, jdbc.queryForList(preservedQuery, userId),
                     "V20 business identities and CV content must survive the upgrade unchanged");

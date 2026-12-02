@@ -157,6 +157,9 @@ public class MatchInspectionResponse {
         private String overallAssessment;
         private String fetchedAt;
         private String scanScope;
+        private String reasonCode;
+        private String refreshStatus;
+        private String retryAfter;
     }
 
     @Data

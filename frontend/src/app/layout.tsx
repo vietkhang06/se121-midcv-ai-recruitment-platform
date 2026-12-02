@@ -13,7 +13,7 @@ import { FeedbackWidget } from "@/components/common/FeedbackWidget";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
 
 export const metadata: Metadata = {
-  title: "midCV® — CV chuẩn việc làm thật",
+  title: "midCV — Tuyển dụng & Đánh giá CV minh bạch",
   description: "Objective evaluation layer for modern technical recruitment. Built to empower candidates and recruiters with transparent matching vectors.",
   icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }] },
 };

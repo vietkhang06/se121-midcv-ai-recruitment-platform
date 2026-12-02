@@ -15,7 +15,6 @@ interface BrandLogoProps {
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   href = '/',
   size = 'md',
-  showIcon = true,
   tagline,
   className = '',
   onClick,
@@ -25,13 +24,6 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     md: 'text-2xl',
     lg: 'text-3xl',
     xl: 'text-4xl',
-  };
-
-  const iconSizes = {
-    sm: 'w-7 h-7',
-    md: 'w-9 h-9',
-    lg: 'w-11 h-11',
-    xl: 'w-14 h-14',
   };
 
   const noWrapStyle: React.CSSProperties = {
@@ -44,52 +36,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const content = (
     <div
       data-retro-brand="true"
-      className={`inline-flex shrink-0 items-center gap-2.5 font-bold tracking-tight select-none group transition-all duration-200 hover:scale-[1.02] cursor-pointer ${className}`}
+      className={`inline-flex shrink-0 items-center font-bold tracking-tight select-none cursor-pointer ${className}`}
       onClick={onClick}
     >
-      {showIcon && (
-        <div
-          className={`${iconSizes[size]} relative shrink-0 drop-shadow-sm transition-transform duration-200 group-hover:scale-105`}
-        >
-          <svg
-            viewBox="0 0 40 40"
-            fill="none"
-            aria-hidden="true"
-            className="h-full w-full"
-          >
-            <rect
-              x="7"
-              y="7"
-              width="27"
-              height="29"
-              rx="7"
-              fill="var(--studio-butter, #F7E7BD)"
-              stroke="var(--retro-deep, #274256)"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="3"
-              y="3"
-              width="27"
-              height="29"
-              rx="7"
-              fill="var(--retro-mint, #C8DFDB)"
-              stroke="var(--retro-deep, #274256)"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M10 12h13M10 18h13M10 24h8"
-              stroke="var(--retro-blue, #3368A0)"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </div>
-      )}
-
       <div className="flex shrink-0 flex-col">
         <span
-          className={`inline-flex shrink-0 flex-nowrap items-baseline whitespace-nowrap font-sans font-extrabold ${sizeClasses[size]} tracking-[-0.045em] leading-none`}
+          className={`inline-flex shrink-0 flex-nowrap items-baseline whitespace-nowrap font-sans font-extrabold ${sizeClasses[size]} tracking-[-0.04em] leading-none`}
           style={{
             ...noWrapStyle,
             width: 'max-content',
@@ -97,27 +49,21 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           }}
         >
           <span
-            className="shrink-0 whitespace-nowrap text-[var(--heading)] dark:text-[var(--retro-cream)] transition-colors duration-300 ease-in-out"
+            className="shrink-0 whitespace-nowrap text-[var(--heading)] transition-colors duration-200"
             style={noWrapStyle}
           >
             mid
           </span>
           <span
-            className="shrink-0 whitespace-nowrap text-[var(--primary)] dark:text-[var(--retro-sky)] transition-colors duration-300 ease-in-out"
+            className="shrink-0 whitespace-nowrap text-[var(--primary)] dark:text-blue-400 transition-colors duration-200"
             style={noWrapStyle}
           >
             CV
           </span>
-          <sup
-            className="relative -top-1.5 ml-0.5 shrink-0 text-[0.52em] font-bold text-[var(--primary)] dark:text-[var(--retro-sky)] transition-colors duration-300 ease-in-out"
-            style={noWrapStyle}
-          >
-            ®
-          </sup>
         </span>
 
         {tagline && (
-          <span className="mt-0.5 block text-[9px] sm:text-[10px] font-normal tracking-tight leading-tight text-slate-500 dark:text-slate-400 transition-colors duration-300">
+          <span className="mt-1 block text-[11px] font-normal tracking-tight leading-tight text-[var(--text-secondary)]">
             {tagline}
           </span>
         )}

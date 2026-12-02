@@ -197,6 +197,8 @@ export default function AdminUsersPage() {
           </div>
         </div>
 
+        <Link href="/admin/billing" className="inline-flex rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white">Giao dịch gói tài khoản</Link>
+
         {/* Feedback Alert */}
         {feedback && (
           <div

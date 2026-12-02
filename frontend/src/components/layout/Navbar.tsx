@@ -94,60 +94,60 @@ export const Navbar: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[var(--surface)]/95 backdrop-blur-md border-b border-blue-100/80 dark:border-[var(--border)] text-[var(--heading)] dark:text-[var(--text-secondary)] transition-colors">
-      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-2.5 xl:gap-4">
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[var(--surface)]/95 backdrop-blur-md border-b border-[var(--border)] text-[var(--heading)] dark:text-[var(--text-primary)] transition-colors">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-2.5 xl:gap-4">
 
         {/* Brand Logo */}
         <div className="flex items-center gap-3 shrink-0">
           <BrandLogo size="md" />
 
           {isRecruiter && (
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-xl text-[10px] font-bold tracking-wider bg-[var(--retro-deep)] dark:bg-[var(--surface)] text-white dark:text-[var(--retro-sky)] border border-[var(--border)]/40 uppercase whitespace-nowrap">
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300 border border-[var(--border)] uppercase whitespace-nowrap">
               HR PORTAL
             </span>
           )}
           {isAdmin && (
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-xl text-[10px] font-bold tracking-wider bg-indigo-950 text-indigo-300 border border-indigo-500/40 uppercase whitespace-nowrap">
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold tracking-wider bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300 border border-[var(--border)] uppercase whitespace-nowrap">
               ADMIN
             </span>
           )}
         </div>
 
         {/* Desktop Navigation Menus (Strictly segregated by Role, no text compression) */}
-        <nav className="hidden lg:flex items-center gap-1 xl:gap-2.5 text-xs xl:text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+        <nav className="hidden lg:flex items-center gap-1 xl:gap-2 text-xs xl:text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap shrink-0">
 
           {/* 1. Việc làm + menu danh mục theo đúng Industry enum/API hiện có */}
-          <div className="group relative shrink-0 py-3">
+          <div className="group relative shrink-0 py-2.5">
             <Link
               href="/jobs"
               aria-haspopup="true"
-              className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 transition-colors hover:text-[var(--primary)] dark:hover:text-[var(--retro-sky)] ${isTabActive('/jobs') ? 'font-bold text-[var(--primary)]' : ''}`}
+              className={`flex items-center gap-1 rounded-xl px-3 py-1.5 transition-colors hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 ${isTabActive('/jobs') ? 'bg-[var(--primary-light)] font-semibold text-[var(--primary-hover)] dark:text-blue-300' : ''}`}
             >
               <span>{locale === 'vi' ? 'Việc làm' : 'Jobs'}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
+              <ChevronDown className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
             </Link>
-            <div className="invisible absolute left-0 top-full z-50 grid w-[min(92vw,590px)] translate-y-1 grid-cols-2 gap-5 rounded-2xl border border-slate-200 bg-white p-5 opacity-0 shadow-2xl transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 dark:border-[var(--border)] dark:bg-[var(--surface)]">
+            <div className="invisible absolute left-0 top-full z-50 grid w-[min(92vw,560px)] translate-y-1 grid-cols-2 gap-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 shadow-lg transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
               <div>
-                <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">{locale === 'vi' ? 'Khám phá việc làm' : 'Explore jobs'}</p>
+                <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">{locale === 'vi' ? 'Khám phá việc làm' : 'Explore jobs'}</p>
                 <div className="space-y-1">
                   {[
                     ['Technology', locale === 'vi' ? 'Công nghệ thông tin' : 'Technology'],
                     ['Marketing', 'Marketing'],
                     ['Design', locale === 'vi' ? 'Thiết kế' : 'Design'],
                     ['Finance', locale === 'vi' ? 'Tài chính' : 'Finance'],
-                  ].map(([industry, label]) => <Link key={industry} href={`/jobs?industry=${industry}`} className="block rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-blue-50 hover:text-[var(--primary)] dark:text-slate-200 dark:hover:bg-slate-800">{label}</Link>)}
+                  ].map(([industry, label]) => <Link key={industry} href={`/jobs?industry=${industry}`} className="block rounded-lg px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300">{label}</Link>)}
                 </div>
               </div>
               <div>
-                <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-secondary)]">{locale === 'vi' ? 'Theo nhóm ngành' : 'More categories'}</p>
+                <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">{locale === 'vi' ? 'Theo nhóm ngành' : 'More categories'}</p>
                 <div className="space-y-1">
                   {[
                     ['HR', locale === 'vi' ? 'Nhân sự & Tuyển dụng' : 'Human Resources'],
                     ['Sales', locale === 'vi' ? 'Kinh doanh & Bán hàng' : 'Sales'],
                     ['OTHER', locale === 'vi' ? 'Ngành nghề khác' : 'Other industries'],
-                  ].map(([industry, label]) => <Link key={industry} href={`/jobs?industry=${industry}`} className="block rounded-xl px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-blue-50 hover:text-[var(--primary)] dark:text-slate-200 dark:hover:bg-slate-800">{label}</Link>)}
+                  ].map(([industry, label]) => <Link key={industry} href={`/jobs?industry=${industry}`} className="block rounded-lg px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300">{label}</Link>)}
                 </div>
-                <Link href="/jobs" className="mt-3 inline-flex items-center rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]">{locale === 'vi' ? 'Xem tất cả việc làm' : 'Browse all jobs'} <span aria-hidden="true" className="ml-1">→</span></Link>
+                <Link href="/jobs" className="mt-3 inline-flex items-center rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]">{locale === 'vi' ? 'Xem tất cả việc làm' : 'Browse all jobs'} <span aria-hidden="true" className="ml-1">→</span></Link>
               </div>
             </div>
           </div>
@@ -156,26 +156,26 @@ export const Navbar: React.FC = () => {
             /* CANDIDATE Desktop Links */
             <>
               {/* Tạo CV Dropdown */}
-              <div className="relative group py-3 shrink-0">
+              <div className="relative group py-2.5 shrink-0">
                 <Link
                   href="/candidate/cvs"
-                  className={`flex items-center gap-1 px-2.5 xl:px-3 py-1.5 rounded-xl hover:text-[var(--primary)] dark:hover:text-[var(--retro-sky)] transition-colors whitespace-nowrap shrink-0 ${
-                    isTabActive('/candidate/cvs') ? 'text-[var(--primary)] font-bold' : ''
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 transition-colors whitespace-nowrap shrink-0 ${
+                    isTabActive('/candidate/cvs') ? 'bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300 font-semibold' : ''
                   }`}
                 >
                   <span className="whitespace-nowrap">{locale === 'vi' ? 'Tạo CV' : 'Create CV'}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[var(--primary)] group-hover:rotate-180 transition-transform duration-200 shrink-0" />
+                  <ChevronDown className="w-3.5 h-3.5 opacity-60 group-hover:rotate-180 transition-transform duration-150 shrink-0" />
                 </Link>
 
-                <div className="absolute top-full left-0 hidden group-hover:block bg-white dark:bg-[var(--surface)] border border-blue-100 dark:border-[var(--border)] rounded-xl shadow-xl py-2 w-60 z-50 animate-fade-in">
-                  <Link href="/candidate/cvs" className="block px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-[var(--surface)] hover:text-[var(--primary)] whitespace-nowrap">
+                <div className="absolute top-full left-0 hidden group-hover:block bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg py-2 w-60 z-50">
+                  <Link href="/candidate/cvs" className="block px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 whitespace-nowrap">
                     {locale === 'vi' ? 'Thư viện CV của tôi' : 'My CV Repository'}
                   </Link>
-                  <Link href="/candidate/cvs" aria-disabled={cvCreationLocked} onClick={(event) => { if (cvCreationLocked) event.preventDefault(); }} className={`flex items-center justify-between gap-3 px-4 py-2 text-xs font-medium whitespace-nowrap ${cvCreationLocked ? 'cursor-not-allowed text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-[var(--surface)] hover:text-[var(--primary)]'}`}>
+                  <Link href="/candidate/cvs" aria-disabled={cvCreationLocked} onClick={(event) => { if (cvCreationLocked) event.preventDefault(); }} className={`flex items-center justify-between gap-3 px-4 py-2 text-xs font-medium whitespace-nowrap ${cvCreationLocked ? 'cursor-not-allowed text-[var(--text-muted)]' : 'text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300'}`}>
                     <span>{locale === 'vi' ? 'Tải lên CV & Trích xuất AI' : 'Upload CV & AI Parser'}</span>
                     {cvCreationLocked && <span className="text-[10px] font-semibold">{!cvQuotaLoaded ? '…' : cvLockLabel}</span>}
                   </Link>
-                  <Link href="/candidate/cvs/builder" aria-disabled={cvCreationLocked} onClick={(event) => { if (cvCreationLocked) event.preventDefault(); }} className={`flex items-center justify-between gap-3 px-4 py-2 text-xs font-medium whitespace-nowrap ${cvCreationLocked ? 'cursor-not-allowed text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-[var(--surface)] hover:text-[var(--primary)]'}`}>
+                  <Link href="/candidate/cvs/builder" aria-disabled={cvCreationLocked} onClick={(event) => { if (cvCreationLocked) event.preventDefault(); }} className={`flex items-center justify-between gap-3 px-4 py-2 text-xs font-medium whitespace-nowrap ${cvCreationLocked ? 'cursor-not-allowed text-[var(--text-muted)]' : 'text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300'}`}>
                     <span>{locale === 'vi' ? 'Trình tạo CV chuẩn ATS' : 'ATS Resume Studio'}</span>
                     {cvCreationLocked && <span className="text-[10px] font-semibold">{!cvQuotaLoaded ? '…' : cvLockLabel}</span>}
                   </Link>
@@ -183,22 +183,22 @@ export const Navbar: React.FC = () => {
               </div>
 
               {/* Công cụ Dropdown */}
-              <div className="relative group py-3 shrink-0">
+              <div className="relative group py-2.5 shrink-0">
                 <Link
                   href="/candidate/applications"
-                  className={`flex items-center gap-1 px-2.5 xl:px-3 py-1.5 rounded-xl hover:text-[var(--primary)] dark:hover:text-[var(--retro-sky)] transition-colors whitespace-nowrap shrink-0 ${
-                    isTabActive('/candidate/applications') ? 'text-[var(--primary)] font-bold' : ''
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 transition-colors whitespace-nowrap shrink-0 ${
+                    isTabActive('/candidate/applications') ? 'bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300 font-semibold' : ''
                   }`}
                 >
                   <span className="whitespace-nowrap">{locale === 'vi' ? 'Công cụ' : 'Tools'}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[var(--primary)] group-hover:rotate-180 transition-transform duration-200 shrink-0" />
+                  <ChevronDown className="w-3.5 h-3.5 opacity-60 group-hover:rotate-180 transition-transform duration-150 shrink-0" />
                 </Link>
 
-                <div className="absolute top-full left-0 hidden group-hover:block bg-white dark:bg-[var(--surface)] border border-blue-100 dark:border-[var(--border)] rounded-xl shadow-xl py-2 w-64 z-50 animate-fade-in">
-                  <Link href="/candidate/applications" className="block px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-[var(--surface)] hover:text-[var(--primary)] whitespace-nowrap">
+                <div className="absolute top-full left-0 hidden group-hover:block bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg py-2 w-64 z-50">
+                  <Link href="/candidate/applications" className="block px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 whitespace-nowrap">
                     {locale === 'vi' ? 'Báo cáo ứng tuyển & Đối sánh' : 'Match & Application Reports'}
                   </Link>
-                  <Link href="/candidate/profile" className="block px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-[var(--surface)] hover:text-[var(--primary)] whitespace-nowrap">
+                  <Link href="/candidate/profile" className="block px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 whitespace-nowrap">
                     {locale === 'vi' ? 'Xác thực hồ sơ & GitHub Signal' : 'Profile & GitHub Verification'}
                   </Link>
                 </div>
@@ -209,22 +209,11 @@ export const Navbar: React.FC = () => {
           {/* Hướng dẫn / Help (Public) */}
           <Link
             href="/help"
-            className={`px-3 py-1.5 rounded-xl hover:text-[var(--primary)] dark:hover:text-[var(--retro-sky)] transition-colors whitespace-nowrap ${
-              isTabActive('/help') ? 'text-[var(--primary)] font-bold' : ''
+            className={`px-3 py-1.5 rounded-xl hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 transition-colors whitespace-nowrap ${
+              isTabActive('/help') ? 'bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300 font-semibold' : ''
             }`}
           >
             {locale === 'vi' ? 'Cẩm nang' : 'Help & Guides'}
-          </Link>
-
-          {/* midCV Pro Badge */}
-          <Link
-            href="/help"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:text-[var(--primary)] dark:hover:text-[var(--retro-sky)] transition whitespace-nowrap shrink-0"
-          >
-            <span className="whitespace-nowrap">midCV</span>
-            <span className="px-1.5 py-0.2 rounded-xl text-[10px] font-bold font-sans bg-[var(--surface-secondary)] dark:bg-amber-950/80 text-[var(--warning)] dark:text-amber-300 border border-[var(--border-soft)] dark:border-amber-700">
-              Pro
-            </span>
           </Link>
 
         </nav>
@@ -272,7 +261,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openAuthModal('LOGIN')}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-[var(--heading)] dark:text-slate-200 hover:text-[var(--primary)] dark:hover:text-[var(--retro-sky)] hover:bg-blue-50/70 dark:hover:bg-[var(--surface)] transition cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[var(--heading)] hover:text-[var(--primary-hover)] hover:bg-[var(--primary-light)] dark:hover:text-blue-300 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 {locale === 'vi' ? 'Đăng nhập' : 'Sign In'}
               </button>
@@ -281,7 +270,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openAuthModal('REGISTER')}
-                className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[var(--primary)] hover:bg-[var(--primary)] transition shadow-xs cursor-pointer whitespace-nowrap shrink-0 active:scale-95"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition shadow-xs cursor-pointer whitespace-nowrap shrink-0"
               >
                 {locale === 'vi' ? 'Đăng ký' : 'Register'}
               </button>
@@ -289,7 +278,7 @@ export const Navbar: React.FC = () => {
               {/* Dành cho Doanh nghiệp (Anonymous only) */}
               <Link
                 href="/recruiter"
-                className="hidden xl:inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-50/80 dark:bg-[var(--surface)] hover:bg-blue-100 dark:hover:bg-[var(--surface)] text-[var(--heading)] dark:text-blue-200 border border-blue-200/60 dark:border-blue-900/50 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="hidden xl:inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--primary-light)] text-[var(--heading)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 border border-[var(--border)] transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 {locale === 'vi' ? 'Dành cho Doanh nghiệp' : 'For Employers'}
               </Link>
@@ -426,23 +415,14 @@ export const Navbar: React.FC = () => {
                 </Link>
 
                 {!isCandidate && (
-                  <>
-                    <a
-                      href="#pipeline"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-[var(--heading)] dark:text-[var(--text-secondary)] hover:bg-[var(--surface)] dark:hover:bg-[var(--surface)] transition"
-                    >
-                      <span>{t('nav.features', 'Tính Năng')}</span>
-                    </a>
-                    <Link
-                      href="/recruiter"
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-[var(--heading)] dark:text-[var(--text-secondary)] hover:bg-[var(--surface)] dark:hover:bg-[var(--surface)] transition"
-                    >
-                      <Briefcase className="w-4 h-4 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
-                      <span>{t('nav.forEmployers', 'Dành Cho Doanh Nghiệp')}</span>
-                    </Link>
-                  </>
+                  <Link
+                    href="/recruiter"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium text-[var(--heading)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] transition"
+                  >
+                    <Briefcase className="w-4 h-4 text-[var(--primary)]" />
+                    <span>{t('nav.forEmployers', 'Dành Cho Doanh Nghiệp')}</span>
+                  </Link>
                 )}
               </>
             )}

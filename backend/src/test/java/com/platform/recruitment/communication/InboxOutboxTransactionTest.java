@@ -22,7 +22,7 @@ class InboxOutboxTransactionTest {
         db=new JdbcTemplate(ds);var tm=new DataSourceTransactionManager(ds);tx=new TransactionTemplate(tm);
         db.execute("CREATE TABLE users(id UUID PRIMARY KEY,email VARCHAR(200),is_active BOOLEAN)");
         db.execute("CREATE TABLE inbox_preferences(user_id UUID PRIMARY KEY,email_alerts BOOLEAN)");
-        db.execute("CREATE TABLE inbox_notifications(id UUID PRIMARY KEY,user_id UUID,title VARCHAR(200),body VARCHAR(1000),href VARCHAR(300))");
+        db.execute("CREATE TABLE inbox_notifications(id UUID PRIMARY KEY,user_id UUID,title VARCHAR(200),body VARCHAR(1000),href VARCHAR(300),kind VARCHAR(50))");
         db.execute("CREATE TABLE inbox_email_outbox(id UUID PRIMARY KEY,notification_id UUID,attempts INT DEFAULT 0,sent_at TIMESTAMP,next_attempt_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         db.update("INSERT INTO users VALUES(?, ?, TRUE)",user,"recipient@example.invalid");
         db.update("INSERT INTO inbox_preferences VALUES(?, TRUE)",user);
@@ -31,7 +31,7 @@ class InboxOutboxTransactionTest {
         ReflectionTestUtils.setField(dispatcher,"enabled",true);ReflectionTestUtils.setField(dispatcher,"from","no-reply@example.invalid");ReflectionTestUtils.setField(dispatcher,"origin","https://midcv.example.invalid");
     }
     void enqueue() {
-        db.update("INSERT INTO inbox_notifications VALUES(?,?,?,?,?)",notice,user,"Tin nhắn mới","Bạn có tin nhắn tuyển dụng mới.","/candidate/messages");
+        db.update("INSERT INTO inbox_notifications VALUES(?,?,?,?,?,?)",notice,user,"Tin nhắn mới","Bạn có tin nhắn tuyển dụng mới.","/candidate/messages","MESSAGE");
         db.update("INSERT INTO inbox_email_outbox(id,notification_id) VALUES(?,?)",outbox,notice);
     }
     @Test void dispatcherCannotSeeUncommittedOutboxThenDeliversAfterCommit() {
@@ -60,5 +60,12 @@ class InboxOutboxTransactionTest {
     }
     @Test void suspendedRecipientIsNotSentMail() {
         tx.execute(status->{enqueue();return null;});db.update("UPDATE users SET is_active=FALSE");dispatcher.deliver();verifyNoInteractions(mail);
+    }
+    @Test void billingReceiptIsDeliveredEvenWhenOptionalEmailAlertsAreDisabled() {
+        tx.execute(status->{enqueue();return null;});
+        db.update("UPDATE inbox_preferences SET email_alerts=FALSE");
+        db.update("UPDATE inbox_notifications SET kind='BILLING_PAID'");
+        dispatcher.deliver();verify(mail).send(any(SimpleMailMessage.class));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM inbox_email_outbox WHERE sent_at IS NOT NULL",Integer.class));
     }
 }

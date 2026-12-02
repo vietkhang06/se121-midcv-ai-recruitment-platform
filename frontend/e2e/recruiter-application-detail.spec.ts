@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function applicationFixture(page: Page, status: 'SUBMITTED' | 'REJECTED', pro = false) {
   const calls: unknown[] = [];
-  const fixture = { conflict: false, calls };
+  const fixture = {
+    conflict: false, calls, inspectionRequests: 0, inspectionForbidden: false,
+    aiProcessingStatus: undefined as string | undefined,
+  };
   const accessToken = `fixture.${Buffer.from(JSON.stringify({ exp: 4_102_444_800 })).toString('base64url')}.fixture`;
   await page.addInitScript(({ accessToken, dark }) => {
     localStorage.setItem('auth_token', accessToken);
@@ -23,12 +26,23 @@ async function applicationFixture(page: Page, status: 'SUBMITTED' | 'REJECTED', 
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     const send = (data: unknown, status = 200) => route.fulfill({ status, json: { success: status === 200, data } });
-    if (path.endsWith('/applications/demo')) return send(application);
-    if (path.endsWith('/inspection')) return send(pro ? {
-      applicationId: 'demo', detailAccess: true, overallScore: 0, calculationStatus: 'PGVECTOR_READY',
-      humanReadableExplanation: 'Hệ thống đã đối chiếu các kỹ năng.',
-      requiredSkillsStatus: [], preferredSkillsStatus: [], matchFactors: [],
-    } : { applicationId: 'demo', detailAccess: false, matchClassification: 'CHUA_KHA_DUNG' });
+    if (path.endsWith('/applications/demo')) return send({
+      ...application,
+      aiAnalysisConsent: fixture.aiProcessingStatus ? true : undefined,
+      aiProcessingStatus: fixture.aiProcessingStatus,
+    });
+    if (path.endsWith('/inspection')) {
+      fixture.inspectionRequests += 1;
+      if (fixture.inspectionForbidden) return send(null, 403);
+      if (fixture.aiProcessingStatus === 'AI_QUEUED') return send({
+        applicationId: 'demo', detailAccess: true, calculationStatus: 'PENDING_VECTOR',
+      });
+      return send(pro ? {
+        applicationId: 'demo', detailAccess: true, overallScore: 0, calculationStatus: 'PGVECTOR_READY',
+        humanReadableExplanation: 'Hệ thống đã đối chiếu các kỹ năng.',
+        requiredSkillsStatus: [], preferredSkillsStatus: [], matchFactors: [],
+      } : { applicationId: 'demo', detailAccess: false, matchClassification: 'CHUA_KHA_DUNG' });
+    }
     if (path.endsWith('/demo/status')) {
       const request = route.request().postDataJSON();
       calls.push(request);
@@ -102,4 +116,31 @@ test('detailed score can be zero and renders once in the overview', async ({ pag
   await expect(page.getByRole('heading', { name: 'Giải thích kết quả đối sánh' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Đối sánh với vị trí' })).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('ho-so-giao-dien-toi.png'), animations: 'disabled' });
+});
+
+
+test('HR report refreshes after matching settles without losing the submitted CV', async ({ page }) => {
+  const fixture = await applicationFixture(page, 'SUBMITTED', true);
+  fixture.aiProcessingStatus = 'AI_QUEUED';
+  await page.goto('/recruiter/applications/demo');
+  await expect(page.getByText('Báo cáo tự cập nhật khi có kết quả mới.')).toBeVisible();
+  await expect(page.getByRole('meter')).toHaveCount(0);
+  fixture.aiProcessingStatus = 'PGVECTOR_READY';
+  await expect(page.getByRole('meter', { name: 'Điểm đối sánh' })).toHaveAttribute('value', '0', { timeout: 8000 });
+  await expect(page.getByRole('heading', { name: 'Nguyễn Minh An' })).toBeVisible();
+  await expect(page.getByText('Báo cáo tự cập nhật khi có kết quả mới.')).toHaveCount(0);
+  expect(fixture.inspectionRequests).toBeGreaterThanOrEqual(2);
+  expect(fixture.calls).toHaveLength(0);
+});
+
+test('HR report stops refreshing if permission is revoked', async ({ page }) => {
+  const fixture = await applicationFixture(page, 'SUBMITTED', true);
+  fixture.aiProcessingStatus = 'AI_QUEUED';
+  await page.goto('/recruiter/applications/demo');
+  await expect(page.getByText('Báo cáo tự cập nhật khi có kết quả mới.')).toBeVisible();
+  fixture.inspectionForbidden = true;
+  await expect(page.getByRole('alert').filter({ hasText: 'Bạn chưa có quyền xem báo cáo AI này.' })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole('button', { name: 'Cập nhật báo cáo' })).toHaveCount(0);
+  await expect(page.getByRole('meter')).toHaveCount(0);
+  await expect(page.getByText('Báo cáo tự cập nhật khi có kết quả mới.')).toHaveCount(0);
 });
