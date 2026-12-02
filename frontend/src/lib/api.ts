@@ -669,6 +669,8 @@ export interface RegisterRecruiterPayload {
   fullName: string;
   companyName: string;
   companyTaxCode?: string;
+  phone?: string;
+  companyAddress?: string;
   companyIndustry?: Industry;
   companyWebsite?: string;
 }

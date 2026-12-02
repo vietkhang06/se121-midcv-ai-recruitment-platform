@@ -104,7 +104,9 @@ public class AdminController {
 
     AiClient.SystemAiSettings previous = aiClient.getSettings();
     aiClient.updateSettings(provider, ollamaUrl, ollamaModel, cloudBaseUrl, newKey, cloudModel);
-    audit.log(actor, "AI_SETTINGS_UPDATED", "AI_SETTINGS", null,
+    // The settings singleton has a string key; audit targets require a stable UUID.
+    audit.log(actor, "AI_SETTINGS_UPDATED", "AI_SETTINGS",
+        UUID.nameUUIDFromBytes("system_ai_settings:current".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
         previous.provider() + ":" + ("LOCAL_OLLAMA".equals(previous.provider()) ? previous.ollamaModel() : previous.cloudModel()),
         provider + ":" + ("LOCAL_OLLAMA".equals(provider) ? ollamaModel : cloudModel),
         "Cập nhật cấu hình AI backend", null, Events.requestId());

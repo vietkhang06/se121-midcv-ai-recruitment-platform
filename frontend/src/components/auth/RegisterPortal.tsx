@@ -183,6 +183,8 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
               ...payload,
               companyName: trimmedCompanyName,
               companyTaxCode: companyTaxCode.trim(),
+              phone: phone.trim(),
+              companyAddress: companyAddress.trim(),
             })
           : await registerCandidateAccount(payload);
 
