@@ -304,6 +304,11 @@ public class PipelineWorker {
       try {
         Map<String, Object> extractRes = aiWorkerClient.extractDocument(fileBytes, filename, ext.toUpperCase(Locale.ROOT), null);
         if (extractRes != null) {
+          if ("FAILED".equalsIgnoreCase(Objects.toString(extractRes.get("status"), ""))) {
+            throw new CustomException(ErrorCode.CV_TEXT_EXTRACTION_FAILED,
+                Objects.toString(extractRes.get("error_code"), "EXTRACTION_FAILED") + ": "
+                    + Objects.toString(extractRes.get("error_message"), "CV text extraction failed."));
+          }
           if (extractRes.get("rawText") != null && !extractRes.get("rawText").toString().isBlank()) {
             raw = extractRes.get("rawText").toString();
           } else if (extractRes.get("raw_source_text") != null && !extractRes.get("raw_source_text").toString().isBlank()) {
@@ -315,6 +320,8 @@ public class PipelineWorker {
             method = extractRes.get("extractionMethod").toString();
           }
         }
+      } catch (CustomException ex) {
+        throw ex;
       } catch (Exception ex) {
         log.warn("aiWorkerClient.extractDocument failed: {}", ex.getMessage());
       }

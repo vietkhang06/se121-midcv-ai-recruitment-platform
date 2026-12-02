@@ -874,7 +874,7 @@ class DocumentExtractor:
     def _extract_doc_via_libreoffice(self, file_bytes: bytes, correlation_id: str, file_name: str, start_time: float) -> DocumentExtractResponse:
         """
         Converts legacy .doc files to PDF using LibreOffice headless in an isolated sandbox.
-        Enforces timeout (60s), temporary user profile, and no macro execution.
+        Enforces timeout (120s), temporary user profile, and no macro execution.
         Returns DOC_CONVERTER_UNAVAILABLE if LibreOffice is not installed.
         """
         sector_shift = int.from_bytes(file_bytes[30:32], "little")
@@ -924,7 +924,8 @@ class DocumentExtractor:
                     cmd,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
-                    timeout=60,
+                    # A fresh Windows profile can take over a minute on first conversion.
+                    timeout=120,
                     check=False
                 )
             except subprocess.TimeoutExpired:
@@ -934,7 +935,7 @@ class DocumentExtractor:
                     used_ocr=False,
                     text=None,
                     error_code="DOC_CONVERSION_TIMEOUT",
-                    error_message="LibreOffice conversion timed out after 60 seconds."
+                    error_message="LibreOffice conversion timed out after 120 seconds."
                 )
             except Exception as proc_err:
                 return DocumentExtractResponse(
