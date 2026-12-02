@@ -79,6 +79,7 @@ public class ApplicationResponse {
     public static class SnapshotInfo {
         private String cvTitle;
         private String rawTextSnapshot;
+        private String structuredJsonSnapshot;
         private ZonedDateTime snapshotCreatedAt;
     }
 }

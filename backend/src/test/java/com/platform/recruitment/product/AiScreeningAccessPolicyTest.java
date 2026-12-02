@@ -96,6 +96,7 @@ class AiScreeningAccessPolicyTest {
     var ranking = CandidateRankingResponse.builder()
         .overallScore(new BigDecimal("55"))
         .coreScore(new BigDecimal("60"))
+        .calculationStatus("PGVECTOR_READY")
         .isGithubActive(true)
         .matchingAlgorithmVersion("v2")
         .requiredSkillsMatched(4)

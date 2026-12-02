@@ -50,6 +50,7 @@ class ProductEntityRulesTest {
         ApplicationResponse response = ApplicationResponse.builder()
                 .matchScore(new java.math.BigDecimal("68.5"))
                 .matchStatus("PGVECTOR_READY")
+                .matchCalculationStatus("PGVECTOR_READY")
                 .build();
         response.redactMatchForStandardPlan();
         assertEquals("CAN_NHAC", response.getMatchClassification());

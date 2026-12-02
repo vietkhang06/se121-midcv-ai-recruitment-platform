@@ -78,7 +78,9 @@ public class AdminController {
     AiClient.SystemAiSettings previous = aiClient.getSettings();
     AiClient.SystemAiSettings settings = requestSettings(body, previous);
     aiClient.updateSettings(settings.cloudBaseUrl(), settings.cloudApiKey(), settings.cloudModel());
-    audit.log(actor, "AI_SETTINGS_UPDATED", "AI_SETTINGS", null,
+    // The settings singleton has a string key; audit targets require a stable UUID.
+    audit.log(actor, "AI_SETTINGS_UPDATED", "AI_SETTINGS",
+        UUID.nameUUIDFromBytes("system_ai_settings:current".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
         previous.provider() + ":" + previous.cloudModel(),
         settings.provider() + ":" + settings.cloudModel(),
         "Cập nhật cấu hình AI backend", null, Events.requestId());

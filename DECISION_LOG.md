@@ -52,3 +52,7 @@ Owner authorizes LinkedIn OIDC alongside existing Google/GitHub, production conf
 ## 2026-11-27 LLM Provider runtime
 
 Chuyển chat và embedding sang provider tương thích OpenAI theo yêu cầu dự án. Giữ vector 1024 chiều và checksum Flyway cũ. V47 cập nhật schema cấu hình. Xem [cấu hình provider](docs/LLM_PROVIDER_SETUP.md).
+
+## 2026-12-02 — PR #66 integration with master
+
+Theo yêu cầu trực tiếp của chủ dự án, tích hợp `master` vào nhánh M06–M10 và kiểm thử các luồng giao nhau để giữ chức năng của cả hai nhánh. Giữ kiến trúc provider API đã chốt ngày 27/11, API settings mới và migration mới từ master; không khôi phục fallback chat Ollama đã loại bỏ. Giữ các sửa lỗi review/retry CV, snapshot CV đã nộp, tiêu đề JD tại thời điểm nộp, audit target UUID và kiểm tra cache health. Kết quả kiểm thử sau tích hợp được ghi riêng, không dùng báo cáo trước merge để khẳng định bản tích hợp đã nghiệm thu.

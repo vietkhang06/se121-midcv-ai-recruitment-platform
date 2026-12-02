@@ -3,6 +3,7 @@ import re
 import shutil
 import logging
 import subprocess
+import time
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Tuple
 from PIL import Image
@@ -34,6 +35,7 @@ class TesseractRuntime:
         self._tessdata_prefix: Optional[str] = None
         self._version: Optional[str] = None
         self._installed_languages: List[str] = []
+        self._last_language_check: float = 0.0
         self._initialized: bool = False
         self._sync_runtime()
 
@@ -54,6 +56,7 @@ class TesseractRuntime:
 
         self._version = self._detect_version()
         self._installed_languages = self._detect_languages()
+        self._last_language_check = time.monotonic()
         self._initialized = True
 
     def _resolve_executable(self) -> Optional[str]:
@@ -231,7 +234,9 @@ class TesseractRuntime:
                     "installed_languages": []
                 }
 
-        self._installed_languages = self._detect_languages()
+        if time.monotonic() - self._last_language_check >= 15:
+            self._installed_languages = self._detect_languages()
+            self._last_language_check = time.monotonic()
         required = self.get_required_languages()
         missing = [l for l in required if l not in self._installed_languages]
 

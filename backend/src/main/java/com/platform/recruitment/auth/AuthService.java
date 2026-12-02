@@ -169,6 +169,8 @@ public class AuthService {
         Company company = Company.builder()
                 .name(request.getCompanyName())
                 .taxCode(request.getCompanyTaxCode())
+                .contactPhone(request.getPhone())
+                .address(request.getCompanyAddress())
                 .website(request.getCompanyWebsite())
                 .industry(request.getCompanyIndustry())
                 .verificationStatus(CompanyVerification.PENDING)

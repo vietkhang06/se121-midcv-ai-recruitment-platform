@@ -7,6 +7,7 @@ import {
   fetchApplicationCVSourcePages, fetchApplicationOriginalCV,
 } from '@/lib/api';
 import type { Application } from '@/types';
+import { CVSnapshotPreview } from '@/components/cv/CVSnapshotPreview';
 
 type FilePreview = { url: string; filename: string; type: string; text?: string };
 type Source =
@@ -136,7 +137,10 @@ export function SubmittedCvViewer({ applicationId, snapshot, locale }: {
       </div>
 
       {source.kind === 'loading' && <p role="status">{vi ? 'Đang tải CV…' : 'Loading CV…'}</p>}
-      {source.kind === 'missing' && <p className="text-sm text-[var(--text-secondary)]">
+      {source.kind === 'missing' && snapshot.structuredJsonSnapshot && <div className="rounded-xl border border-[var(--border)] bg-white p-6">
+        <CVSnapshotPreview json={snapshot.structuredJsonSnapshot} fallback={raw} />
+      </div>}
+      {source.kind === 'missing' && !snapshot.structuredJsonSnapshot && <p className="text-sm text-[var(--text-secondary)]">
         {vi ? 'Hồ sơ này không có tệp CV gốc để xem.' : 'No original CV file is available for this application.'}
       </p>}
       {source.kind === 'error' && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">

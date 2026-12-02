@@ -67,6 +67,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/billing/momo/ipn").permitAll()
                         // Container readiness/liveness only; the reverse proxy does not expose Actuator.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/api/v1/auth/sessions", "/api/v1/auth/sessions/**", "/api/v1/auth/logout").authenticated()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/jobs", "/api/v1/jobs/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/taxonomy/skills/search", "/api/v1/taxonomy/industries", "/api/v1/taxonomy/categories").permitAll()

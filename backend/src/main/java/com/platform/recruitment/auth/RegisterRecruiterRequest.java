@@ -24,6 +24,12 @@ public class RegisterRecruiterRequest {
 
     private String companyTaxCode;
 
+    @Size(max = 50)
+    private String phone;
+
+    @Size(max = 500)
+    private String companyAddress;
+
     private String companyWebsite;
 
     private String companyIndustry;

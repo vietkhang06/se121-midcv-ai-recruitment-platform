@@ -12,7 +12,22 @@ logger = logging.getLogger(__name__)
 # Cache storage and TTL for provider reachability probes
 _cached_provider_health: Optional[Dict[str, Any]] = None
 _last_provider_check_timestamp: float = 0.0
+_verified_primary_model: Optional[tuple[str, str]] = None
 DEFAULT_CACHE_TTL_SECONDS: float = 15.0
+
+
+def note_primary_chat_success(base_url: str, model: str) -> None:
+    """A successful completion verifies aliases omitted from GET /models."""
+    global _verified_primary_model, _cached_provider_health
+    _verified_primary_model = (base_url.rstrip("/"), model)
+    _cached_provider_health = None
+
+
+def note_primary_chat_failure(base_url: str, model: str) -> None:
+    global _verified_primary_model, _cached_provider_health
+    if _verified_primary_model == (base_url.rstrip("/"), model):
+        _verified_primary_model = None
+        _cached_provider_health = None
 
 
 def is_tcp_reachable(url: str, timeout: float = 0.3) -> bool:
@@ -102,6 +117,8 @@ def check_primary_provider(timeout: float = 1.0) -> Dict[str, Any]:
                         m == target_model or m.endswith(f"/{target_model}") or target_model.endswith(f"/{m}")
                         for m in model_ids if isinstance(m, str)
                     )
+                if not model_resolved and _verified_primary_model == (settings.LLM_PRIMARY_BASE_URL.rstrip("/"), target_model):
+                    model_resolved = True
                 reachable = model_resolved
     except Exception as e:
         logger.debug("LLM provider health probe failed (%s)", type(e).__name__)

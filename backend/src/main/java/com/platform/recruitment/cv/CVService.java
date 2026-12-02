@@ -1007,6 +1007,13 @@ public class CVService {
         Boolean ocrHumanReviewRequired = null;
         List<Map<String, Object>> ocrCorrections = new ArrayList<>();
         if (latestVer != null) {
+            // Review follows the candidate version; embedding jobs may still be queued separately.
+            if ("CONFIRMED".equalsIgnoreCase(businessStatus)) {
+                state = "CONFIRMED";
+            } else if ("DRAFT".equalsIgnoreCase(businessStatus) && latestVer.getStructuredJsonContent() != null
+                    && !latestVer.getStructuredJsonContent().isBlank()) {
+                state = "READY";
+            }
             if ((rawText == null || rawText.isBlank()) && latestVer.getRawTextContent() != null) {
                 rawText = latestVer.getRawTextContent();
             }
@@ -1171,7 +1178,7 @@ public class CVService {
         CandidateProfile candidate = candidateProfileRepository.findByUserId(candidateUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("CandidateProfile", "userId", candidateUser.getId()));
 
-        CV cv = cvRepository.findById(cvId)
+        CV cv = cvRepository.findByIdForUpdate(cvId)
                 .orElseThrow(() -> new ResourceNotFoundException("CV", "id", cvId));
 
         if (!cv.getCandidate().getId().equals(candidate.getId())) {
@@ -1200,6 +1207,12 @@ public class CVService {
                     existingRaw = versions.get(0).getRawTextContent();
                 }
             }
+        }
+
+        if ("CONFIRMED".equals(cv.getStatus()) || cvVersionRepository.findById(versionId)
+                .map(version -> "CONFIRMED".equals(version.getStatus())).orElse(false)) {
+            throw new CustomException(ErrorCode.INVALID_STATE_TRANSITION,
+                    "Không thể trích xuất lại phiên bản đã xác nhận. Hãy tạo CV mới để giữ nguyên hồ sơ đã chốt.");
         }
 
         String extractedText = existingRaw;

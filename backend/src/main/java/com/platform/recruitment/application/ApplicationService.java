@@ -590,6 +590,9 @@ public class ApplicationService {
         if (entitlements != null) entitlements.view(recruiterUser, applicationId);
         if(inbox!=null) inbox.view(application,recruiterUser);
         ApplicationResponse response = recruiterResponse(recruiterUser, application, snap);
+        if (snap != null && response.getSnapshot() != null) {
+            response.getSnapshot().setStructuredJsonSnapshot(snap.getStructuredJsonSnapshot());
+        }
         if (jdbcTemplate != null && application.getAppliedJdVersionId() != null) {
             var titles = jdbcTemplate.query("SELECT normalized->>'title' FROM document_versions WHERE id=? AND document_id=?",
                     (rs, n) -> rs.getString(1), application.getAppliedJdVersionId(), application.getJob().getId());
@@ -689,7 +692,7 @@ public class ApplicationService {
             var matchOpt = matchResultRepository.findByApplicationId(app.getId());
             if (matchOpt.isPresent()) {
                 matchStatus = matchOpt.get().getStatus();
-                if (!"INSUFFICIENT_DATA".equals(matchStatus) && !"STALE_POLICY".equals(matchStatus)) {
+                if ("PGVECTOR_READY".equals(matchStatus)) {
                     matchScore = matchOpt.get().getOverallScore();
                 }
             }

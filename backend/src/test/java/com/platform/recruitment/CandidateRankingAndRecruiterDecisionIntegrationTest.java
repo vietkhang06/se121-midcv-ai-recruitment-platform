@@ -123,7 +123,7 @@ public class CandidateRankingAndRecruiterDecisionIntegrationTest {
                 .overallScore(new BigDecimal("92.50"))
                 .coreScore(new BigDecimal("90.00"))
                 .requiredSkillsMissing(0)
-                .status("HIGH")
+                .status("PGVECTOR_READY")
                 .build();
 
         // Candidate 2
@@ -146,7 +146,7 @@ public class CandidateRankingAndRecruiterDecisionIntegrationTest {
                 .overallScore(new BigDecimal("78.00"))
                 .coreScore(new BigDecimal("75.00"))
                 .requiredSkillsMissing(1)
-                .status("MEDIUM")
+                .status("PGVECTOR_READY")
                 .build();
     }
 
@@ -169,12 +169,14 @@ public class CandidateRankingAndRecruiterDecisionIntegrationTest {
         // First candidate: Alice (Score 92.50, missing 0)
         assertEquals(app1.getId(), ranked.get(0).getId());
         assertEquals(new BigDecimal("92.50"), ranked.get(0).getMatchScore());
-        assertEquals("HIGH", ranked.get(0).getMatchStatus());
+        assertEquals("PGVECTOR_READY", ranked.get(0).getMatchStatus());
+        assertEquals("PHU_HOP", ranked.get(0).getMatchClassification());
 
         // Second candidate: Bob (Score 78.00, missing 1)
         assertEquals(app2.getId(), ranked.get(1).getId());
         assertEquals(new BigDecimal("78.00"), ranked.get(1).getMatchScore());
-        assertEquals("MEDIUM", ranked.get(1).getMatchStatus());
+        assertEquals("PGVECTOR_READY", ranked.get(1).getMatchStatus());
+        assertEquals("PHU_HOP", ranked.get(1).getMatchClassification());
     }
 
     @Test

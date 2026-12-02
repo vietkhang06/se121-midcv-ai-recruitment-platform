@@ -8,10 +8,16 @@ test('CV card edit changes only its display title instead of opening the CV buil
       id: 'candidate-card-metadata', email: 'candidate@example.com', fullName: 'Account Name',
       role: 'CANDIDATE', emailVerified: true,
     }));
-    window.localStorage.setItem('auth_token', 'jwt-card-metadata');
+    window.localStorage.setItem('auth_token', 'eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.');
   });
 
   const envelope = (data: unknown) => ({ code: 'SUCCESS', message: 'ok', data });
+  await page.route('**/api/v1/candidate/cvs/*/versions', route => route.fulfill({ json: envelope([]) }));
+  await page.route('**/api/v1/suspensions/my-active', route => route.fulfill({ json: envelope(null) }));
+  await page.route('**/api/v1/inbox/unread', route => route.fulfill({ json: envelope({ notifications: 0, messages: 0 }) }));
+  await page.route('**/api/v1/account/avatar', route => route.fulfill({
+    json: envelope({ fullName: 'Account Name', emailVerified: true }),
+  }));
   await page.route('**/api/v1/candidate/cvs', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     await route.fulfill({ json: envelope([{

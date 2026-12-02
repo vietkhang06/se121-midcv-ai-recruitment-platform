@@ -21,6 +21,9 @@ test('uploaded CV review has one persistent save action and preserves edits made
   let failNextSave = false;
 
   const envelope = (data: unknown) => ({ code: 'SUCCESS', message: 'ok', data });
+  await page.route('**/api/v1/candidate/cvs/*/versions', route => route.fulfill({ json: envelope([]) }));
+  await page.route('**/api/v1/suspensions/my-active', route => route.fulfill({ json: envelope(null) }));
+  await page.route('**/api/v1/inbox/unread', route => route.fulfill({ json: envelope({ notifications: 0, messages: 0 }) }));
   await page.route('**/api/v1/candidate/cvs', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     await route.fulfill({ json: envelope([{

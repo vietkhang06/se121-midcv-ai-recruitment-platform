@@ -205,6 +205,7 @@ export interface Application {
   snapshot?: {
     cvTitle?: string;
     rawTextSnapshot?: string;
+    structuredJsonSnapshot?: string;
     snapshotCreatedAt?: string;
   };
   candidateAnswers?: Record<string, string>;

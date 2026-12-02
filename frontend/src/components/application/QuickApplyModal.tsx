@@ -47,6 +47,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   const [selectedCvId, setSelectedCvId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitted, setSubmitted] = useState<Application | null>(null);
+  const [existingSubmission, setExistingSubmission] = useState(false);
   const [cvRevision, setCvRevision] = useState(0);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [revisionConflict, setRevisionConflict] = useState(false);
@@ -189,11 +190,12 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
     }
   };
 
-  const finish = (application: Application) => {
+  const finish = (application: Application, existing = false) => {
     if (!sessionCurrent()) return;
     setOutcomeUnknown(false);
     setSubmitError(null);
     setSubmitted(application);
+    setExistingSubmission(existing);
     onApplySubmitted?.(application);
     onSuccess?.();
   };
@@ -203,7 +205,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
     try {
       const existing = (await fetchCandidateApplications()).find(app => app.job.id === job.id);
       if (!sessionCurrent()) return;
-      if (existing) { finish(existing); return; }
+      if (existing) { finish(existing, true); return; }
       setOutcomeUnknown(false);
       setSubmitError(isVi ? 'Chưa tìm thấy đơn trên máy chủ. Bạn có thể thử nộp lại.' : 'No application was found on the server. You can try submitting again.');
     } catch {
@@ -307,9 +309,11 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
           {submitted ? (
             <div className="text-center py-8 space-y-3">
               <CheckCircle2 className="w-12 h-12 text-[var(--success)] mx-auto" />
-              <h3 className="text-xl font-editorial font-bold text-[var(--heading)] dark:text-[var(--retro-cream)]">{t('quickApply.successTitle', 'Nộp Hồ Sơ Thành Công!')}</h3>
+              <h3 className="text-xl font-editorial font-bold text-[var(--heading)] dark:text-[var(--retro-cream)]">{existingSubmission ? (isVi ? 'Bạn đã nộp đơn cho công việc này' : 'You have already applied for this job') : t('quickApply.successTitle', 'Nộp Hồ Sơ Thành Công!')}</h3>
               <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] max-w-md mx-auto">
-                {submitted.aiAnalysisConsent === true
+                {existingSubmission
+                  ? (isVi ? 'Đơn đã có trên hệ thống được giữ nguyên cùng CV đã nộp. Xem chi tiết để kiểm tra phiên bản CV.' : 'The existing application and its submitted CV are unchanged. Open the details to check the CV version.')
+                  : submitted.aiAnalysisConsent === true
                   ? (isVi ? 'Đã lưu đơn và CV đã chọn. Điểm đối sánh sẽ cập nhật khi vector sẵn sàng.' : 'Application and CV saved. The match may update when vectors become ready.')
                   : submitted.aiAnalysisConsent === false
                     ? (isVi ? 'Đã lưu đơn và CV đã chọn; bạn chưa cho phép phân tích AI.' : 'Application and CV saved without AI analysis consent.')

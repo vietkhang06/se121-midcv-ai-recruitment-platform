@@ -12,6 +12,8 @@ const cv = {
 
 test.describe('M06 CV version history and builder persistence', () => {
   test.beforeEach(async ({ page }) => {
+    await page.route('**/api/v1/suspensions/my-active', route => route.fulfill({ json: envelope(null) }));
+    await page.route('**/api/v1/inbox/unread', route => route.fulfill({ json: envelope({ notifications: 0, messages: 0 }) }));
     await page.addInitScript(() => {
       localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
       localStorage.setItem('midcv_lang', 'vi');

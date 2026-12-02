@@ -56,6 +56,8 @@ class TaskHttpAcceptanceTest {
     User user; CandidateProfile candidate;
     final String password="Task-Fixture#2026";
     @BeforeEach void fixture() {
+        // Read 401 responses without HttpURLConnection attempting an authentication replay.
+        http.getRestTemplate().setRequestFactory(new org.springframework.http.client.JdkClientHttpRequestFactory());
         user=users.saveAndFlush(User.builder().email("task-"+UUID.randomUUID()+"@example.invalid").passwordHash(passwords.encode(password)).role(Role.CANDIDATE).emailVerified(true).build());
         candidate=candidates.saveAndFlush(CandidateProfile.builder().user(user).fullName("Task acceptance fixture").build());
     }
