@@ -127,12 +127,26 @@ class CVOwnershipTest {
     @Test
     void testRetryCVExtraction_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException() {
         when(candidateProfileRepository.findByUserId(candidateUserA.getId())).thenReturn(Optional.of(profileA));
-        when(cvRepository.findById(cvOfCandidateB.getId())).thenReturn(Optional.of(cvOfCandidateB));
+        when(cvRepository.findByIdForUpdate(cvOfCandidateB.getId())).thenReturn(Optional.of(cvOfCandidateB));
 
         UnauthorizedAccessException ex = assertThrows(UnauthorizedAccessException.class, () -> {
             cvService.retryCVExtraction(candidateUserA, cvOfCandidateB.getId());
         });
 
         assertTrue(ex.getMessage().contains("Candidate does not own this CV"));
+    }
+
+    @Test
+    void retryCannotRewriteConfirmedCandidateVersion() {
+        var cv=CV.builder().candidate(profileA).status("CONFIRMED").build();
+        cv.setId(UUID.randomUUID());
+        when(candidateProfileRepository.findByUserId(candidateUserA.getId())).thenReturn(Optional.of(profileA));
+        when(cvRepository.findByIdForUpdate(cv.getId())).thenReturn(Optional.of(cv));
+        var error=assertThrows(com.platform.recruitment.common.CustomException.class,
+            ()->cvService.retryCVExtraction(candidateUserA,cv.getId()));
+        assertEquals(com.platform.recruitment.common.ErrorCode.INVALID_STATE_TRANSITION,error.getErrorCode());
+        verify(cvRepository,never()).save(any());
+        verify(cvVersionRepository,never()).save(any());
+        verifyNoInteractions(textReader);
     }
 }
