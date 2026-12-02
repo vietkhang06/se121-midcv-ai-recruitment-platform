@@ -81,6 +81,7 @@ class AiScreeningAccessPolicyTest {
         .overallScore(new BigDecimal("82"))
         .coreScore(new BigDecimal("80"))
         .githubScore(new BigDecimal("90"))
+        .status("PGVECTOR_READY")
         .detailAccess(true)
         .build();
     score.redactForStandardPlan(policy);
@@ -95,6 +96,7 @@ class AiScreeningAccessPolicyTest {
     var ranking = CandidateRankingResponse.builder()
         .overallScore(new BigDecimal("55"))
         .coreScore(new BigDecimal("60"))
+        .calculationStatus("PGVECTOR_READY")
         .isGithubActive(true)
         .matchingAlgorithmVersion("v2")
         .requiredSkillsMatched(4)
@@ -110,6 +112,7 @@ class AiScreeningAccessPolicyTest {
         .overallScore(new BigDecimal("72"))
         .coreScore(new BigDecimal("70"))
         .githubScore(new BigDecimal("90"))
+        .calculationStatus("PGVECTOR_READY")
         .semanticMethod("PGVECTOR_COSINE_SIMILARITY")
         .matchFactors(List.of(new MatchInspectionResponse.FactorItem()))
         .evidences(List.of(new MatchInspectionResponse.EvidenceItem()))

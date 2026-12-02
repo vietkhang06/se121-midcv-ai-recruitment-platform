@@ -567,7 +567,11 @@ public class ApplicationService {
         ApplicationCVSnapshot snap = snapshotRepository.findByApplicationId(application.getId()).orElse(null);
         if (entitlements != null) entitlements.view(recruiterUser, applicationId);
         if(inbox!=null) inbox.view(application,recruiterUser);
-        return recruiterResponse(recruiterUser, application, snap);
+        ApplicationResponse response = recruiterResponse(recruiterUser, application, snap);
+        if (snap != null && response.getSnapshot() != null) {
+            response.getSnapshot().setStructuredJsonSnapshot(snap.getStructuredJsonSnapshot());
+        }
+        return response;
     }
 
     // Checking access also locks rows and records the CV view.
@@ -660,7 +664,7 @@ public class ApplicationService {
             var matchOpt = matchResultRepository.findByApplicationId(app.getId());
             if (matchOpt.isPresent()) {
                 matchStatus = matchOpt.get().getStatus();
-                if (!"INSUFFICIENT_DATA".equals(matchStatus) && !"STALE_POLICY".equals(matchStatus)) {
+                if ("PGVECTOR_READY".equals(matchStatus)) {
                     matchScore = matchOpt.get().getOverallScore();
                 }
             }

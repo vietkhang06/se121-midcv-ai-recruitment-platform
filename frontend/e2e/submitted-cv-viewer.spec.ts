@@ -19,7 +19,10 @@ async function applicationFixture(page: Page, format: 'pdf' | 'word' | 'images' 
     const path = new URL(route.request().url()).pathname;
     const json = (data: unknown, status = 200) => route.fulfill({ status, json: { success: status === 200, data } });
     const document = async (name: string, filename: string, type: string) => route.fulfill({
-      contentType: type, headers: { 'content-disposition': `attachment; filename="${filename}"` },
+      contentType: type, headers: {
+        'content-disposition': `attachment; filename="${filename}"`,
+        'access-control-expose-headers': 'Content-Disposition',
+      },
       body: await readFile(`${fixtures}/${name}`),
     });
     if (path.endsWith('/applications/demo')) return json({

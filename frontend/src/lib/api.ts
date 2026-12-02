@@ -107,6 +107,7 @@ interface BackendApplicationDto {
   snapshot?: {
     cvTitle?: string | null;
     rawTextSnapshot?: string | null;
+    structuredJsonSnapshot?: string | null;
     snapshotCreatedAt?: string | null;
   } | null;
 }
@@ -1405,6 +1406,7 @@ export class RealApiClient implements ApiClient {
       snapshot: app.snapshot ? {
         cvTitle: app.snapshot.cvTitle ?? undefined,
         rawTextSnapshot: app.snapshot.rawTextSnapshot ?? undefined,
+        structuredJsonSnapshot: app.snapshot.structuredJsonSnapshot ?? undefined,
         snapshotCreatedAt: app.snapshot.snapshotCreatedAt ? String(app.snapshot.snapshotCreatedAt) : undefined
       } : undefined
     }));
@@ -1453,6 +1455,7 @@ export class RealApiClient implements ApiClient {
       snapshot: app.snapshot ? {
         cvTitle: app.snapshot.cvTitle ?? undefined,
         rawTextSnapshot: app.snapshot.rawTextSnapshot ?? undefined,
+        structuredJsonSnapshot: app.snapshot.structuredJsonSnapshot ?? undefined,
         snapshotCreatedAt: app.snapshot.snapshotCreatedAt ? String(app.snapshot.snapshotCreatedAt) : undefined
       } : undefined
     };
@@ -1498,6 +1501,7 @@ export class RealApiClient implements ApiClient {
       snapshot: app.snapshot ? {
         cvTitle: app.snapshot.cvTitle ?? undefined,
         rawTextSnapshot: app.snapshot.rawTextSnapshot ?? undefined,
+        structuredJsonSnapshot: app.snapshot.structuredJsonSnapshot ?? undefined,
         snapshotCreatedAt: app.snapshot.snapshotCreatedAt ? String(app.snapshot.snapshotCreatedAt) : undefined
       } : undefined
     };
