@@ -5,11 +5,14 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.config import settings
+from app.services.tesseract_runtime import tesseract_runtime
 from app.services.provider_health import (
     is_tcp_reachable,
     check_primary_provider,
     check_ollama_provider,
     get_llm_providers_health,
+    note_primary_chat_success,
+    note_primary_chat_failure,
 )
 
 
@@ -63,6 +66,12 @@ def test_check_primary_provider_model_resolution(monkeypatch):
             assert info2["reachable"] is False
             assert info2["model_resolved"] is False
 
+            note_primary_chat_success(settings.LLM_PRIMARY_BASE_URL, settings.LLM_PRIMARY_MODEL)
+            verified = check_primary_provider(timeout=1.0)
+            assert verified["reachable"] is True
+            assert verified["model_resolved"] is True
+            note_primary_chat_failure(settings.LLM_PRIMARY_BASE_URL, settings.LLM_PRIMARY_MODEL)
+
         # Case 3: An empty 200 model list is not evidence of model availability.
         mock_resp_empty = Mock()
         mock_resp_empty.status_code = 200
@@ -110,9 +119,14 @@ def test_check_ollama_provider_model_resolution(monkeypatch):
 
 def test_health_check_endpoint_contract_and_speed():
     client = TestClient(app)
-    start = time.perf_counter()
-    resp = client.get("/internal/ai/health")
-    duration = time.perf_counter() - start
+    with patch("app.services.provider_health._cached_provider_health", None), \
+         patch("app.services.provider_health._last_provider_check_timestamp", 0.0), \
+         patch("app.services.provider_health.check_primary_provider", return_value={"reachable": False, "model_resolved": False}) as primary_probe, \
+         patch("app.services.provider_health.check_ollama_provider", return_value={"reachable": False, "model_resolved": False}) as fallback_probe, \
+         patch.object(tesseract_runtime, "_last_language_check", 0.0), \
+         patch.object(tesseract_runtime, "_detect_languages", return_value=["eng", "vie"]) as ocr_probe:
+        resp = client.get("/internal/ai/health")
+        resp2 = client.get("/internal/ai/health")
 
     assert resp.status_code == 200
     data = resp.json()
@@ -122,13 +136,10 @@ def test_health_check_endpoint_contract_and_speed():
     assert "fallback" in data["llm"]
     assert "model_resolved" in data["llm"]["primary"]
     assert "model_resolved" in data["llm"]["fallback"]
-
-    # Verify second consecutive call returns quickly from cache
-    start2 = time.perf_counter()
-    resp2 = client.get("/internal/ai/health")
-    duration2 = time.perf_counter() - start2
     assert resp2.status_code == 200
-    assert duration2 < 0.05, f"Subsequent health check should be served from cache in <50ms, took {duration2}s"
+    primary_probe.assert_called_once()
+    fallback_probe.assert_called_once()
+    ocr_probe.assert_called_once()
 
 
 def test_nonexistent_endpoint_returns_404():

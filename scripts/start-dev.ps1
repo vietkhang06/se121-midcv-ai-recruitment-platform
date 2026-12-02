@@ -16,9 +16,7 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = Resolve-Path (Join-Path $ScriptDir "..")
 Set-Location $ProjectRoot
 
-# Use the project's virtual environment explicitly for every AI Worker Python command.
 $AiWorkerDir = Join-Path $ProjectRoot 'ai-worker'
-$AiPython = Join-Path $AiWorkerDir '.venv\Scripts\python.exe'
 
 Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host " AI RECRUITMENT PLATFORM LOCAL DEV STARTUP" -ForegroundColor Cyan
@@ -143,6 +141,14 @@ if (-not $selectedJavaHome) {
 $env:JAVA_HOME = $selectedJavaHome
 $env:PATH = (Join-Path $selectedJavaHome 'bin') + ';' + $env:PATH
 
+$officeRuntimeBin = Join-Path $env:LOCALAPPDATA 'MidCV\LibreOffice-runtime\program'
+if (Test-Path -LiteralPath (Join-Path $officeRuntimeBin 'soffice.exe')) {
+    if ([string]::IsNullOrWhiteSpace($env:CV_OFFICE_EXECUTABLE)) {
+        $env:CV_OFFICE_EXECUTABLE = Join-Path $officeRuntimeBin 'soffice.com'
+    }
+    $env:PATH = $officeRuntimeBin + ';' + $env:PATH
+}
+
 $javaResult = Invoke-NativeCapture `
     (Join-Path $selectedJavaHome 'bin\java.exe') `
     @('-version')
@@ -178,12 +184,11 @@ if (
     exit 1
 }
 
-# Verify the exact Python interpreter required by AI Worker.
-# Do not depend on the system Python selected from PATH.
-if (-not (Test-Path -LiteralPath $AiPython -PathType Leaf)) {
-    Write-Host "ERROR: AI Worker virtual environment was not found." -ForegroundColor Red
-    Write-Host "Expected Python: $AiPython" -ForegroundColor Gray
-    Write-Host "Create ai-worker\.venv and install ai-worker\requirements.txt." -ForegroundColor Yellow
+# Share dependencies between dated checkouts; rebuild when requirements change.
+try {
+    $AiPython = & (Join-Path $ScriptDir 'Ensure-MidcvAiWorkerEnv.ps1') -AiWorkerDir $AiWorkerDir
+} catch {
+    Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
 }
 
@@ -193,9 +198,9 @@ $aiPythonCheck = Invoke-NativeCapture `
     @('-m', 'uvicorn', '--version')
 
 if ($aiPythonCheck.ExitCode -ne 0) {
-    Write-Host "ERROR: Uvicorn is unavailable in the AI Worker virtual environment." -ForegroundColor Red
+    Write-Host "ERROR: Uvicorn is unavailable in the AI Worker Python environment." -ForegroundColor Red
     Write-Host $aiPythonCheck.Output -ForegroundColor Yellow
-    Write-Host "Install dependencies with: .\ai-worker\.venv\Scripts\python.exe -m pip install -r .\ai-worker\requirements.txt" -ForegroundColor Gray
+    Write-Host "Retry the launcher to repair the shared AI Worker environment." -ForegroundColor Gray
     exit 1
 }
 
@@ -204,7 +209,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-Write-Host "  -> JDK 21, Maven on JDK 21, AI Worker virtualenv, Node.js, and environment configuration are ready." -ForegroundColor Green
+Write-Host "  -> JDK 21, Maven on JDK 21, AI Worker Python, Node.js, and environment configuration are ready." -ForegroundColor Green
 
 # ------------------------------------------------------------
 # PRIMARY LLM preflight
@@ -496,10 +501,28 @@ try {
 
 Write-Host "  -> Configured PostgreSQL endpoint: ${databaseHost}:${databasePort}/${databaseName}" -ForegroundColor Gray
 
+$isLoopback = $databaseHost -in @('localhost', '127.0.0.1', '::1')
+if ($isLoopback -and (Get-Command docker -ErrorAction SilentlyContinue)) {
+    # A TCP listener can belong to an unrelated PostgreSQL project.
+    $composeStatus = Invoke-NativeCapture 'docker' @('compose', '-f', (Join-Path $ProjectRoot 'docker-compose.yml'), 'ps', '--format', 'json', 'postgres')
+    if ($composeStatus.ExitCode -eq 0) {
+        foreach ($line in ($composeStatus.Output -split "`r?`n")) {
+            if ([string]::IsNullOrWhiteSpace($line) -or -not $line.TrimStart().StartsWith('{')) { continue }
+            try { $composeService = $line | ConvertFrom-Json } catch { continue }
+            if ($composeService.State -ne 'running') { continue }
+            $publishedPorts = @($composeService.Publishers | Where-Object { $_.TargetPort -eq 5432 -and $_.Protocol -eq 'tcp' } | ForEach-Object { [int]$_.PublishedPort })
+            if ($publishedPorts.Count -gt 0 -and $databasePort -notin $publishedPorts) {
+                Write-Host "ERROR: DATABASE_URL uses port $databasePort, but MidCV PostgreSQL is published on port $($publishedPorts[0])." -ForegroundColor Red
+                Write-Host "Set DATABASE_URL and POSTGRES_PORT in .env to the MidCV port; the current port may belong to another project." -ForegroundColor Yellow
+                exit 1
+            }
+        }
+    }
+}
+
 $databaseReady = Test-TcpEndpoint $databaseHost $databasePort
 
 if (-not $databaseReady) {
-    $isLoopback = $databaseHost -in @('localhost', '127.0.0.1', '::1')
 
     $composeDatabasePort = 5432
     if (-not [string]::IsNullOrWhiteSpace($env:POSTGRES_PORT)) {
@@ -680,7 +703,19 @@ Set-Location -LiteralPath $quotedAiWorkerDir
     Write-Host "  -> Existing AI Worker health endpoint responded on port 8000." -ForegroundColor Green
 }
 
-Write-Host "  -> AI Worker Service health endpoint is READY on http://127.0.0.1:8000." -ForegroundColor Green
+try {
+    $aiWorkerHealth = Invoke-RestMethod -Uri $aiWorkerUrl -TimeoutSec 5
+    $aiWorkerStatus = [string]$aiWorkerHealth.status
+} catch {
+    Write-Host "ERROR: AI Worker health endpoint stopped responding after startup." -ForegroundColor Red
+    exit 1
+}
+
+if ($aiWorkerStatus -eq 'UP') {
+    Write-Host "  -> AI Worker is UP on http://127.0.0.1:8000." -ForegroundColor Green
+} else {
+    Write-Host "  -> AI Worker health is $aiWorkerStatus (OCR: $($aiWorkerHealth.ocr.status)). AI features need a reachable primary LLM or Ollama fallback." -ForegroundColor Yellow
+}
 
 # ------------------------------------------------------------
 # STEP 5: Next.js Frontend Web App (Port 3000)
@@ -759,6 +794,7 @@ if ($ollamaReady) {
 
 Write-Host " Backend     : READY  (Port 8080)" -ForegroundColor Green
 Write-Host " Frontend    : READY  (Port 3000)" -ForegroundColor Green
+Write-Host " AI Worker   : $aiWorkerStatus (Port 8000)" -ForegroundColor $(if ($aiWorkerStatus -eq 'UP') { 'Green' } else { 'Yellow' })
 Write-Host "------------------------------------------" -ForegroundColor Cyan
 Write-Host " URLs:" -ForegroundColor Yellow
 Write-Host "   Frontend  : http://localhost:3000" -ForegroundColor White

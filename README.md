@@ -362,6 +362,10 @@ Từ thư mục gốc:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-dev.ps1
 ```
 
+Nếu thiếu `ai-worker\.venv`, launcher tự tạo môi trường Python 3.11 dùng chung tại `%LOCALAPPDATA%\MidCV\ai-worker-venvs` và cài dependency một lần cho mỗi phiên bản `requirements.txt`. Các bản sao dự án theo ngày dùng lại môi trường này.
+
+Nếu cổng PostgreSQL bị dự án khác chiếm, đặt cùng một cổng MidCV trong `.env`, ví dụ `DATABASE_URL=jdbc:postgresql://localhost:5436/airecruit_db` và `POSTGRES_PORT=5436`. Launcher sẽ báo lỗi nếu `DATABASE_URL` trỏ sang cổng khác với container PostgreSQL MidCV đang chạy. Worker có thể khởi động nhưng báo `DEGRADED` khi cả LLM chính và Ollama đều không sẵn sàng; xem trường `ocr.status` và `llm` tại `/internal/ai/health` để biết phần nào thiếu.
+
 Script khởi chạy phải kiểm tra Docker, Java, Maven, Node, Python, Tesseract, database, AI Worker, backend và frontend. Nếu script báo lỗi, xử lý dependency tương ứng thay vì tắt kiểm tra.
 
 ### 10. Chạy thủ công từng dịch vụ
@@ -835,6 +839,10 @@ From the repository root:
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-dev.ps1
 ```
+
+If `ai-worker\.venv` is missing, the launcher creates a shared Python 3.11 environment under `%LOCALAPPDATA%\MidCV\ai-worker-venvs` and installs dependencies once per `requirements.txt` version. Dated project copies reuse it.
+
+If another project owns the PostgreSQL port, set both `DATABASE_URL` and `POSTGRES_PORT` in `.env` to MidCV's published port (for example, 5436). The launcher reports a mismatch with the running MidCV container before starting Maven. The worker can start with `DEGRADED` health when neither the primary LLM nor Ollama is reachable; inspect `ocr.status` and `llm` at `/internal/ai/health`.
 
 The startup script should validate Docker, Java, Maven, Node, Python, Tesseract, the database, AI Worker, Backend, and Frontend. Resolve missing dependencies rather than disabling validation.
 

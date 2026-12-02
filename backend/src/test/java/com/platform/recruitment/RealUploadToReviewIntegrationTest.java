@@ -64,13 +64,13 @@ public class RealUploadToReviewIntegrationTest {
         objectMapper = new ObjectMapper();
         textReader = new TextReader();
 
-        // Check if real PostgreSQL is available on localhost:5432
+        // Use the same database endpoint as the current test run.
         try {
             DriverManagerDataSource ds = new DriverManagerDataSource();
             ds.setDriverClassName("org.postgresql.Driver");
-            ds.setUrl("jdbc:postgresql://localhost:5432/airecruit_db");
-            ds.setUsername("postgres");
-            ds.setPassword("postgres_secure_pass");
+            ds.setUrl(System.getenv().getOrDefault("DATABASE_URL", "jdbc:postgresql://localhost:5432/airecruit_db"));
+            ds.setUsername(System.getenv().getOrDefault("DATABASE_USERNAME", "postgres"));
+            ds.setPassword(System.getenv().getOrDefault("DATABASE_PASSWORD", "postgres_secure_pass"));
             jdbcTemplate = new JdbcTemplate(ds);
             jdbcTemplate.queryForObject("SELECT 1", Integer.class);
             isDatabaseAvailable = true;

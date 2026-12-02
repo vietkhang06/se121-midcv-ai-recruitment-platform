@@ -213,7 +213,7 @@ class OpenAICompatibleClient:
         completion_tokens = usage.get("completion_tokens")
         total_tokens = usage.get("total_tokens")
 
-        return LLMResponse(
+        response = LLMResponse(
             content=content.strip(),
             provider=self.provider,
             requested_model=self.model,
@@ -224,8 +224,13 @@ class OpenAICompatibleClient:
             total_tokens=total_tokens,
             latency_ms=latency_ms
         )
+        from app.services.provider_health import note_primary_chat_success
+        note_primary_chat_success(self.base_url, self.model)
+        return response
 
     def _map_http_error(self, status_code: int, response_text: str) -> None:
+        from app.services.provider_health import note_primary_chat_failure
+        note_primary_chat_failure(self.base_url, self.model)
         raise classify_openai_compatible_error(status_code, response_text, provider=self.provider)
 
     def _classify_body(self, content_type: str, raw_bytes: bytes) -> str:
