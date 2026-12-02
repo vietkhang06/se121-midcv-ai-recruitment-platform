@@ -1,0 +1,348 @@
+﻿layer,suite,name,status,evidence
+Backend mock/unit/H2,com.platform.recruitment.ai.AiSettingsPersistenceTest,uncommittedSettingsAreNotPublishedThroughSharedCache,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ai.AiSettingsPersistenceTest,actualHttpRequestAfterRecreationUsesPersistedModelAndRecordsResolvedName,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ai.AiSettingsPersistenceTest,changedModelPersistsAfterClientRecreation,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ai.AiSettingsPersistenceTest,explicitPrivateOllamaEndpointInDatabaseIsPreserved,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ai.AiSettingsPersistenceTest,legacyLoopbackSettingUsesExplicitRuntimeEndpointInsideContainer,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationDuplicateProtectionTest,testNormalApplication_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationDuplicateProtectionTest,previewUsesOwnedConfirmedVersionWithoutCreatingAnApplication,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationDuplicateProtectionTest,testCandidateAppliesToAnotherJob_Allowed,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationDuplicateProtectionTest,testHireWhenVacancyFilled_RejectedUnderJobLock,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationDuplicateProtectionTest,testVacancyFilled_RejectedBeforeCvMutation,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationDuplicateProtectionTest,consentedQuickApplyQueuesMatchAndPersistsEvenIfMatchingIsUnavailable,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationDuplicateProtectionTest,testDuplicateApplication_Rejection409,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationPendingScoreTest,onlyCompletedVectorMatchingExposesANumericScore,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.ApplicationPendingScoreTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationPendingScoreTest,fullStructuredSnapshotIsReturnedOnlyAfterRecruiterOwnershipCheck,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.ApplicationPendingScoreTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationSnapshotImmutableTest,testSubmitApplication_CreatesImmutableCVSnapshot,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationSnapshotImmutableTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationSnapshotVersionTest,testApplicationSnapshot_PointsToVersion1_RemainsImmutableWhenVersion2Created,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationSnapshotVersionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.ApplicationUnpublishedJobRuleTest,testSubmitApplication_DraftJob_ThrowsCustomException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.ApplicationUnpublishedJobRuleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testAtomicClaimSingleWorker,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testStaleWorkerFencing,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testCompleteClearsLeaseAndMarksSucceeded,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testPermanentFailureFailsImmediately,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testTransientFailureRetryScheduling,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testFailedJobRetryEnqueuesNewAttempt,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testHeartbeatExtensionDuringProgress,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testStaleJobLeaseExpiryFailsVersion,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AsyncPipelineReliabilityTest,testIdempotentEnqueueActiveJob,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuditScreeningPipelineRegressionTest,workerExtractionFailureKeepsItsCauseInsteadOfTryingUnsupportedFallback,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuditScreeningPipelineRegressionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuditScreeningPipelineRegressionTest,newScreeningHasVectorBeforeReady,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuditScreeningPipelineRegressionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuditScreeningPipelineRegressionTest,candidateDraftIsReviewReadyWithoutPrematureEmbedding,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuditScreeningPipelineRegressionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.AuthTokenLifecycleTest,passwordInvalidationBlocksRefresh,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.AuthTokenLifecycleTest,revokedAndExpiredSessionsCannotRefresh,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.AuthTokenLifecycleTest,accessAndRefreshHaveDistinctPurposesAndUniqueIds,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.AuthTokenLifecycleTest,replayRevokesSessionBeforeReturningFailure,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.AuthTokenLifecycleTest,expiredAndTamperedTokensCannotAuthenticate,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.AuthTokenLifecycleTest,refreshRejectsAccessTokenBeforeDatabaseAccess,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.AuthTokenLifecycleTest,refreshRotatesAndReturnsConfiguredExpiry,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.auth.SmtpEmailServiceTest,verificationAndPasswordResetActuallyDispatchThroughMailSender,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.auth.SmtpEmailServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testRegisterCandidate_WithMultiIndustry_PersistsAllIndustries,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testLogin_VerifiedEmail_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testCheckEmail_AlreadyExists,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testRegisterCandidate_CreatesUnverifiedUserAndToken,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testLogin_UnverifiedEmail_ThrowsException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testVerifyEmail_ReusedToken_ThrowsException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testVerifyEmail_InvalidToken_ThrowsException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testResendVerification_RateLimited,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testVerifyEmail_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testVerifyEmail_ExpiredToken_ThrowsException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testResendVerification_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.AuthServiceTest,testCheckEmail_Available,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.AuthServiceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testOwnershipSecurity_CandidateBCannotAccessCandidateACV,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testMatchingEnforcement_BlocksDraft_AllowsConfirmed,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testConfirmCV_InvalidatesEmbeddingAndPreservesHistoricalMatches,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testEditingConfirmedProfile_ForksNewVersion_PreservesArtifactImmutability,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testUpdateCVDraft_ModifiesCardsAndAssignsUserLineageTags,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testUpdateCVDraft_ValidatesEmailAndGpaBounds,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testConfirmCV_TransitionsDraftToConfirmed,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvConfirmationIntegrationTest,testDraftProfileInitialization_ReturnsDraftWithLineageTags,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testEvidenceUploadValidatesMagicBytes(Path),PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testTaxonomySkillSearch,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testGpaValidation_NegativeValue,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testUpdateCVDraftAndImmutability,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testGpaValidation_ValueGreaterThanScale,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testConfirmCVDraft,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testGetCVDraft,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,failedEvidenceReplacementPersistencePreservesOldFile(Path),PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,failedAttachmentMetadataSyncPreservesOldFile(Path),PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testMatchingEngineUsesConfirmedProfile,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,testEvidenceAttachmentOwnership,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest,evidenceReplacementDefersOldFileCleanupUntilCommit(Path),PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test3_existingDraftPreservationWhenUserDeletesAllExperiences,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test8_builderPresentationRoundTrip,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test1_hoangLeQuanFixtureMapper,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test7_attachmentOwnershipProtection,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test6_attachmentUploadWithUuidAndRejections(Path),PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test2_candidateProfileIsolation,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test5_nestedItemUuidStabilityAcrossGetsAndSaves,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest,test4_fieldProvenanceAndClientSpoofingIgnored,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest,testNonCandidateFlows_StillInvokeAiWorkerClient,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest,testCandidateCvUpload_ZeroRuntimeCallsToAiWorkerClient,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest,testCandidateOwnershipProtection_Enforced,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest,testLegacyTriggerCvProcessing_ZeroCallsToAiWorkerClient,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest,testCandidateCvApis_RemainFullyCompatible,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest,testPdfAndDocxUpload_BothSucceedNatively,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest,testGetApplicationAuditLogs,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest,testUnauthorizedRecruiter_CannotManageApplication,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest,standardRecruiterRankingDoesNotLeakScores,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest,testRecruiterShortlistsCandidate_CreatesAuditLog,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest,testGetRankedApplications_DeterministicOrder,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest,testRecruiterRejectsCandidate_HumanActionRecorded,PASS,scratch\mock-main-20261202\backend-rerun-xml\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.communication.InboxEmailDeliverySemanticsTest,smtpSuccessThenDatabaseFailureRollsBackAndRetryCarriesSameNotificationId,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.communication.InboxEmailDeliverySemanticsTest.xml
+Backend mock/unit/H2,com.platform.recruitment.communication.InboxOutboxTransactionTest,dispatcherCannotSeeUncommittedOutboxThenDeliversAfterCommit,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.communication.InboxOutboxTransactionTest,smtpFailureIsRetriedWithBackoffAndStopsAfterSuccess,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.communication.InboxOutboxTransactionTest,rollbackDoesNotSendOrLeaveOutbox,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.communication.InboxOutboxTransactionTest,suspendedRecipientIsNotSentMail,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.communication.InboxOutboxTransactionTest,optingOutBeforeDispatchPreventsSending,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationRuleTest,verifiedRecruiterCannotPublishWithoutOpeningsOrWithAnExpiredDeadline,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationRuleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationRuleTest,testPublishJob_PendingCompany_ThrowsException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationRuleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationRuleTest,testPublishJob_VerifiedCompany_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationRuleTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationWorkflowTest,testSubmitVerification_ResubmitAfterChangesRequested,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationWorkflowTest,testSubmitVerification_UnderReviewThrowsInvalidStateTransition,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationWorkflowTest,testSubmitVerification_AlreadyVerifiedThrowsInvalidStateTransition,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationWorkflowTest,testSubmitVerification_MissingTaxCodeThrowsValidationError,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CompanyVerificationWorkflowTest,testSubmitVerification_MissingNameThrowsValidationError,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.ConfirmedCvInputTest,draftAndForeignCandidateVersionsCannotBeUsedForMatching,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.ConfirmedCvInputTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.ConfirmedCvInputTest,matchingTextUsesReviewedProfessionalSectionsAndExcludesPiiAndProvenance,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.ConfirmedCvInputTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.ConfirmedCvInputTest,malformedOrEmptyProfessionalContentIsRejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.ConfirmedCvInputTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CVProcessingSseTest,testParseCursor,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CVProcessingSseTest,testSubscribe_JobNotFound_ThrowsException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CVProcessingSseTest,testSubscribe_OwnerSuccess_ReplaysPastEvents,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CVProcessingSseTest,testCalculateProgress,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CVProcessingSseTest,testSubscribe_UnauthorizedUser_ThrowsAccessDenied,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CvUploadFilenameValidationTest,rejectsExtensionsThatTheCvPipelineCannotProcess,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CvUploadFilenameValidationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CvUploadFilenameValidationTest,sanitizesWindowsPathBeforeResolvingTheExtension,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CvUploadFilenameValidationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.cv.CvUploadFilenameValidationTest,acceptsOnlySupportedCvFormatsCaseInsensitively,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.cv.CvUploadFilenameValidationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CVOwnershipTest,testDownloadCV_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CVOwnershipTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CVOwnershipTest,testGetCVReview_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CVOwnershipTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CVOwnershipTest,testRetryCVExtraction_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CVOwnershipTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CVOwnershipTest,retryCannotRewriteConfirmedCandidateVersion,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CVOwnershipTest.xml
+Backend mock/unit/H2,com.platform.recruitment.CVOwnershipTest,testGetCVById_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.CVOwnershipTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testStoreValidPdf,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testStoreValidImage,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testStoreValidLegacyDoc,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testRejectOversizedFile,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testPreventPathTraversal,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testCanonicalStorageMetadataForSanitizedFilename,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testRuntimeDirectoryRecreation,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testRejectEmptyFile,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testFilenameSanitizationAndStorageKeyAreConsistent,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testCleanupFileOnDatabaseFailure,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testRejectUnsupportedFileType,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testStorageRootAutoCreation,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.FileStorageRobustnessTest,testStoreValidDocx,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.job.CreateJobSalaryValidationTest,rejectsNegativeAndInvertedRanges,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.job.CreateJobSalaryValidationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.job.CreateJobSalaryValidationTest,acceptsVndRangeAndUnknown,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.job.CreateJobSalaryValidationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.job.CreateJobSalaryValidationTest,negotiableMustNotCarryNumericAmounts,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.job.CreateJobSalaryValidationTest.xml
+Backend mock/unit/H2,com.platform.recruitment.job.JobDeadlineTest,allowsLegacyJobsAndInclusiveVietnamDate,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.job.JobDeadlineTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.AiScreeningAccessPolicyTest,consentedPositionsAcrossIndustriesAreScoredWhilePostingPackageRemainsRequired,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.AiScreeningAccessPolicyTest,candidateConsentIsMandatoryEvenForAnEligibleProJob,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.AiScreeningAccessPolicyTest,standardApiResponsesKeepClassificationButRemoveNumericDetails,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.AiScreeningAccessPolicyTest,itPositionsReceivePriorityAndClassificationUsesPublishedThresholds,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.ProductEntityRulesTest,aiScreeningConsentDefaultsToFalseForNewApplications,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.ProductEntityRulesTest,declinedConsentIsNotPresentedAsAScoredClassification,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.ProductEntityRulesTest,companyResponseExposesLicenseMetadataButNeverLicenseBytes,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.ProductEntityRulesTest,standardRecruiterApplicationResponseContainsClassificationOnly,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.ProductEntityRulesTest,recruiterProRequiresUnexpiredProPlan,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.ProductEntityRulesTest,newJobDefaultsToEmptyOccupationCodesUntilRecruiterSelectsTaxonomy,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.RecruiterFeatureAccessTest,consentIsRequiredEvenWhenDevelopmentOverrideIsEnabled,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.RecruiterFeatureAccessTest,overrideIsOffByDefaultAndForbiddenInProdEvenIfFlagIsTrue,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.RecruiterFeatureAccessTest,redactedInspectionSignalsNoDetailAndRemovesScoreEvidenceAndProvenance,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.RecruiterFeatureAccessTest,devFlagOpensOnlyMatchingDetailsAndStillRequiresCandidateConsent,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.product.RecruiterFeatureAccessTest,realProKeepsItsFeaturesWithoutDevelopmentFlag,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml
+Backend mock/unit/H2,com.platform.recruitment.RecruiterSecurityOwnershipTest,testRecruiterCrossCompanyAccess_Rejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.RecruiterSecurityOwnershipTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testDynamicBCryptPasswordEncoder,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testCandidateOwnInspection_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testCandidateAccessingHrRankingEndpoint_Rejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testCrossCompanyRankingAccess_Rejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testCandidateCrossInspection_Rejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testUnauthenticatedAccess_Rejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testAuthorizedCompanyRankingAccess_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testAdminAccessingAdminController_Success,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testHrCrossCompanyInspection_Rejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.StrictRoleSeparationSecurityTest,testHrAccessingAdminController_Rejected,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml
+Backend mock/unit/H2,com.platform.recruitment.UnifiedCandidateCvIngestionTest,testPipelineWorker_ExtractionFailurePersistsFailedState,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.UnifiedCandidateCvIngestionTest,testUploadPdf_UsesNativeDocumentPipeline_NoAiWorker,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.UnifiedCandidateCvIngestionTest,testInvalidFiles_RejectedProperly,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.UnifiedCandidateCvIngestionTest,testOwnership_RejectsUnauthorizedAccess,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.UnifiedCandidateCvIngestionTest,testPipelineWorker_ProcessesExtractJobSuccessfully,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml
+Backend mock/unit/H2,com.platform.recruitment.UnifiedCandidateCvIngestionTest,testUploadDocx_UsesNativePoiExtraction,PASS,scratch\mock-main-20261202\backend-initial-xml\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_01_valid_text_pdf,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_02_valid_docx,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_03_scanned_pdf_triggers_ocr,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_04_vietnamese_unicode_preserved,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_05_empty_file,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_06_corrupted_pdf,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_07_unsupported_file_type,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_08_ocr_failure_handling,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_09_large_file,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_cv_ex_10_no_mock_in_production,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor,test_doc_conversion_timeout_is_bounded_and_reported,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_two_column_pdf_layout_handling,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_docx_ordered_paragraphs_and_tables,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_pdf_prompt_injection_is_extracted_as_document_text,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_docx_prompt_injection_is_extracted_without_execution,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_legacy_doc_fake_container_rejected_before_converter,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_structurally_plausible_legacy_doc_reports_missing_converter,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_image_decompression_bomb_prevention,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_document_extractor_advanced,test_tesseract_missing_reports_clean_error,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_primary_success_ollama_not_called,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_primary_timeout_triggers_ollama_fallback,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_primary_429_triggers_ollama_fallback,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_primary_503_triggers_ollama_fallback,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_primary_401_auth_error_strictly_forbids_fallback,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_primary_403_forbidden_strictly_forbids_fallback,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_primary_404_model_not_found_strictly_forbids_fallback,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestFallbackLLMClient,test_all_providers_fail_raises_composite_error,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestStructuredCVValidator,test_valid_json_parses_and_validates,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestStructuredCVValidator,test_valid_json_wrapped_in_code_fences,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestStructuredCVValidator,test_malformed_json_syntax_detected,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestStructuredCVValidator,test_invalid_data_types_detected,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_structuring_service_successful_flow,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_repair_request_succeeds_on_initial_malformed_json,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_dev_structure_endpoint_disabled_by_default,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_dev_structure_endpoint_rejects_empty_raw_text,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_dual_alias_canonical_schema_compatibility,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_schema_type_mismatch_triggers_repair_and_succeeds,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_bounded_retry_exhaustion_returns_terminal_failure,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_sanitize_validation_error_redacts_sensitive_data,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_primary_model_not_found_strictly_blocks_fallback,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint,test_correlation_id_propagated_and_composite_error_safe,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_successful_request_and_response_parsing,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_zero_api_key_leakage_in_error_messages,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_http_401_fails_fast_without_retrying,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_http_403_fails_fast_without_retrying,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_http_404_fails_fast_without_retrying,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_http_400_bad_request_fails_fast,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_transient_http_503_retries_and_succeeds,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_transient_http_429_retries_bounded,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_network_connection_error_retries_bounded,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_timeout_error_retries_bounded,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_malformed_non_json_response_raises_invalid_response,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_missing_choices_raises_invalid_response,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestOpenAICompatibleClient,test_empty_content_raises_invalid_response,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestCheckPrimaryLlmTool,test_check_tool_success_flow,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestCheckPrimaryLlmTool,test_check_tool_authentication_failure,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestUpstreamErrorClassification,test_classify_direct_404,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestUpstreamErrorClassification,test_classify_503_wrapping_upstream_404_not_found,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestUpstreamErrorClassification,test_classify_503_with_model_not_found_code,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestUpstreamErrorClassification,test_classify_ordinary_503_transient,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestUpstreamErrorClassification,test_classify_503_malformed_json_does_not_crash,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_openai_compatible_client.TestUpstreamErrorClassification,test_client_chat_sync_raises_model_not_found_on_wrapped_503,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_provider_health,test_is_tcp_reachable_invalid_or_closed_port,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_provider_health,test_provider_health_ttl_caching,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_provider_health,test_check_primary_provider_model_resolution,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_provider_health,test_check_ollama_provider_model_resolution,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_provider_health,test_health_check_endpoint_contract_and_speed,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_provider_health,test_nonexistent_endpoint_returns_404,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_cv_parser_ocr_correction_integration,test_ocr_correction_is_used_for_llm_but_raw_text_remains_evidence_source,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_cv_structuring_ocr_correction,test_actual_structuring_service_runs_ocr_correction_only_when_flagged,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_cv_structuring_ocr_correction,test_actual_structuring_service_does_not_call_correction_for_native_text,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_cv_structuring_ocr_correction,test_structuring_warns_when_ocr_post_processing_is_disabled,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_ocr_text_correction,test_applies_only_high_confidence_common_word_correction_and_keeps_raw_text,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_ocr_text_correction,test_technical_term_and_address_are_suggestions_not_auto_applied,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_ocr_text_correction,test_rejects_unverified_or_unsafe_suggestions,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_ocr_text_correction,test_duplicate_source_span_is_not_automatically_changed,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_ocr_text_correction,test_provider_failure_falls_back_to_original_text,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_ocr_text_correction,test_skips_oversized_input_without_calling_provider,PASS,scratch\mock-main-20261202\worker.xml
+Worker unit/mock/local fixtures,tests.test_ocr_text_correction,test_diacritic_only_suggestions_are_review_only_without_ocr_corruption_marker,PASS,scratch\mock-main-20261202\worker.xml
+FE logic/contract,frontend/tests,recalculation accepts numeric count 0,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,recalculation accepts numeric count 2,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,recalculation rejects invalid count null,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,recalculation rejects invalid count -1,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,recalculation rejects invalid count 1.5,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,"recalculation rejects invalid count ""2""",PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,recalculation rejects invalid count {},PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,application mapper preserves actual or unknown version 1,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,application mapper preserves actual or unknown version 2,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,application mapper preserves actual or unknown version 3,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,application mapper preserves actual or unknown version null,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,catalog filters receive every page rather than only the first twenty jobs,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,job mapper preserves moderation state and stored responsibilities,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,editing an existing job uses PUT and retains its published status,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,recruiter job list reads every advertised page,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,admin users use one server page and preserve deactivated status,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,application uses closed Marketing JD data and rejects legacy company status,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,inspection preserves application-bound GitHub evidence and ownership without fabricating a score,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,application submission accepts the real ID and consent returned by the server,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,invalid submission identity cannot become a success with a fabricated ID,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,provisional and missing scores are separate from completed zero scores,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,only anchored evidence can be presented as a verbatim excerpt,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,zero is a real score and unknown scores stay out of the average,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,both views use the same inclusive high-match threshold,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,one failed JD prevents totals and identifies the affected job,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,ten concurrent calls rotate a refresh token once,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,"a rejected refresh clears access, refresh and user together",PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,transient refresh failure preserves credentials for retry,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,an in-flight refresh cannot restore a logged-out session,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,/api/v1/auth/login remains available when an old session cannot refresh,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,/api/v1/auth/verify-email remains available when an old session cannot refresh,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,/api/v1/auth/resend-verification remains available when an old session cannot refresh,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,/api/v1/auth/check-email?email=fixture remains available when an old session cannot refresh,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,/api/v1/auth/forgot-password remains available when an old session cannot refresh,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,an authenticated request renews after 401 and retries once,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,public catalog skips refresh and ignores a stale Bearer token,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,public job detail does not depend on refresh token,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,two private calls share a single refresh and both use rotated token,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,revoked refresh rejects with HTTP 401 and clears old session,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,refresh HTTP 503 preserves stored credentials,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,late rejected refresh from old session cannot log out a newer login,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,public GET returning 401 does not clear unrelated stored auth,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,"builder round-trip preserves ids, attachments, provenance and nested metadata",PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,processing survives more than 60 polls and a disconnected SSE stream,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,closing the UI aborts in-flight polling and stops stream updates,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,server failure remains failure and auth errors stop waiting,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,abortable delay releases a waiting UI immediately,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,polling completes when SSE setup or cleanup throws,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,permanent polling failures stop after the configured bound while a success resets it,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,deadline includes the entire calendar day in Vietnam,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,expiry affects only published display state,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,localized whole VND inputs parse without scaling,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,"empty, malformed, negative, fractional and unsafe values stay invalid",PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,formatting preserves zero and treats empty as unknown,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,CANDIDATE → /candidate resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,CANDIDATE → /recruiter resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,CANDIDATE → /admin resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,RECRUITER → /candidate resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,RECRUITER → /recruiter resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,RECRUITER → /admin resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,ADMIN → /candidate resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,ADMIN → /recruiter resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,ADMIN → /admin resolves only its own portal,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,normalize HR wire role without inventing a role,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,"external, encoded and ambiguous paths fail closed",PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,CV library and builder return only to a valid job and explicitly resume selection,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,ranking return context is scoped to the actual JD and allowed filters,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,"profile OAuth marker is user-bound, expiring and removable",PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,confirmed CV choice is scoped to the account and job and consumed once,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,CRLF split between reads delivers one complete terminal event,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,disconnect reconnects with durable cursor and suppresses replay duplicates,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,unsubscribe aborts the active transport,PASS,scratch/mock-main-20261202/frontend-contracts.log
+FE logic/contract,frontend/tests,forbidden stream reports an error without retrying,PASS,scratch/mock-main-20261202/frontend-contracts.log
+Browser mock,application-workflow.spec.ts,/recruiter identifies a failed JD and reloads data after recovery,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,application-workflow.spec.ts,/recruiter/analytics identifies a failed JD and reloads data after recovery,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,application-workflow.spec.ts,/recruiter/pipeline identifies a failed JD and reloads data after recovery,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,application-workflow.spec.ts,pipeline preserves the old card after an optimistic concurrency rejection,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,application-workflow.spec.ts,a pipeline card opens its application and moves to the selected stage,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,application-workflow.spec.ts,decision history can fail and be retried while the application remains visible,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,application-workflow.spec.ts,pipeline columns keep their width and scroll within the board on larger screens,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,cv-card-metadata.spec.ts,CV card edit changes only its display title instead of opening the CV builder,PASS,scratch\mock-main-20261202\browser-review-final.json
+Browser mock,cv-upload-error-mapping.spec.ts,"1. FILE_STORAGE_FAILED: Displays accurate storage error, not misleading format error",PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,cv-upload-error-mapping.spec.ts,2. INVALID_FILE_TYPE: Displays accurate unsupported format message,PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,cv-upload-error-mapping.spec.ts,3. CV_TEXT_EXTRACTION_FAILED: Displays extraction failed message,PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,cv-upload-error-mapping.spec.ts,4. Success case: Upload succeeds and modal closes,PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,cv-upload-error-mapping.spec.ts,5. CV_QUOTA_EXCEEDED: Displays accurate quota rejection error from server,PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,cv-upload-error-mapping.spec.ts,6. Quota badge rendering & disabled state when quota is exhausted,PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,cv-uploaded-review-save.spec.ts,uploaded CV review has one persistent save action and preserves edits made during a save,PASS,scratch\mock-main-20261202\browser-review-final.json
+Browser mock,cv-versioning.spec.ts,library exposes the active immutable version and complete history,PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,cv-versioning.spec.ts,builder save persists edits and reload reads the saved draft,PASS,scratch\mock-main-20261202\browser-cv-final.json
+Browser mock,jd-editor.spec.ts,"editor sends a fixed salary, openings, deadline, formatted text and selected skills",PASS,scratch\mock-main-20261202\browser.json
+Browser mock,jd-editor.spec.ts,draft keeps buttons below its long title and confirms publish and close,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,jd-editor.spec.ts,public job detail shows an expired deadline and no apply action,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,recruiter-application-detail.spec.ts,submitted application shows only valid next actions and keeps CV after saving,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,recruiter-application-detail.spec.ts,reopening requires a reason and a stale status prompts a reload,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,recruiter-application-detail.spec.ts,detailed score can be zero and renders once in the overview,PASS,scratch\mock-main-20261202\browser.json
+Browser mock,submitted-cv-viewer.spec.ts,submitted PDF previews and downloads at mobile width,PASS,scratch\mock-main-20261202\browser-viewer-final.json
+Browser mock,submitted-cv-viewer.spec.ts,submitted Word keeps the original when opening a preview,PASS,scratch\mock-main-20261202\browser-viewer-final.json
+Browser mock,submitted-cv-viewer.spec.ts,submitted images show available pages when one is missing,PASS,scratch\mock-main-20261202\browser-viewer-final.json
+Browser mock,submitted-cv-viewer.spec.ts,legacy snapshot keeps extracted text after a missing original,PASS,scratch\mock-main-20261202\browser-viewer-final.json
