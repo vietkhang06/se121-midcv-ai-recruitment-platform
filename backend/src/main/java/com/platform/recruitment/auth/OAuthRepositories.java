@@ -10,6 +10,7 @@ import java.util.Optional;
 interface OAuthAccountRepository extends JpaRepository<OAuthAccount, OAuthAccount.Key> {
     Optional<OAuthAccount> findByProviderAndProviderSubject(String provider, String subject);
     Optional<OAuthAccount> findByProviderAndUserId(String provider, java.util.UUID userId);
+    java.util.List<OAuthAccount> findByUserId(java.util.UUID userId);
     boolean existsByProviderAndUserId(String provider, java.util.UUID userId);
 }
 interface OAuthLoginStateRepository extends JpaRepository<OAuthLoginState, String> {

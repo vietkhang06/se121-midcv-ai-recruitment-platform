@@ -666,7 +666,7 @@ WHERE (c.candidate_user_id=? OR c.recruiter_user_id=?) AND (CAST(? AS UUID) IS N
             db.query(
                 "SELECT id FROM users WHERE role='ADMIN' AND is_active=TRUE",
                 (r, i) -> r.getObject(1, UUID.class)))
-          notice(admin, "PLAN_REQUEST", "Yêu cầu nâng cấp tài khoản", u.getEmail(), "/admin/users");
+          notice(admin, "PLAN_REQUEST", "Yêu cầu nâng cấp tài khoản", u.getEmail(), "/admin/billing");
     }
     return Map.of(
         "requested",

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState, useEffect } from 'react';
+import React, { Suspense, useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { jobReturnPath, resumeAfterCv, rememberCvChoice } from '@/lib/navigationIntent';
@@ -43,13 +43,18 @@ function CVLibraryContent() {
   const [quota, setQuota] = useState<CVQuota | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [selectedCvForHistory, setSelectedCvForHistory] = useState<CV | null>(null);
   const [selectedCvForReview, setSelectedCvForReview] = useState<CV | null>(null);
   const [selectedCvForMetadata, setSelectedCvForMetadata] = useState<CV | null>(null);
 
-  const loadCVs = () => {
-    setIsLoading(true);
+  const loadCVs = useCallback((options?: { background?: boolean }) => {
+    const isBackground = Boolean(options?.background);
+    if (!isBackground) {
+      setIsLoading(true);
+    }
+    setRefreshError(null);
     Promise.all([
       fetchCandidateCVs(),
       fetchCVQuota().catch((err) => {
@@ -61,17 +66,25 @@ function CVLibraryContent() {
         setCvList(data);
         if (quotaData) setQuota(quotaData);
         setFetchError(null);
+        setRefreshError(null);
       })
       .catch((err) => {
-        setFetchError(err.message || 'Không thể tải danh sách CV.');
+        const msg = err instanceof Error ? err.message : (isVi ? 'Không thể tải danh sách CV.' : 'Could not load CV list.');
+        if (isBackground) {
+          setRefreshError(isVi ? `Đã cập nhật trạng thái CV nhưng chưa làm mới được danh sách: ${msg}` : `CV status updated, but failed to refresh the list: ${msg}`);
+        } else {
+          setFetchError(msg);
+        }
       })
-      .finally(() => setIsLoading(false));
-  };
+      .finally(() => {
+        if (!isBackground) setIsLoading(false);
+      });
+  }, [isVi]);
 
   useEffect(() => {
-    const timer = window.setTimeout(loadCVs, 0);
+    const timer = window.setTimeout(() => loadCVs(), 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [loadCVs]);
 
   const handleDelete = async (targetCv: CV) => {
     if (confirm(`Are you sure you want to delete profile "${targetCv.title}"?`)) {
@@ -156,6 +169,18 @@ function CVLibraryContent() {
           <p>{isVi ? 'Xác nhận CV để tiếp tục ứng tuyển vào tin đã chọn.' : 'Confirm a CV to continue applying to your selected job.'}</p>
           {cvList.some(cv => cv.status?.toUpperCase() === 'CONFIRMED') && <Link className="mt-2 inline-block font-semibold underline" href={resume}>{isVi ? 'Quay lại ứng tuyển' : 'Resume application'}</Link>}
         </div>}
+        {refreshError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-bg)] px-4 py-3 text-sm text-[var(--warning)]">
+            <span>{refreshError}</span>
+            <button
+              type="button"
+              onClick={() => loadCVs({ background: true })}
+              className="font-semibold underline cursor-pointer"
+            >
+              {isVi ? 'Làm mới lại' : 'Retry refresh'}
+            </button>
+          </div>
+        )}
         {/* 06 — CV Cards Grid, Loading, Error or Genuine Empty State */}
         {isLoading ? (
           <EmptyState
@@ -337,12 +362,20 @@ function CVLibraryContent() {
           isOpen={true}
           cvId={selectedCvForReview.id}
           onClose={() => setSelectedCvForReview(null)}
-          onCvUpdated={loadCVs}
-          onConfirmed={resume ? () => {
-            if (!userId || getAuthUser()?.id !== userId) return;
-            rememberCvChoice(userId, returnTo, selectedCvForReview.id);
-            router.push(resume);
-          } : undefined}
+          onCvUpdated={() => loadCVs({ background: true })}
+          onConfirmed={() => {
+            const confirmedId = selectedCvForReview.id;
+            setCvList((current) =>
+              current.map((item) =>
+                item.id === confirmedId ? { ...item, status: 'CONFIRMED' } : item
+              )
+            );
+            loadCVs({ background: true });
+            if (resume && userId && getAuthUser()?.id === userId) {
+              rememberCvChoice(userId, returnTo, confirmedId);
+              router.push(resume);
+            }
+          }}
         />
       )}
 

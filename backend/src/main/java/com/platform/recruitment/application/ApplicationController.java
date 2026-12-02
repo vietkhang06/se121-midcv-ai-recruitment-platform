@@ -25,6 +25,7 @@ public class ApplicationController {
 
     private final ApplicationService applicationService;
     private final CvOfficePreview officePreview;
+    private final com.platform.recruitment.matching.JobMatchingPolicyService jobMatchingPolicyService;
 
     @GetMapping("/recruiter/applications/{applicationId}/cv-original")
     public ResponseEntity<byte[]> getApplicationOriginalCv(
@@ -133,6 +134,15 @@ public class ApplicationController {
             @Valid @RequestBody UpdateApplicationStatusRequest request) {
         ApplicationResponse response = applicationService.updateApplicationStatus(currentUser, applicationId, request);
         return ResponseEntity.ok(ApiResponse.success("Application status updated successfully", response));
+    }
+
+    @PostMapping("/recruiter/applications/{applicationId}/matching/recalculate")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> recalculateApplicationMatching(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable UUID applicationId) {
+        var result = jobMatchingPolicyService.recalculateApplication(currentUser, applicationId);
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật lại kết quả đối sánh.",
+                java.util.Map.of("applicationId", applicationId, "overallScore", result.getOverallScore(), "status", result.getStatus())));
     }
 
     @GetMapping("/recruiter/applications/{applicationId}/audit-logs")

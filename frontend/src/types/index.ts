@@ -269,6 +269,9 @@ export interface GitHubAssessmentData {
   latestActivityDaysAgo?: number;
   repos?: GitHubRepoItem[];
   overallAssessment?: string;
+  reasonCode?: string;
+  refreshStatus?: string;
+  retryAfter?: string;
 }
 
 export interface CandidateRankingItem {

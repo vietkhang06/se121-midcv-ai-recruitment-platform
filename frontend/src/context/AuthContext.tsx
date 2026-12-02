@@ -108,7 +108,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateAccountIdentity: AuthContextType['updateAccountIdentity'] = changes => {
     if (!userId) return;
     identityRevision.current++;
-    setUser(current => current?.id === userId ? { ...current, ...changes } : current);
+    setUser(current => {
+      if (current?.id !== userId) return current;
+      const next = { ...current, ...changes };
+      try {
+        const stored = localStorage.getItem('auth_user');
+        if (stored) {
+          const parsed = JSON.parse(stored) as Record<string, unknown>;
+          if (parsed && parsed.id === userId) {
+            localStorage.setItem('auth_user', JSON.stringify({ ...parsed, ...changes }));
+          }
+        }
+      } catch { /* ignore storage errors */ }
+      return next;
+    });
     if ('avatarId' in changes) {
       localStorage.setItem('midcv:avatar-changed', `${userId}:${changes.avatarId ?? 'removed'}`);
     }

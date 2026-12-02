@@ -17,6 +17,7 @@ import {
 } from '@/types';
 import {
   fetchMatchInspection,
+  recalculateApplicationMatch,
   fetchApplicationById,
   updateApplicationStatus,
   fetchApplicationAuditLogs,
@@ -166,8 +167,15 @@ function CandidateMatchInspection({ id }: { id: string }) {
     useState<boolean>(false);
 
   const refresh = useApplicationMatchRefresh(watchingMatch, inspectionRetrying || isSubmittingDecision, refreshInspection);
-  const reloadInspection = () => {
+  const reloadInspection = async () => {
     refresh.reset();
+    if (application?.aiAnalysisConsent) {
+      try {
+        await recalculateApplicationMatch(id);
+      } catch {
+        // Fallback to refreshing inspection state even if recalculate returns a transient error.
+      }
+    }
     refreshInspection();
   };
 

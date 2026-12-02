@@ -1,7 +1,8 @@
 import json
 import logging
+import re
 from typing import Optional, Dict, Any, Tuple, List
-from pydantic import BaseModel, Field, ConfigDict, AliasChoices
+from pydantic import BaseModel, Field, ConfigDict, AliasChoices, field_validator
 from app.services.llm.types import safe_error_category, sanitize_sensitive_string
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,21 @@ class ExtractedEducationItem(BaseModel):
     gpa: Optional[float] = None
     gpa_scale: Optional[float] = Field(default=None, validation_alias=AliasChoices("gpa_scale", "gpaScale"))
     gpa_display: Optional[str] = Field(default=None, validation_alias=AliasChoices("gpa_display", "gpaDisplay"))
+
+    @field_validator("startYear", "endYear", mode="before")
+    @classmethod
+    def _coerce_year(cls, value: Any) -> Optional[int]:
+        if value is None or isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value if 1900 <= value <= 2100 else None
+        if isinstance(value, float):
+            iv = int(value)
+            return iv if 1900 <= iv <= 2100 else None
+        if isinstance(value, str):
+            m = re.search(r"\b(19\d{2}|20\d{2}|2100)\b", value)
+            return int(m.group(1)) if m else None
+        return None
 
 
 class ExtractedExperienceItem(BaseModel):

@@ -45,8 +45,9 @@ public class InboxEmailDispatcher {
                     db.queryForList(
                         "SELECT o.id,o.notification_id,o.attempts,n.title,n.body,n.href,u.email FROM"
                             + " inbox_email_outbox o JOIN inbox_notifications n ON"
-                            + " n.id=o.notification_id JOIN users u ON u.id=n.user_id JOIN"
-                            + " inbox_preferences p ON p.user_id=u.id AND p.email_alerts=TRUE WHERE"
+                            + " n.id=o.notification_id JOIN users u ON u.id=n.user_id LEFT JOIN"
+                            + " inbox_preferences p ON p.user_id=u.id WHERE (p.email_alerts=TRUE OR n.kind IN"
+                            + " ('BILLING_PAID','BILLING_FAILED','BILLING_ACTIVATED')) AND"
                             + " o.sent_at IS NULL AND o.attempts<5 AND"
                             + " o.next_attempt_at<=CURRENT_TIMESTAMP AND u.is_active=TRUE ORDER BY"
                             + " o.next_attempt_at LIMIT 1 FOR UPDATE OF o SKIP LOCKED");

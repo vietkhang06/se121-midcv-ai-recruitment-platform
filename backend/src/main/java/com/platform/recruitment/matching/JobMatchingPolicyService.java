@@ -33,6 +33,9 @@ public class JobMatchingPolicyService {
     private final RecruiterProfileRepository recruiterProfileRepository;
     private final ApplicationRepository applicationRepository;
     private final MatchingEngineService matchingEngineService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.platform.recruitment.github.ApplicationGithubEvidenceService applicationGithub;
     private final SuspensionGuard suspensionGuard;
 
     // Optional field injection preserves legacy unit-test constructor signatures.
@@ -151,6 +154,34 @@ public class JobMatchingPolicyService {
 
         log.info("Recalculated {} applications for job {}", recalculatedCount, jobId);
         return recalculatedCount;
+    }
+
+    @Transactional
+    public MatchResult recalculateApplication(User user, UUID applicationId) {
+        if (suspensionGuard != null) {
+            suspensionGuard.checkRecruiterOperationAllowed(user);
+        }
+
+        Application app = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Application", "id", applicationId));
+
+        verifyJobOwnership(user, app.getJob());
+
+        if ("WITHDRAWN".equals(String.valueOf(app.getStatus()))) {
+            throw new CustomException(ErrorCode.VALIDATION_ERROR, "Không thể chấm lại đơn đã rút.");
+        }
+        if (Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED, "Tin tuyển dụng không đủ điều kiện phân tích AI.");
+        }
+        if ("quick-apply-v1".equals(app.getAiConsentVersion())
+                && !Boolean.TRUE.equals(app.getAiAnalysisConsent())) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED, "Ứng viên chưa đồng ý phân tích CV bằng AI cho đơn này.");
+        }
+
+        if (applicationGithub != null) {
+            applicationGithub.capture(applicationId);
+        }
+        return matchingEngineService.calculateAndPersistMatchResult(app.getJob().getId(), app.getCandidate().getId());
     }
 
     public void validateWeights(JobMatchingPolicyDto dto) {

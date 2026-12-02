@@ -69,7 +69,8 @@ export function AnimatedModalShell({
   useEffect(() => {
     if (!mounted) return;
 
-    const previousOverflow = document.body.style.overflow;
+    const currentOverflow = document.body.style.overflow;
+    const previousOverflow = currentOverflow === 'hidden' ? '' : currentOverflow;
     document.body.style.overflow = 'hidden';
 
     const focusFirstElement = () => {
@@ -111,7 +112,10 @@ export function AnimatedModalShell({
     return () => {
       window.cancelAnimationFrame(focusFrame);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      const remainingModals = document.querySelectorAll('[data-modal-shell="true"]').length;
+      if (remainingModals === 0) {
+        document.body.style.overflow = previousOverflow;
+      }
       returnFocusRef.current?.focus({ preventScroll: true });
     };
   }, [mounted]);
@@ -121,6 +125,7 @@ export function AnimatedModalShell({
   return createPortal((
     <div
       className={`motion-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm ${overlayClassName}`}
+      data-modal-shell="true"
       data-state={phase}
       data-testid={testId ? `${testId}-overlay` : undefined}
       onMouseDown={(event) => {

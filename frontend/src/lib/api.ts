@@ -270,12 +270,40 @@ export async function beginOAuthLink(provider: 'google' | 'github' | 'linkedin')
   return body.data.authorizationUrl;
 }
 
+export interface OAuthProviderConnection {
+  connected: boolean;
+  configured?: boolean;
+  login?: string | null;
+  email?: string | null;
+  ownershipVerified?: boolean;
+}
+
+export interface OAuthConnectionsState {
+  github: OAuthProviderConnection;
+  google: OAuthProviderConnection;
+  linkedin: OAuthProviderConnection;
+}
+
 export async function fetchGithubConnection(): Promise<{ connected: boolean; login?: string; ownershipVerified: boolean; scanScope: string }> {
   const token = getAuthToken();
   if (!token) return { connected: false, ownershipVerified: false, scanScope: 'PUBLIC_PROFILE_ONLY' };
   const response = await authorizedFetch(`${BASE_URL}/api/v1/auth/oauth/github/connection`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
   const body = await response.json();
   if (!response.ok) throw new Error(body?.message || 'Không thể tải trạng thái liên kết GitHub.');
+  return body.data;
+}
+
+export async function fetchOAuthConnections(): Promise<OAuthConnectionsState> {
+  const token = getAuthToken();
+  if (!token) {
+    throw new Error('Chưa đăng nhập.');
+  }
+  const response = await authorizedFetch(`${BASE_URL}/api/v1/auth/oauth/connections`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body?.message || 'Không thể tải trạng thái liên kết tài khoản.');
   return body.data;
 }
 
@@ -959,10 +987,10 @@ export class RealApiClient implements ApiClient {
     return {
       ...profile,
       id: String(p?.id || profile.id),
-      fullName: p?.fullName || profile.fullName,
-      headline: p?.headline || profile.headline,
-      phone: p?.phone || profile.phone,
-      bio: p?.bio || profile.bio
+      fullName: p?.fullName ?? profile.fullName,
+      headline: p?.headline !== undefined ? (p.headline ?? '') : profile.headline,
+      phone: p?.phone !== undefined ? (p.phone ?? '') : profile.phone,
+      bio: p?.bio !== undefined ? (p.bio ?? '') : profile.bio
     };
   }
 
@@ -2128,6 +2156,11 @@ export const updateApplicationStatus = (applicationId: string, status: Applicati
 export const fetchApplicationAuditLogs = (applicationId: string) => currentApiClient.fetchApplicationAuditLogs(applicationId);
 export const fetchCandidateRankings = (jobId: string) => currentApiClient.fetchCandidateRankings(jobId);
 export const fetchMatchInspection = (applicationId: string) => currentApiClient.fetchMatchInspection(applicationId);
+export const recalculateApplicationMatch = (applicationId: string) =>
+  apiRequest<{ data?: { applicationId: string; overallScore?: number; status?: string } }>(
+    `/api/v1/recruiter/applications/${applicationId}/matching/recalculate`,
+    { method: 'POST' },
+  );
 export const checkEmailAvailability = (email: string) => currentApiClient.checkEmailAvailability(email);
 export const registerCandidateAccount = (payload: RegisterCandidatePayload) => currentApiClient.registerCandidateAccount(payload);
 export const registerRecruiterAccount = (payload: RegisterRecruiterPayload) => currentApiClient.registerRecruiterAccount(payload);
@@ -2711,9 +2744,35 @@ export async function recalculateJobMatching(jobId: string): Promise<{ recalcula
   return { recalculatedCount: count };
 }
 
-export async function triggerGithubAnalysis(): Promise<{ message: string; status: string }> {
-  const res = await apiRequest<ApiEnvelope<{ message: string; status: string }> | { message: string; status: string }>('/api/v1/processing/candidate/github', {
+export interface GithubSyncTriggerResult {
+  jobId?: string;
+  status: string;
+  message?: string;
+}
+
+export interface GithubSyncStatusResponse {
+  jobId?: string;
+  jobState?: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | string;
+  step?: string | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  configuredGithubUrl?: string | null;
+  syncStatus?: string | null;
+  ownershipStatus?: string | null;
+  username?: string | null;
+  githubUrl?: string | null;
+  syncedAt?: string | null;
+}
+
+export async function triggerGithubAnalysis(): Promise<GithubSyncTriggerResult> {
+  const res = await apiRequest<ApiEnvelope<GithubSyncTriggerResult> | GithubSyncTriggerResult>('/api/v1/processing/candidate/github', {
     method: 'POST',
   });
+  return unwrapApiData(res);
+}
+
+export async function fetchGithubSyncStatus(jobId?: string): Promise<GithubSyncStatusResponse> {
+  const qs = jobId ? `?jobId=${encodeURIComponent(jobId)}` : '';
+  const res = await apiRequest<ApiEnvelope<GithubSyncStatusResponse> | GithubSyncStatusResponse>(`/api/v1/processing/candidate/github/status${qs}`);
   return unwrapApiData(res);
 }
