@@ -40,6 +40,12 @@ public class OAuthController {
         return ResponseEntity.ok(ApiResponse.success("Trạng thái liên kết GitHub.", oauthService.githubConnection(user.getId())));
     }
 
+    @GetMapping("/connections")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> connections(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(ApiResponse.success("Trạng thái liên kết tài khoản.", oauthService.connections(user.getId())));
+    }
+
     @GetMapping("/{provider}/callback")
     public void callback(@PathVariable String provider,
                          @RequestParam(required = false) String state,

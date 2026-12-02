@@ -11,6 +11,8 @@ import com.platform.recruitment.user.User;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -100,7 +102,8 @@ class CandidateRankingTest {
                 .coreScore(BigDecimal.valueOf(90))
                 .build();
         result.setId(UUID.randomUUID());
-        when(matchResultRepository.findByApplicationJobIdWithCandidate(jobId)).thenReturn(List.of(result));
+        when(matchResultRepository.findRankedPage(jobId, null, PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(result), PageRequest.of(0, 20), 1));
 
         var page = rankingService.getRankedCandidatesPage(jobId, null, 0, 20, null, null);
         String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(page);
@@ -110,6 +113,6 @@ class CandidateRankingTest {
         assertTrue(json.contains("Synthetic Candidate"));
         assertTrue(json.contains("overallScore"));
         assertFalse(json.contains("\"application\""));
-        verify(matchResultRepository).findByApplicationJobIdWithCandidate(jobId);
+        verify(matchResultRepository).findRankedPage(jobId, null, PageRequest.of(0, 20));
     }
 }

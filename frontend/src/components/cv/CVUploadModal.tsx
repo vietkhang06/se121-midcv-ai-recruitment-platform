@@ -46,7 +46,7 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
   const [uploadedCv, setUploadedCv] = useState<CV | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>('IDLE');
   const [errorMessage, setErrorMessage] = useState<string>('');
-  const [processingProgress, setProcessingProgress] = useState<number>(5);
+  const [processingProgress, setProcessingProgress] = useState<number | null>(null);
   const [processingStageMessage, setProcessingStageMessage] = useState<string>('');
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -82,7 +82,7 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
       resetFrame = window.requestAnimationFrame(() => {
         setStatus('IDLE');
         setErrorMessage('');
-        setProcessingProgress(5);
+        setProcessingProgress(null);
         setProcessingStageMessage('');
         setFile(null);
         setUploadedCv(null);
@@ -153,6 +153,26 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
     return msg;
   };
 
+  const resolvePipelineMessage = (event: {
+    message?: string | null;
+    step?: string | null;
+    stage?: string | null;
+    status?: string | null;
+  }) => {
+    if (event.message && event.message.trim()) return event.message;
+    const token = `${event.step || ''} ${event.stage || ''} ${event.status || ''}`.toUpperCase();
+    if (token.includes('EXTRACT') || token.includes('OCR') || token.includes('TEXT')) {
+      return locale === 'vi' ? 'Đang trích xuất văn bản từ CV…' : 'Extracting text from CV…';
+    }
+    if (token.includes('STRUCTUR') || token.includes('PARSE') || token.includes('LLM') || token.includes('AI')) {
+      return locale === 'vi' ? 'Đang cấu trúc dữ liệu CV…' : 'Structuring CV data…';
+    }
+    if (token.includes('QUEUE')) {
+      return locale === 'vi' ? 'Đang chờ hệ thống xử lý…' : 'Queued for processing…';
+    }
+    return '';
+  };
+
   const pollProcessingStatus = async (cvId: string, cvEntity: CV, signal: AbortSignal) => {
     const result = await waitForProcessing({
       signal,
@@ -162,8 +182,11 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
         () => { /* Polling remains active when SSE disconnects. */ }
       ),
       onProgress: (event) => {
-        setProcessingProgress(Math.max(event.progress ?? 10, 10));
-        if (event.message) setProcessingStageMessage(event.message);
+        if (typeof event.progress === 'number' && Number.isFinite(event.progress)) {
+          setProcessingProgress(Math.min(Math.max(Math.round(event.progress), 0), 100));
+        }
+        const msg = resolvePipelineMessage(event);
+        if (msg) setProcessingStageMessage(msg);
       }
     });
     if (signal.aborted) return;
@@ -190,8 +213,8 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
 
     setStatus('UPLOADING');
     setErrorMessage('');
-    setProcessingProgress(5);
-    setProcessingStageMessage('Đang tải tệp an toàn lên máy chủ...');
+    setProcessingProgress(null);
+    setProcessingStageMessage(locale === 'vi' ? 'Đang tải tệp CV lên máy chủ…' : 'Uploading CV file…');
 
     abortControllerRef.current = new AbortController();
     const signal = abortControllerRef.current.signal;
@@ -209,8 +232,8 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
 
       setUploadedCv(savedCv);
       setStatus('PROCESSING');
-      setProcessingProgress(15);
-      setProcessingStageMessage('Đang kiểm tra và trích xuất tệp...');
+      setProcessingProgress(null);
+      setProcessingStageMessage(locale === 'vi' ? 'Đang trích xuất văn bản từ CV…' : 'Extracting text from CV…');
 
       await pollProcessingStatus(savedCv.id, savedCv, signal);
     } catch (err: unknown) {
@@ -224,8 +247,8 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
     if (uploadedCv?.id) {
       setStatus('PROCESSING');
       setErrorMessage('');
-      setProcessingProgress(20);
-      setProcessingStageMessage('Đang thử lại bước trích xuất dữ liệu...');
+      setProcessingProgress(null);
+      setProcessingStageMessage(locale === 'vi' ? 'Đang thử lại bước trích xuất dữ liệu…' : 'Retrying CV extraction…');
 
       abortControllerRef.current = new AbortController();
       const signal = abortControllerRef.current.signal;
@@ -420,51 +443,69 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
 
         {/* STEP: PROCESSING PIPELINE STATES */}
         {(status === 'UPLOADING' || status === 'QUEUED' || status === 'PROCESSING' || status === 'COMPLETED') && (
-          <div className="py-10 text-center space-y-5 animate-fade-in">
-            <div className="relative w-16 h-16 mx-auto">
+          <div className="py-10 text-center space-y-5">
+            <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--primary-light)] overflow-hidden">
               {status === 'COMPLETED' ? (
-                <CheckCircle2 className="w-16 h-16 text-emerald-500 animate-scale-in" aria-hidden="true" />
+                <CheckCircle2 className="h-9 w-9 text-[var(--success)]" aria-hidden="true" />
               ) : (
                 <>
-                  <div className="w-16 h-16 rounded-xl border-4 border-slate-200 dark:border-[var(--border)] border-t-[var(--primary)] animate-spin motion-reduce:animate-none" />
+                  <FileText className="h-8 w-8 text-[var(--primary)] dark:text-blue-400" aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className="midcv-doc-scan-line motion-reduce:hidden pointer-events-none absolute inset-x-2 top-0 h-0.5 rounded-full bg-[var(--primary)] shadow-[0_0_8px_var(--primary)]"
+                  />
                 </>
               )}
             </div>
 
             <div className="space-y-3 max-w-md mx-auto">
-              <div className="flex items-center justify-between px-2">
-                <span className="px-2.5 py-0.5 rounded-xl bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 text-[var(--primary)] dark:text-[var(--retro-sky)] text-[10px] font-sans font-bold uppercase tracking-wider">
-                  TIẾN ĐỘ: {processingProgress}%
+              <div className="flex items-center justify-between px-1">
+                <span className="px-2.5 py-0.5 rounded-lg bg-[var(--primary-light)] border border-[var(--border)] text-[var(--primary-hover)] dark:text-blue-300 text-xs font-semibold tabular-nums">
+                  {processingProgress !== null
+                    ? `${locale === 'vi' ? 'Tiến độ' : 'Progress'}: ${processingProgress}%`
+                    : locale === 'vi'
+                      ? 'Đang xử lý…'
+                      : 'Processing…'}
                 </span>
-                <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-[var(--text-secondary)]">
                   {statusLabel(status, locale)}
                 </span>
               </div>
 
-              {/* Real Progress Bar */}
-              <div className="w-full bg-slate-100 dark:bg-[var(--surface)] rounded-xl h-2.5 overflow-hidden border border-slate-200 dark:border-[var(--border)]">
-                <div
-                  className="bg-blue-600 h-2.5 rounded-xl origin-left transition-transform duration-300 ease-out motion-reduce:transition-none"
-                  style={{ transform: `scaleX(${Math.min(Math.max(processingProgress, 5), 100) / 100})` }}
-                  role="progressbar"
-                  aria-label={t('cvUpload.progressLabel', 'Tiến độ xử lý CV')}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={processingProgress}
-                />
+              {/* Progress Bar (determinate when backend reports progress, indeterminate otherwise) */}
+              <div className="w-full bg-[var(--surface-secondary)] rounded-full h-2.5 overflow-hidden border border-[var(--border)]">
+                {processingProgress !== null ? (
+                  <div
+                    className="bg-[var(--primary)] h-2.5 rounded-full origin-left transition-transform duration-300 ease-out motion-reduce:transition-none"
+                    style={{ transform: `scaleX(${Math.min(Math.max(processingProgress, 2), 100) / 100})` }}
+                    role="progressbar"
+                    aria-label={t('cvUpload.progressLabel', 'Tiến độ xử lý CV')}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={processingProgress}
+                  />
+                ) : (
+                  <div
+                    className="midcv-indeterminate-bar motion-reduce:animate-none motion-reduce:w-full h-2.5 w-1/2 rounded-full bg-[var(--primary)]"
+                    role="progressbar"
+                    aria-label={t('cvUpload.progressLabel', 'Tiến độ xử lý CV')}
+                  />
+                )}
               </div>
 
               <AnimatedStatus stateKey={status} isBusy={status !== 'COMPLETED'}>
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-white pt-1">
+                <h4 className="text-sm font-semibold text-[var(--heading)] pt-1">
                   {processingStageMessage || (
-                    status === 'UPLOADING' ? 'Đang tải file an toàn lên máy chủ...' :
-                    status === 'COMPLETED' ? 'Trích xuất hoàn tất! Chuẩn bị chuyển sang màn hình Đánh giá...' :
-                    'Đang xử lý và trích xuất hồ sơ...'
+                    status === 'UPLOADING'
+                      ? (locale === 'vi' ? 'Đang tải tệp CV lên máy chủ…' : 'Uploading CV file…')
+                      : status === 'COMPLETED'
+                        ? (locale === 'vi' ? 'Trích xuất hoàn tất! Đang mở bản nháp…' : 'Extraction complete! Opening draft…')
+                        : (locale === 'vi' ? 'Đang trích xuất và cấu trúc dữ liệu CV…' : 'Extracting and structuring CV data…')
                   )}
                 </h4>
               </AnimatedStatus>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-light">
-                {t('cvUpload.normalizationHint', 'Chuẩn hóa các kỹ năng đồng nghĩa (JS → JavaScript, Postgres → PostgreSQL) và vector embedding.')}
+              <p className="text-xs text-[var(--text-secondary)]">
+                {t('cvUpload.normalizationHint', 'Chuẩn hóa kỹ năng và cấu trúc hồ sơ để bạn kiểm tra trước khi xác nhận.')}
               </p>
             </div>
           </div>

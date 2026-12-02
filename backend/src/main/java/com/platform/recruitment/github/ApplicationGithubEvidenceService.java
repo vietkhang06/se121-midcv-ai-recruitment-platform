@@ -29,10 +29,20 @@ public class ApplicationGithubEvidenceService {
     private final ObjectMapper mapper;
     private final SkillNormalizer normalizer;
 
+    private static final Set<String> TECHNICAL_INDUSTRIES = Set.of(
+            "ind_tech", "ind_data_ai", "ind_devops_cloud", "ind_security",
+            "it", "technology", "software", "information technology",
+            "software engineering & it", "data & artificial intelligence",
+            "cloud computing & devops", "cybersecurity & it ops",
+            "công nghệ thông tin", "công nghệ thông tin & phần mềm",
+            "dữ liệu & trí tuệ nhân tạo", "điện toán đám mây & devops",
+            "an toàn thông tin & mạng"
+    );
+
     public static boolean technical(String industry, String description) {
         String domain = Objects.toString(industry, "").trim().toLowerCase(Locale.ROOT);
         String text = Objects.toString(description, "").toLowerCase(Locale.ROOT);
-        return Set.of("it", "technology", "software", "information technology", "công nghệ thông tin").contains(domain)
+        return TECHNICAL_INDUSTRIES.contains(domain)
                 && List.of("helpdesk", "it support", "technical support", "recruiter", "no coding required", "no github required", "hỗ trợ kỹ thuật", "hỗ trợ công nghệ thông tin",
                         "không yêu cầu lập trình", "không yêu cầu github")
                    .stream().noneMatch(text::contains);
@@ -68,26 +78,67 @@ public class ApplicationGithubEvidenceService {
         ObjectNode snapshot = mapper.createObjectNode();
         snapshot.put("username", handle);
         snapshot.put("fetched_at", Instant.now().toString());
-        if (!Boolean.TRUE.equals(row.get("enabled")) || !technical(Objects.toString(row.get("industry"), ""), Objects.toString(row.get("description"), ""))) {
+        boolean enabled = Boolean.TRUE.equals(row.get("enabled"));
+        boolean isTechnical = technical(Objects.toString(row.get("industry"), ""), Objects.toString(row.get("description"), ""));
+        if (!enabled) {
             snapshot.put("status", "NOT_APPLICABLE");
+            snapshot.put("reason_code", "GITHUB_DISABLED");
+        } else if (!isTechnical) {
+            snapshot.put("status", "NOT_APPLICABLE");
+            snapshot.put("reason_code", "NON_TECHNICAL_INDUSTRY");
         } else if (handle == null) {
             snapshot.put("status", "NOT_CONNECTED");
+            snapshot.put("reason_code", "NOT_CONNECTED");
         } else {
             try {
                 JsonNode response = client.fetch(handle);
                 if (response == null || !response.isObject() || !"AVAILABLE".equals(response.path("status").asText())
                         || !handle.equalsIgnoreCase(response.path("username").asText()) || !response.path("repos").isArray()) {
                     snapshot.put("status", "API_UNAVAILABLE");
+                    snapshot.put("reason_code", "API_UNAVAILABLE");
                 } else {
                     snapshot = ((ObjectNode) response).deepCopy();
                     boolean owned = oauth.matchesGithubIdentity((UUID) row.get("user_id"), handle, response.path("github_user_id").asText());
                     snapshot.put("ownership_status", owned ? "OWNED" : "UNVERIFIED_PUBLIC");
-                    if (!owned) snapshot.put("status", "PUBLIC_ONLY");
-                    else if (response.path("repos").isEmpty()) snapshot.put("status", "NO_PUBLIC_REPOSITORIES");
+                    if (!owned) {
+                        snapshot.put("status", "PUBLIC_ONLY");
+                        snapshot.put("reason_code", "UNVERIFIED_OWNERSHIP");
+                    } else if (response.path("repos").isEmpty()) {
+                        snapshot.put("status", "NO_PUBLIC_REPOSITORIES");
+                        snapshot.put("reason_code", "NO_QUALIFYING_REPOSITORIES");
+                    }
                 }
             } catch (CustomException error) {
-                snapshot.put("status", error.getErrorCode() == ErrorCode.RATE_LIMIT_EXCEEDED ? "RATE_LIMITED"
-                        : error.getErrorCode() == ErrorCode.RESOURCE_NOT_FOUND ? "NOT_FOUND" : "API_UNAVAILABLE");
+                if (error.getErrorCode() == ErrorCode.RATE_LIMIT_EXCEEDED) {
+                    Instant retryAfter = error instanceof GithubClient.RateLimitException rl ? rl.getRetryAfter() : null;
+                    JsonNode fallback = reusableSnapshotForHandle(old, handle)
+                            .or(() -> client.findCachedFallback(handle))
+                            .orElse(null);
+                    if (fallback != null && fallback.isObject()) {
+                        snapshot = ((ObjectNode) fallback).deepCopy();
+                        boolean owned = oauth.matchesGithubIdentity((UUID) row.get("user_id"), handle, fallback.path("github_user_id").asText());
+                        snapshot.put("ownership_status", owned ? "OWNED" : "UNVERIFIED_PUBLIC");
+                        if (!owned) {
+                            snapshot.put("status", "PUBLIC_ONLY");
+                            snapshot.put("reason_code", "UNVERIFIED_OWNERSHIP");
+                        } else if (fallback.path("repos").isEmpty()) {
+                            snapshot.put("status", "NO_PUBLIC_REPOSITORIES");
+                            snapshot.put("reason_code", "NO_QUALIFYING_REPOSITORIES");
+                        } else {
+                            snapshot.put("status", "AVAILABLE");
+                        }
+                    } else {
+                        snapshot.put("status", "RATE_LIMITED");
+                        snapshot.put("reason_code", "RATE_LIMITED");
+                    }
+                    snapshot.put("refresh_status", "RATE_LIMITED");
+                    snapshot.put("refresh_attempted_at", Instant.now().toString());
+                    if (retryAfter != null) snapshot.put("retry_after", retryAfter.toString());
+                } else {
+                    String st = error.getErrorCode() == ErrorCode.RESOURCE_NOT_FOUND ? "NOT_FOUND" : "API_UNAVAILABLE";
+                    snapshot.put("status", st);
+                    snapshot.put("reason_code", st);
+                }
             }
         }
         // CAS: do not overwrite a concurrent worker's snapshot or a withdrawn application.
@@ -115,12 +166,34 @@ public class ApplicationGithubEvidenceService {
         if (!CONTRACT.equals(app.getGithubSnapshotContract())) return new Evaluation(null,
                 MatchInspectionResponse.GitHubAssessmentInfo.builder().status("LEGACY_MISSING_DATA").build());
         JsonNode raw = parse(app.getGithubScanSnapshot());
-        String status = !enabled || !technical(industry, description) ? "NOT_APPLICABLE" : raw.path("status").asText("PENDING");
-        if (app.getGithubUsernameSnapshot() == null && "PENDING".equals(status)) status = "NOT_CONNECTED";
-        if (!"AVAILABLE".equals(status) && !"PUBLIC_ONLY".equals(status)) return new Evaluation(null,
+        boolean isTechnical = technical(industry, description);
+        String status;
+        String reasonCode = raw.path("reason_code").asText(null);
+        if (!enabled) {
+            status = "NOT_APPLICABLE";
+            reasonCode = "GITHUB_DISABLED";
+        } else if (!isTechnical) {
+            status = "NOT_APPLICABLE";
+            reasonCode = "NON_TECHNICAL_INDUSTRY";
+        } else {
+            status = raw.path("status").asText("PENDING");
+            if (app.getGithubUsernameSnapshot() == null && "PENDING".equals(status)) {
+                status = "NOT_CONNECTED";
+                reasonCode = "NOT_CONNECTED";
+            }
+        }
+        String refreshStatus = raw.path("refresh_status").asText(null);
+        String retryAfter = raw.path("retry_after").asText(null);
+        if (!"AVAILABLE".equals(status) && !"PUBLIC_ONLY".equals(status)) {
+            if (reasonCode == null) reasonCode = status;
+            return new Evaluation(null,
                 MatchInspectionResponse.GitHubAssessmentInfo.builder().connected(app.getGithubUsernameSnapshot()!=null)
                     .username(app.getGithubUsernameSnapshot()).status(status).ownershipStatus(raw.path("ownership_status").asText(null))
-                    .fetchedAt(raw.path("fetched_at").asText(null)).scoringEligible(false).build());
+                    .fetchedAt(raw.path("fetched_at").asText(null)).scoringEligible(false)
+                    .reasonCode(reasonCode).refreshStatus(refreshStatus).retryAfter(retryAfter)
+                    .overallAssessment(nonScoringReason(reasonCode, app.getGithubUsernameSnapshot(), retryAfter))
+                    .build());
+        }
         Map<String,Long> bytes = new TreeMap<>();
         Set<String> required = new TreeSet<>();
         for (String req : requirements) if (req != null && !req.isBlank()) required.add(normalizer.getCanonicalName(req));
@@ -178,6 +251,17 @@ public class ApplicationGithubEvidenceService {
             }
             score = BigDecimal.valueOf(weighted/weight).setScale(2,RoundingMode.HALF_UP);
         }
+        String computedReason = reasonCode;
+        if (score == null) {
+            if (!"OWNED".equals(raw.path("ownership_status").asText())) computedReason = "UNVERIFIED_OWNERSHIP";
+            else if (relevant.isEmpty() || languageHits.isEmpty()) computedReason = "NO_QUALIFYING_REPOSITORIES";
+        }
+        String summaryNote = "Public repository metadata and language bytes; push date is repository activity, not proof of individual contribution. "
+                + (score==null ? nonScoringReason(computedReason, raw.path("username").asText(null), retryAfter)
+                        : "Supporting score: "+score+"; matched JD criteria: "+languageHits+"; topic signals: "+metadataHits)
+                + (raw.path("truncated").asBoolean()?"; repository list truncated":"")
+                + (raw.path("language_partial").asBoolean()?"; language requests incomplete":"")
+                + ("RATE_LIMITED".equals(refreshStatus) ? "; refresh rate-limited (retained previous valid repos)" : "");
         var assessment = MatchInspectionResponse.GitHubAssessmentInfo.builder().connected(true)
             .status("AVAILABLE".equals(status) ? "SYNCED" : status).username(raw.path("username").asText(null))
             .ownershipStatus(raw.path("ownership_status").asText(null)).scoringEligible(score!=null)
@@ -185,12 +269,33 @@ public class ApplicationGithubEvidenceService {
             .topLanguages(new ArrayList<>(distribution.keySet())).languageDistribution(distribution).repos(relevant)
             .latestActivityDaysAgo(latestDays).activitySignal(latestDays==null?null:latestDays<=14?"HIGH":latestDays<=60?"MODERATE":latestDays<=180?"LOW":"LIMITED_OBSERVABLE_ACTIVITY")
             .fetchedAt(raw.path("fetched_at").asText(null)).scanScope(raw.path("scope").asText(null))
-            .overallAssessment("Public repository metadata and language bytes; push date is repository activity, not proof of individual contribution. "
-                    + (score==null?"No eligible supporting score; Core is retained.":"Supporting score: "+score+"; matched JD criteria: "+languageHits+"; topic signals: "+metadataHits)
-                    + (raw.path("truncated").asBoolean()?"; repository list truncated":"")
-                    + (raw.path("language_partial").asBoolean()?"; language requests incomplete":""))
+            .reasonCode(computedReason).refreshStatus(refreshStatus).retryAfter(retryAfter)
+            .overallAssessment(summaryNote)
             .build();
         return new Evaluation(score,assessment);
+    }
+
+    private static Optional<JsonNode> reusableSnapshotForHandle(JsonNode old, String handle) {
+        if (old == null || !old.isObject() || !old.path("repos").isArray() || old.path("repos").isEmpty()) {
+            return Optional.empty();
+        }
+        if (!handle.equalsIgnoreCase(old.path("username").asText(""))) {
+            return Optional.empty();
+        }
+        return Optional.of(old);
+    }
+
+    private static String nonScoringReason(String reasonCode, String username, String retryAfter) {
+        String handle = username == null || username.isBlank() ? "" : " @" + username;
+        return switch (Objects.toString(reasonCode, "")) {
+            case "GITHUB_DISABLED" -> "Chính sách đối sánh của tin tuyển dụng đang tắt tín hiệu GitHub (hoặc trọng số GitHub = 0).";
+            case "NON_TECHNICAL_INDUSTRY" -> "Vị trí tuyển dụng thuộc ngành hoặc vai trò không yêu cầu lập trình; tín hiệu GitHub không được áp dụng.";
+            case "UNVERIFIED_OWNERSHIP" -> "Hồ sơ GitHub công khai" + handle + " chưa được xác minh quyền sở hữu qua OAuth GitHub nên không cộng điểm GitHub.";
+            case "RATE_LIMITED" -> "GitHub API đang giới hạn tần suất (RATE_LIMITED)." + (retryAfter != null ? " Thời điểm thử lại: " + retryAfter + "." : "");
+            case "NO_QUALIFYING_REPOSITORIES" -> "Không tìm thấy repo công khai có mã nguồn phù hợp với kỹ năng yêu cầu của JD.";
+            case "NOT_CONNECTED" -> "Ứng viên chưa liên kết tài khoản GitHub.";
+            default -> "Chưa có minh chứng GitHub đủ điều kiện cho kết quả này.";
+        };
     }
     public String serialize(MatchInspectionResponse.GitHubAssessmentInfo data) {
         try { return mapper.writeValueAsString(data); } catch(Exception ex) { throw new IllegalStateException("GitHub assessment serialization failed",ex); }

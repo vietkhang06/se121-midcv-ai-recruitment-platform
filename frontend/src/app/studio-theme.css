@@ -1,36 +1,39 @@
 /* MidCV Paper Studio: thin outlined stationery + calm pastel components.
    Visual declarations only. Motion definitions remain in the existing styles. */
 html:root {
-  --studio-paper: #FFFEFA;
-  --studio-line: #405B68;
-  --studio-peach: #F1CDBD;
-  --studio-butter: #F7E7BD;
-  --studio-lavender: #DCD4EA;
-  --studio-sage: #DCE9D9;
-  --studio-sky: #D9ECF4;
-  --studio-shadow-paper: #F7E7BD;
-  --studio-shadow-outline: #7D969F;
-  --studio-shadow-sm: 2px 2px 0 -1px var(--studio-shadow-paper), 2px 2px 0 0 var(--studio-shadow-outline);
-  --studio-shadow-md: 3px 3px 0 -1px var(--studio-shadow-paper), 3px 3px 0 0 var(--studio-shadow-outline);
-  --studio-shadow-xl: 5px 5px 0 -1px var(--studio-shadow-paper), 5px 5px 0 0 var(--studio-shadow-outline);
-  --studio-auth-bg: #DDECE8;
-  --studio-auth-paper: #FFFEFA;
-  --studio-auth-ink: #274256;
+  --studio-paper: #FFFFFF;
+  --studio-line: #D9E4F0;
+  --studio-peach: #FEE2E2;
+  --studio-butter: #FEF3C7;
+  --studio-lavender: #EDE9FE;
+  --studio-sage: #DCFCE7;
+  --studio-sky: #EFF6FF;
+  --studio-shadow-paper: transparent;
+  --studio-shadow-outline: transparent;
+  --studio-shadow-sm: 0 1px 2px rgba(16, 42, 67, 0.05);
+  --studio-shadow-md: 0 4px 12px rgba(16, 42, 67, 0.06);
+  --studio-shadow-xl: 0 12px 28px rgba(16, 42, 67, 0.10);
+  --studio-auth-bg: #EFF6FF;
+  --studio-auth-paper: #FFFFFF;
+  --studio-auth-ink: #102A43;
 }
 
 html.dark {
-  --studio-paper: #223F4E;
-  --studio-line: #91AEB8;
-  --studio-peach: #704F4B;
-  --studio-butter: #645A3F;
-  --studio-lavender: #504B68;
-  --studio-sage: #3C5C50;
-  --studio-sky: #385C70;
-  --studio-shadow-paper: #182F3D;
-  --studio-shadow-outline: #6E909E;
-  --studio-auth-bg: #294957;
-  --studio-auth-paper: #355464;
-  --studio-auth-ink: #D0E0DF;
+  --studio-paper: #1E293B;
+  --studio-line: #334155;
+  --studio-peach: #451A1A;
+  --studio-butter: #451A03;
+  --studio-lavender: #2E1065;
+  --studio-sage: #14532D;
+  --studio-sky: #1E3A8A;
+  --studio-shadow-paper: transparent;
+  --studio-shadow-outline: transparent;
+  --studio-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --studio-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --studio-shadow-xl: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --studio-auth-bg: #1E293B;
+  --studio-auth-paper: #0F172A;
+  --studio-auth-ink: #F8FAFC;
 }
 
 html body { font-family: var(--font-sans); background-image: none; line-height: 1.65; }

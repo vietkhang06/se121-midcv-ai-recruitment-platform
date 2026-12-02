@@ -46,20 +46,27 @@ export function SaveJobButton({ jobId }: { jobId: string }) {
   return (
     <div>
       <button
-        className="flex items-center gap-2 px-4 py-2 border-2 border-[var(--border)]"
+        type="button"
+        className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+          saved
+            ? "border-[var(--primary)] bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300"
+            : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)]"
+        }`}
         disabled={!ready || busy}
         onClick={() => void toggle()}
       >
-        <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
-        {saved
-          ? vi
-            ? "Đã lưu việc làm"
-            : "Job saved"
-          : vi
-            ? "Lưu việc làm"
-            : "Save job"}
+        <Bookmark size={16} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+        <span>
+          {saved
+            ? vi
+              ? "Đã lưu việc làm"
+              : "Job saved"
+            : vi
+              ? "Lưu việc làm"
+              : "Save job"}
+        </span>
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-xs text-[var(--danger)]">{error}</p>}
     </div>
   );
 }

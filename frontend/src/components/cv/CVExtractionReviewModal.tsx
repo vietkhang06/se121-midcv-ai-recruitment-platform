@@ -60,9 +60,27 @@ interface CVExtractionReviewModalProps {
 
 type TabType = 'overview' | 'raw_text' | 'evidence' | 'json' | 'warnings';
 
+const waitForAbortableDelay = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+
 const waitForReviewCompletion = async (
   cvId: string,
-  initialReview: CVReviewData
+  initialReview: CVReviewData,
+  signal: AbortSignal
 ): Promise<CVReviewData> => {
   let review = normalizeReviewResponse(initialReview);
   if (isCompletedStatus(review.status) || review.status === 'FAILED') return review;
@@ -70,12 +88,15 @@ const waitForReviewCompletion = async (
   const pollingDeadline = Date.now() + 270_000;
   let lastPollingError: unknown = null;
   while (Date.now() < pollingDeadline) {
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 2_000));
+    await waitForAbortableDelay(2_000, signal);
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     try {
       review = normalizeReviewResponse(await fetchCVReview(cvId));
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       lastPollingError = null;
       if (isCompletedStatus(review.status) || review.status === 'FAILED') return review;
     } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error;
       lastPollingError = error;
       console.warn('[CV_REVIEW_POLL_FAILED]', { cvId, error });
     }
@@ -384,6 +405,7 @@ const isProcessingStatus = (status?: string | null): boolean => {
 
 const isCompletedStatus = (status?: string | null): boolean => {
   return (
+    status === 'DRAFT' ||
     status === 'READY' ||
     status === 'EXTRACTED' ||
     status === 'CONFIRMED'
@@ -489,12 +511,31 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
   const currentDraftRef = useRef<CVDraftData | null>(null);
   const savedDraftRef = useRef<CVDraftData | null>(null);
   const saveInFlight = useRef(false);
+  const confirmingRef = useRef(false);
+  const activeLoadControllerRef = useRef<AbortController | null>(null);
+  const activeLoadSeqRef = useRef(0);
   const loadReviewAndDraftRef = React.useRef<() => Promise<void>>(async () => undefined);
 
   const loadReviewAndDraft = async () => {
+    activeLoadControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeLoadControllerRef.current = controller;
+    const seq = ++activeLoadSeqRef.current;
+    const targetCvId = cvId;
+    const isStale = () => controller.signal.aborted || activeLoadSeqRef.current !== seq;
+
+    setData(null);
+    setDraft(null);
+    setIsLoading(true);
+    setErrorMessage(null);
+    setSaveError(null);
+
     try {
-      const initialResponse = await fetchCVReview(cvId);
-      const review = await waitForReviewCompletion(cvId, initialResponse);
+      const initialResponse = await fetchCVReview(targetCvId);
+      if (isStale()) return;
+
+      const review = await waitForReviewCompletion(targetCvId, initialResponse, controller.signal);
+      if (isStale()) return;
 
       setData(review);
 
@@ -511,7 +552,8 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
       }
 
       try {
-        const rawDraftResponse = await fetchCVDraft(cvId);
+        const rawDraftResponse = await fetchCVDraft(targetCvId);
+        if (isStale()) return;
         const normalizedDraftResponse = unwrapProvenanceDeep(rawDraftResponse);
 
         if (normalizedDraftResponse) {
@@ -532,15 +574,20 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
           savedDraftRef.current = structuredClone(fallbackDraft);
         }
       } catch (draftError) {
-        console.warn('[CV_DRAFT_LOAD_FAILED]', { cvId, error: draftError });
+        if (isStale()) return;
+        console.warn('[CV_DRAFT_LOAD_FAILED]', { cvId: targetCvId, error: draftError });
 
         const fallbackDraft = normalizeDraftEvidenceItemIds(initializeDraftFromReview(review));
         setDraft(fallbackDraft);
         currentDraftRef.current = fallbackDraft;
         setInitialDraftSnapshot(structuredClone(fallbackDraft));
         savedDraftRef.current = structuredClone(fallbackDraft);
+        setSaveError('Không thể tải bản nháp chỉnh sửa; đang hiển thị dữ liệu xem trước từ phiên bản đã lưu.');
       }
     } catch (error: unknown) {
+      if (isStale() || (error instanceof DOMException && error.name === 'AbortError')) {
+        return;
+      }
       const message =
         error instanceof Error
           ? error.message
@@ -548,7 +595,9 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
 
       setErrorMessage(message);
     } finally {
-      setIsLoading(false);
+      if (!isStale()) {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -628,9 +677,15 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
   });
 
   useEffect(() => {
-    if (!isOpen || !cvId) return;
+    if (!isOpen || !cvId) {
+      activeLoadControllerRef.current?.abort();
+      return;
+    }
     const timer = window.setTimeout(() => { void loadReviewAndDraftRef.current(); }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      activeLoadControllerRef.current?.abort();
+    };
   }, [isOpen, cvId]);
 
   useEffect(() => {
@@ -780,16 +835,21 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
   };
 
   const handleConfirmProfile = async () => {
-    if (isConfirming) return;
+    if (confirmingRef.current || isConfirming) return;
     if (!hasReviewableProfessionalContent(draft)) {
       setConfirmError(isVi ? 'Hãy thêm nội dung nghề nghiệp trước khi xác nhận hồ sơ.' : 'Add professional content before confirming this CV.');
       return;
     }
+    confirmingRef.current = true;
     setIsConfirming(true);
+    setConfirmError(null);
     try {
       if (draft && hasUnsavedChanges) {
         const saved = await persistDraft(draft);
-        if (!saved) return;
+        if (!saved) {
+          setConfirmError(isVi ? 'Không thể lưu thay đổi bản nháp trước khi xác nhận. Vui lòng thử lại.' : 'Could not save draft changes before confirming. Please try again.');
+          return;
+        }
         if (JSON.stringify(currentDraftRef.current) !== JSON.stringify(savedDraftRef.current)) {
           setConfirmError(isVi
             ? 'Có thay đổi mới trong lúc lưu. Hãy lưu lại rồi xác nhận phiên bản mới nhất.'
@@ -803,13 +863,13 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
       setIsEditing(false);
       setHasUnsavedChanges(false);
       setSaveStatus('saved');
-      await loadReviewAndDraft();
-      if (onCvUpdated) onCvUpdated();
       onConfirmed?.();
+      onClose();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Lỗi khi xác nhận hồ sơ CV.';
+      const message = err instanceof Error ? err.message : (isVi ? 'Lỗi khi xác nhận hồ sơ CV.' : 'Could not confirm the CV.');
       setConfirmError(message);
     } finally {
+      confirmingRef.current = false;
       setIsConfirming(false);
     }
   };

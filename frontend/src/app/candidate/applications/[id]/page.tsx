@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
-import { formatMatchScore, matchPhaseLabels, matchPresentation } from '@/lib/matchPresentation';
+import { formatMatchScore, matchPhaseLabels, matchPresentation, shouldRefreshApplicationMatch } from '@/lib/matchPresentation';
+import { useApplicationMatchRefresh } from '@/lib/useApplicationMatchRefresh';
 import { statusLabel } from '@/lib/statusLabels';
 import { ApiError } from '@/lib/api';
 import {
@@ -41,6 +42,10 @@ function ApplicationDetail({ id }: { id: string }) {
   const [detail, setDetail] = useState<CandidateApplicationDetail | null>(null);
   const [detailError, setDetailError] = useState<number | null>(null);
   const [detailAttempt, setDetailAttempt] = useState(0);
+  const [loadedAttempt, setLoadedAttempt] = useState(-1);
+  const refreshDetail = useCallback(() => setDetailAttempt(value => value + 1), []);
+  const watchingMatch = detailError === null && shouldRefreshApplicationMatch(detail?.aiConsent, detail?.aiProcessingStatus, detail?.matchStatus);
+  const refresh = useApplicationMatchRefresh(watchingMatch, loadedAttempt !== detailAttempt, refreshDetail);
   const [history, setHistory] = useState<CandidateApplicationHistory | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -55,20 +60,30 @@ function ApplicationDetail({ id }: { id: string }) {
 
   useEffect(() => {
     let active = true;
-    fetchCandidateApplicationDetail(id).then(value => { if (active) setDetail(value); })
-      .catch(error => { if (active) setDetailError(error instanceof ApiError ? error.status : 0); });
+    fetchCandidateApplicationDetail(id).then(value => {
+      if (active) {
+        setDetail(value);
+        setDetailError(null);
+      }
+    }).catch(error => {
+      if (active) {
+        setDetail(null);
+        setDetailError(error instanceof ApiError ? error.status : 0);
+      }
+    }).finally(() => { if (active) setLoadedAttempt(detailAttempt); });
     return () => { active = false; };
   }, [id, detailAttempt]);
 
+  const applicationStatus = detail?.status;
   useEffect(() => {
-    if (!detail) return;
+    if (!applicationStatus) return;
     let active = true;
     fetchCandidateApplicationHistory(id, historyPage).then(value => {
       if (active) setHistory(value);
     }).catch(() => { if (active) setHistoryFailed(true); })
       .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
-  }, [detail, id, historyPage, historyAttempt]);
+  }, [applicationStatus, id, historyPage, historyAttempt]);
 
   const loadGap = async () => {
     const generation = (gapRequests.current[locale] ?? 0) + 1;
@@ -96,7 +111,7 @@ function ApplicationDetail({ id }: { id: string }) {
       {detailError !== null && <div role="alert" className={surface}>
         <p>{detailError === 404 ? copy('Không tìm thấy đơn ứng tuyển.', 'Application not found.') : copy('Chưa tải được đơn ứng tuyển.', 'Could not load the application.')}</p>
         {detailError !== 404 && <button className={`${button} mt-3`} onClick={() => {
-          setDetailError(null); setDetailAttempt(previous => previous + 1);
+          setDetailError(null); refresh.reset(); refreshDetail();
         }}>{retry}</button>}
       </div>}
       {!detail && detailError === null && <p role="status">{copy('Đang tải đơn ứng tuyển…', 'Loading application…')}</p>}
@@ -163,6 +178,13 @@ function ApplicationDetail({ id }: { id: string }) {
           {detail.aiConsent === true && match && <p className={muted}>
             {matchPhaseLabels[match.phase][vi ? 0 : 1]}
             {match.score !== null && ` · ${formatMatchScore(match.score, locale)}`}
+          </p>}
+          {watchingMatch && <p className={muted}>
+            {refresh.exhausted ? copy('Đã dừng tự cập nhật.', 'Automatic refresh paused.') : copy('Kết quả sẽ tự cập nhật.', 'Results refresh automatically.')}
+            <button type="button" className="ml-2 underline" disabled={loadedAttempt !== detailAttempt} onClick={() => {
+              refresh.reset();
+              refreshDetail();
+            }}>{copy('Cập nhật kết quả', 'Refresh results')}</button>
           </p>}
           {detail.aiProcessingStatus && <p role="status" className={muted}>{statusLabel(detail.aiProcessingStatus, locale)} {detail.aiProcessingStatus.startsWith('AI_') && <button type="button" className="underline" onClick={() => setDetailAttempt(value => value + 1)}>{vi ? 'Cập nhật' : 'Refresh'}</button>}</p>}
           {detail.pinnedJd && <p className={muted}>{copy('JD tại thời điểm nộp', 'JD used at submission')} · {detail.pinnedJd.title} · v{detail.pinnedJd.version}</p>}

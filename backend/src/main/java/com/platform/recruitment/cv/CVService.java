@@ -898,19 +898,41 @@ public class CVService {
             throw new UnauthorizedAccessException("Candidate does not own this CV");
         }
 
-        List<Map<String, Object>> vRows = jdbcTemplate.queryForList(
-                "SELECT v.*, d.title AS doc_title, d.owner_id " +
-                "FROM document_versions v " +
-                "JOIN documents d ON d.id = v.document_id " +
-                "WHERE v.document_id = ? " +
-                "ORDER BY v.version_no DESC LIMIT 1",
-                cvId
-        );
+        List<CVVersion> versions = cvVersionRepository.findByCvIdOrderByVersionNumberDesc(cvId);
+        CVVersion latestVer = versions.isEmpty() ? null : versions.get(0);
 
-        UUID versionId = cvId;
+        List<Map<String, Object>> vRows = latestVer != null
+                ? jdbcTemplate.queryForList(
+                        "SELECT v.*, d.title AS doc_title, d.owner_id " +
+                        "FROM document_versions v " +
+                        "JOIN documents d ON d.id = v.document_id " +
+                        "WHERE v.document_id = ? AND v.id = ? LIMIT 1",
+                        cvId, latestVer.getId()
+                )
+                : List.of();
+        if (vRows.isEmpty()) {
+            vRows = jdbcTemplate.queryForList(
+                    "SELECT v.*, d.title AS doc_title, d.owner_id " +
+                    "FROM document_versions v " +
+                    "JOIN documents d ON d.id = v.document_id " +
+                    "WHERE v.document_id = ? " +
+                    "ORDER BY v.version_no DESC LIMIT 1",
+                    cvId
+            );
+        }
+
+        UUID versionId = latestVer != null ? latestVer.getId() : cvId;
         String rawText = cv.getRawText();
         String extractionMethod = "native";
-        String state = cv.getStatus();
+        String cvStatus = cv.getStatus();
+        String verStatus = latestVer != null ? latestVer.getStatus() : null;
+        String businessStatus;
+        if ("PROCESSING".equalsIgnoreCase(cvStatus) || "FAILED".equalsIgnoreCase(cvStatus)) {
+            businessStatus = cvStatus;
+        } else {
+            businessStatus = (verStatus != null && !verStatus.isBlank()) ? verStatus : cvStatus;
+        }
+        String state = businessStatus;
         Map<String, Object> structured = new LinkedHashMap<>();
         List<Map<String, Object>> evidences = new ArrayList<>();
         List<Map<String, Object>> unverifiedFacts = new ArrayList<>();
@@ -919,15 +941,25 @@ public class CVService {
 
         if (!vRows.isEmpty()) {
             Map<String, Object> v = vRows.get(0);
-            versionId = (UUID) v.get("id");
+            if (latestVer == null && v.get("id") instanceof UUID docVerId) {
+                versionId = docVerId;
+            }
             if (v.get("raw_text") != null && !((String) v.get("raw_text")).isBlank()) {
                 rawText = (String) v.get("raw_text");
             }
             if (v.get("extraction_method") != null) {
                 extractionMethod = (String) v.get("extraction_method");
             }
-            if (v.get("state") != null) {
-                state = (String) v.get("state");
+            String docState = v.get("state") == null ? null : String.valueOf(v.get("state"));
+            // Embedding pipeline states (QUEUED/EMBEDDING/READY/FAILED) on document_versions
+            // must never override an already-extracted business version status (DRAFT/CONFIRMED/FAILED).
+            boolean businessTerminalOrEditable = "CONFIRMED".equalsIgnoreCase(businessStatus)
+                    || "DRAFT".equalsIgnoreCase(businessStatus)
+                    || "FAILED".equalsIgnoreCase(businessStatus);
+            if (!businessTerminalOrEditable && docState != null && !docState.isBlank()) {
+                if ("FAILED".equalsIgnoreCase(docState) || businessStatus == null || businessStatus.isBlank()) {
+                    state = docState;
+                }
             }
 
             Object normObj = v.get("normalized");
@@ -974,16 +1006,11 @@ public class CVService {
         Integer ocrAppliedCount = null;
         Boolean ocrHumanReviewRequired = null;
         List<Map<String, Object>> ocrCorrections = new ArrayList<>();
-        List<CVVersion> versions = cvVersionRepository.findByCvIdOrderByVersionNumberDesc(cvId);
-        if (!versions.isEmpty()) {
-            CVVersion latestVer = versions.get(0);
-            if (versionId.equals(cvId)) {
-                versionId = latestVer.getId();
-            }
+        if (latestVer != null) {
             if ((rawText == null || rawText.isBlank()) && latestVer.getRawTextContent() != null) {
                 rawText = latestVer.getRawTextContent();
             }
-            if (structured.isEmpty() && latestVer.getStructuredJsonContent() != null && !latestVer.getStructuredJsonContent().isBlank()) {
+            if (latestVer.getStructuredJsonContent() != null && !latestVer.getStructuredJsonContent().isBlank()) {
                 try {
                     structured = objectMapper.readValue(latestVer.getStructuredJsonContent(), new TypeReference<>() {});
                 } catch (Exception ignored) {}

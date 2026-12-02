@@ -2,6 +2,7 @@ package com.platform.recruitment.matching;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -51,7 +52,7 @@ public class CandidateRankingService {
                         .thenComparing(MatchResult::getRequiredSkillsMissing, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(MatchResult::getOverallScore, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(MatchResult::getCoreScore, Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing(r -> r.getApplication().getCandidate().getId()))
+                        .thenComparing(r -> r.getApplication().getCandidate().getId().toString()))
                 .collect(Collectors.toList());
     }
 
@@ -61,21 +62,16 @@ public class CandidateRankingService {
 
     public com.platform.recruitment.common.PageResponse<CandidateRankingResponse> getRankedCandidatesPage(
             UUID jobId, BigDecimal minScoreFilter, int page, int size, String sortField, String direction) {
-        org.springframework.data.domain.Pageable pageable =
-                com.platform.recruitment.common.PaginationUtils.createPageable(
-                        page, size, sortField, direction, ALLOWED_RANKING_SORT_FIELDS, "overallScore");
+        com.platform.recruitment.common.PaginationUtils.createPageable(
+                page, size, sortField, direction, ALLOWED_RANKING_SORT_FIELDS, "overallScore");
 
-        List<MatchResult> allRanked = getRankedCandidatesForJob(jobId, minScoreFilter);
-
-        int total = allRanked.size();
-        int start = (int) Math.min(pageable.getOffset(), total);
-        int end = Math.min(start + pageable.getPageSize(), total);
-        List<MatchResult> pagedList = (start <= total) ? allRanked.subList(start, end) : List.of();
-
-        List<CandidateRankingResponse> dtoList = new java.util.ArrayList<>();
-        for (int i = 0; i < pagedList.size(); i++) {
-            MatchResult r = pagedList.get(i);
-            int rank = start + i + 1;
+        // Keep the existing ranking priority. The validated request sort is metadata for this endpoint.
+        var rankedPage = matchResultRepository.findRankedPage(jobId, minScoreFilter, PageRequest.of(page, size));
+        List<MatchResult> results = rankedPage.getContent();
+        List<CandidateRankingResponse> dtoList = new java.util.ArrayList<>(results.size());
+        for (int i = 0; i < results.size(); i++) {
+            MatchResult r = results.get(i);
+            int rank = Math.toIntExact(rankedPage.getPageable().getOffset() + i + 1);
             var app = r.getApplication();
             var cand = app != null ? app.getCandidate() : null;
             var user = cand != null ? cand.getUser() : null;
@@ -107,11 +103,8 @@ public class CandidateRankingService {
                     .build());
         }
 
-        org.springframework.data.domain.Page<CandidateRankingResponse> pageResult =
-                new org.springframework.data.domain.PageImpl<>(dtoList, pageable, total);
-
         String activeSort = (sortField == null || sortField.isBlank()) ? "overallScore" : sortField;
         String activeDir = (direction == null || direction.isBlank()) ? "desc" : direction.toLowerCase();
-        return com.platform.recruitment.common.PageResponse.of(pageResult, activeSort, activeDir);
+        return com.platform.recruitment.common.PageResponse.of(rankedPage, dtoList, activeSort, activeDir);
     }
 }

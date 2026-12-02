@@ -1,25 +1,29 @@
 'use client';
 
-import { isJobExpired } from '@/lib/jobDeadline';
-import React, { Suspense, useCallback, useState, useEffect, useMemo } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Job } from '@/types';
-import { fetchJobCatalog, fetchCandidateProfile } from '@/lib/api';
+import { fetchCandidateProfile, fetchJobCatalog } from '@/lib/api';
+import { isJobExpired } from '@/lib/jobDeadline';
 import { JobCard } from '@/components/jobs/JobCard';
 import { QuickApplyModal } from '@/components/application/QuickApplyModal';
 import { EmptyState } from '@/components/common/EmptyState';
-import { Reveal, staggerDelay } from '@/components/motion';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { translateIndustry, translateWorkMode, translateSeniority } from '@/lib/i18n';
+import { translateIndustry, translateSeniority, translateWorkMode } from '@/lib/i18n';
 import {
   SlidersHorizontal,
   RotateCcw,
+  Search,
+  MapPin,
+  X,
 } from 'lucide-react';
+
+const VALID_INDUSTRIES = ['Technology', 'Marketing', 'Design', 'Finance', 'HR', 'Sales', 'OTHER'];
 
 export default function JobsPage() {
   return (
-    <Suspense fallback={<div className="min-h-[50vh]" aria-busy="true" />}>
+    <Suspense fallback={<div className="min-h-[50vh] bg-[var(--background)]" aria-busy="true" />}>
       <JobsPageContent />
     </Suspense>
   );
@@ -27,7 +31,8 @@ export default function JobsPage() {
 
 function JobsPageContent() {
   const { user, isAuthenticated } = useAuth();
-  const { t, locale } = useLanguage();
+  const { locale } = useLanguage();
+  const isVi = locale === 'vi';
   const isCandidate = isAuthenticated && user?.role === 'CANDIDATE';
   const searchParams = useSearchParams();
 
@@ -36,13 +41,14 @@ function JobsPageContent() {
   const [fetchError, setFetchError] = useState(false);
   const [profileFetchError, setProfileFetchError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
-  // Filters State
+  // Filters state
   const [searchKeyword, setSearchKeyword] = useState<string>(() => searchParams.get('keyword') ?? '');
   const [locationKeyword, setLocationKeyword] = useState<string>(() => searchParams.get('location') ?? '');
   const [selectedSectors, setSelectedSectors] = useState<string[]>(() => {
-    const industry = searchParams.get('industry');
-    return industry && ['Technology', 'Marketing', 'Design', 'Finance', 'HR', 'Sales', 'OTHER'].includes(industry) ? [industry] : [];
+    const industry = searchParams.get('industry') || searchParams.get('sector');
+    return industry && VALID_INDUSTRIES.includes(industry) ? [industry] : [];
   });
   const [selectedModes, setSelectedModes] = useState<string[]>([]);
   const [selectedLevels, setSelectedLevels] = useState<string[]>([]);
@@ -54,27 +60,64 @@ function JobsPageContent() {
   const [candidateLocation, setCandidateLocation] = useState<string>('');
   const [prioritizeProfileLocation, setPrioritizeProfileLocation] = useState<boolean>(false);
 
-  const [serverSearch, setServerSearch] = useState({ query: searchKeyword, location: locationKeyword });
-  useEffect(() => {
-    const timer = window.setTimeout(() => setServerSearch(current =>
-      current.query === searchKeyword && current.location === locationKeyword
-        ? current : { query: searchKeyword, location: locationKeyword }), 300);
-    return () => window.clearTimeout(timer);
-  }, [searchKeyword, locationKeyword]);
-
   const [sortBy, setSortBy] = useState<string>('newest');
   const [applyJob, setApplyJob] = useState<Job | null>(null);
 
-  const requestJobs = useCallback(() => Promise.allSettled([
-      fetchJobCatalog(serverSearch.query, serverSearch.location),
-      isCandidate ? fetchCandidateProfile() : Promise.resolve(null),
-  ]), [isCandidate, serverSearch]);
+  // Sync URL search params when navigating from Navbar or HomePage (render-time adjustment)
+  const urlKeyword = searchParams.get('keyword') ?? '';
+  const urlLocation = searchParams.get('location') ?? '';
+  const urlIndustry = searchParams.get('industry') || searchParams.get('sector') || '';
+  const urlKey = `${urlKeyword}|${urlLocation}|${urlIndustry}`;
+  const [prevUrlKey, setPrevUrlKey] = useState(urlKey);
+  if (prevUrlKey !== urlKey) {
+    setPrevUrlKey(urlKey);
+    setSearchKeyword(urlKeyword);
+    setLocationKeyword(urlLocation);
+    setSelectedSectors(
+      urlIndustry && VALID_INDUSTRIES.includes(urlIndustry) ? [urlIndustry] : [],
+    );
+  }
+
+  const [serverSearch, setServerSearch] = useState({ query: searchKeyword, location: locationKeyword });
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setServerSearch((current) =>
+        current.query === searchKeyword && current.location === locationKeyword
+          ? current
+          : { query: searchKeyword, location: locationKeyword },
+      );
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchKeyword, locationKeyword]);
+
+  // Close mobile filter sheet on Escape
+  useEffect(() => {
+    if (!isMobileFilterOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMobileFilterOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMobileFilterOpen]);
+
+  const requestJobs = useCallback(
+    () =>
+      Promise.allSettled([
+        fetchJobCatalog(serverSearch.query, serverSearch.location),
+        isCandidate ? fetchCandidateProfile() : Promise.resolve(null),
+      ]),
+    [isCandidate, serverSearch],
+  );
 
   const applyJobResults = useCallback((requests: Awaited<ReturnType<typeof requestJobs>>) => {
     const [jobsResult, profileResult] = requests;
 
     if (jobsResult.status === 'fulfilled') {
-      setJobs(jobsResult.value.filter((job) => job.status === 'PUBLISHED' && !isJobExpired(job.applicationDeadline)));
+      setJobs(
+        jobsResult.value.filter(
+          (job) => job.status === 'PUBLISHED' && !isJobExpired(job.applicationDeadline),
+        ),
+      );
       setFetchError(false);
     } else {
       setFetchError(true);
@@ -82,7 +125,13 @@ function JobsPageContent() {
 
     if (profileResult.status === 'fulfilled') {
       const profile = profileResult.value;
-      setCandidateIndustries(profile?.targetIndustries?.length ? profile.targetIndustries : profile?.targetIndustry ? [profile.targetIndustry] : []);
+      setCandidateIndustries(
+        profile?.targetIndustries?.length
+          ? profile.targetIndustries
+          : profile?.targetIndustry
+            ? [profile.targetIndustry]
+            : [],
+      );
       setCandidateLocation(profile?.location?.trim() ?? '');
       setProfileFetchError(false);
     } else {
@@ -97,96 +146,101 @@ function JobsPageContent() {
     void requestJobs().then((requests) => {
       if (isActive) applyJobResults(requests);
     });
-    return () => { isActive = false; };
+    return () => {
+      isActive = false;
+    };
   }, [applyJobResults, requestJobs, loadAttempt]);
 
   const retryJobs = () => {
     setFetchError(false);
     setIsLoading(true);
-    setLoadAttempt(previous => previous + 1);
+    setLoadAttempt((previous) => previous + 1);
   };
 
-  // Real Functional Filtering Engine
   const filteredJobs = useMemo(() => {
     let result = [...jobs];
 
-    // 1. Role Keyword (Title, Company Name, Description)
     if (searchKeyword.trim()) {
       const k = searchKeyword.toLowerCase().trim();
       result = result.filter(
         (j) =>
           (j.title && j.title.toLowerCase().includes(k)) ||
           (j.description && j.description.toLowerCase().includes(k)) ||
-          (j.companyName && j.companyName.toLowerCase().includes(k))
+          (j.companyName && j.companyName.toLowerCase().includes(k)),
       );
     }
 
-    // 2. Location Keyword
     if (locationKeyword.trim()) {
       const l = locationKeyword.toLowerCase().trim();
       result = result.filter((j) => j.location && j.location.toLowerCase().includes(l));
     }
 
-    // 3. Industry Sector Filter
     if (selectedSectors.length > 0) {
-      result = result.filter((j) =>
-        j.industry && selectedSectors.some((sec) => sec.toLowerCase() === j.industry.toLowerCase())
+      result = result.filter(
+        (j) =>
+          j.industry &&
+          selectedSectors.some((sec) => sec.toLowerCase() === j.industry.toLowerCase()),
       );
     }
 
-    // 4. Multi-industry Candidate Target Industries Recommendation Filter
     if (onlyTargetIndustries && candidateIndustries.length > 0) {
       result = result.filter((j) =>
-        candidateIndustries.some((ci) =>
-          j.industry.toLowerCase().includes(ci.toLowerCase()) ||
-          ci.toLowerCase().includes(j.industry.toLowerCase())
-        )
+        candidateIndustries.some(
+          (ci) =>
+            j.industry.toLowerCase().includes(ci.toLowerCase()) ||
+            ci.toLowerCase().includes(j.industry.toLowerCase()),
+        ),
       );
     }
 
-    // 5. Saved-profile location preference (real candidate profile data; no inferred GPS location).
     if (prioritizeProfileLocation && candidateLocation.trim()) {
       const savedLocation = candidateLocation.toLocaleLowerCase();
-      result = result.filter((j) => (j.location || '').toLocaleLowerCase().includes(savedLocation));
+      result = result.filter((j) =>
+        (j.location || '').toLocaleLowerCase().includes(savedLocation),
+      );
     }
 
-    // 6. Employment Mode Filter
     if (selectedModes.length > 0) {
       result = result.filter((j) =>
-        selectedModes.some((mode) => j.employmentType.toLowerCase().includes(mode.toLowerCase()))
+        selectedModes.some((mode) => j.employmentType.toLowerCase().includes(mode.toLowerCase())),
       );
     }
 
-    // 7. Seniority / Experience Level Filter
     if (selectedLevels.length > 0) {
       result = result.filter((j) =>
-        selectedLevels.some((lvl) => j.seniority.toLowerCase().includes(lvl.toLowerCase()))
+        selectedLevels.some((lvl) => j.seniority.toLowerCase().includes(lvl.toLowerCase())),
       );
     }
 
-    // 8. Salary Filter
     if (minSalary > 0) {
-      result = result.filter((j) => (j.salaryCurrency || 'VND') === salaryCurrencyFilter && (j.salaryMax != null ? j.salaryMax >= minSalary : true));
+      result = result.filter(
+        (j) =>
+          (j.salaryCurrency || 'VND') === salaryCurrencyFilter &&
+          (j.salaryMax != null ? j.salaryMax >= minSalary : true),
+      );
     }
 
-    // 9. Skill Requirement Filter
     if (skillFilter.trim()) {
       const sf = skillFilter.toLowerCase().trim();
-      result = result.filter((j) =>
-        j.requirements &&
-        j.requirements.some(
-          (req) =>
-            req.skillName.toLowerCase().includes(sf) ||
-            (req.description && req.description.toLowerCase().includes(sf))
-        )
+      result = result.filter(
+        (j) =>
+          j.requirements &&
+          j.requirements.some(
+            (req) =>
+              req.skillName.toLowerCase().includes(sf) ||
+              (req.description && req.description.toLowerCase().includes(sf)),
+          ),
       );
     }
 
-    // 10. Sorting
     if (sortBy === 'newest') {
       result.sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''));
     } else if (sortBy === 'salary_high') {
-      result.sort((a, b) => (a.salaryCurrency || 'VND').localeCompare(b.salaryCurrency || 'VND') || (b.salaryMax || 0) - (a.salaryMax || 0));
+      result.sort(
+        (a, b) =>
+          (a.salaryCurrency || 'VND').localeCompare(b.salaryCurrency || 'VND') ||
+          (b.salaryMax || 0) - (a.salaryMax || 0),
+      );
     }
 
     return result;
@@ -204,7 +258,7 @@ function JobsPageContent() {
     minSalary,
     salaryCurrencyFilter,
     skillFilter,
-    sortBy
+    sortBy,
   ]);
 
   const handleClearAll = () => {
@@ -227,324 +281,560 @@ function JobsPageContent() {
     }
   };
 
-  const activeFiltersCount =
-    (searchKeyword ? 1 : 0) +
-    (locationKeyword ? 1 : 0) +
-    selectedSectors.length +
-    selectedModes.length +
-    selectedLevels.length +
-    (minSalary > 0 ? 1 : 0) +
-    (skillFilter ? 1 : 0) +
-    (onlyTargetIndustries ? 1 : 0) +
-    (prioritizeProfileLocation ? 1 : 0);
+  const activeFilters = useMemo(() => {
+    const chips: { key: string; label: string; onRemove: () => void }[] = [];
+    if (searchKeyword.trim()) {
+      chips.push({
+        key: 'keyword',
+        label: `${isVi ? 'Từ khóa' : 'Keyword'}: ${searchKeyword.trim()}`,
+        onRemove: () => setSearchKeyword(''),
+      });
+    }
+    if (locationKeyword.trim()) {
+      chips.push({
+        key: 'location',
+        label: `${isVi ? 'Địa điểm' : 'Location'}: ${locationKeyword.trim()}`,
+        onRemove: () => setLocationKeyword(''),
+      });
+    }
+    if (skillFilter.trim()) {
+      chips.push({
+        key: 'skill',
+        label: `${isVi ? 'Kỹ năng' : 'Skill'}: ${skillFilter.trim()}`,
+        onRemove: () => setSkillFilter(''),
+      });
+    }
+    selectedSectors.forEach((sec) => {
+      chips.push({
+        key: `sector-${sec}`,
+        label: translateIndustry(sec, locale),
+        onRemove: () => setSelectedSectors((prev) => prev.filter((x) => x !== sec)),
+      });
+    });
+    selectedModes.forEach((mode) => {
+      chips.push({
+        key: `mode-${mode}`,
+        label: translateWorkMode(mode, locale),
+        onRemove: () => setSelectedModes((prev) => prev.filter((x) => x !== mode)),
+      });
+    });
+    selectedLevels.forEach((lvl) => {
+      chips.push({
+        key: `lvl-${lvl}`,
+        label: translateSeniority(lvl, locale),
+        onRemove: () => setSelectedLevels((prev) => prev.filter((x) => x !== lvl)),
+      });
+    });
+    if (minSalary > 0) {
+      const formatted = new Intl.NumberFormat(isVi ? 'vi-VN' : 'en-US', {
+        style: 'currency',
+        currency: salaryCurrencyFilter,
+      }).format(minSalary);
+      chips.push({
+        key: 'salary',
+        label: `${isVi ? 'Lương từ' : 'Min salary'}: ${formatted}`,
+        onRemove: () => setMinSalary(0),
+      });
+    }
+    if (onlyTargetIndustries) {
+      chips.push({
+        key: 'target-industries',
+        label: isVi ? 'Ngành mục tiêu của tôi' : 'My target industries',
+        onRemove: () => setOnlyTargetIndustries(false),
+      });
+    }
+    if (prioritizeProfileLocation) {
+      chips.push({
+        key: 'profile-location',
+        label: isVi ? 'Theo địa điểm hồ sơ' : 'Profile location',
+        onRemove: () => setPrioritizeProfileLocation(false),
+      });
+    }
+    return chips;
+  }, [
+    searchKeyword,
+    locationKeyword,
+    skillFilter,
+    selectedSectors,
+    selectedModes,
+    selectedLevels,
+    minSalary,
+    salaryCurrencyFilter,
+    onlyTargetIndustries,
+    prioritizeProfileLocation,
+    isVi,
+    locale,
+  ]);
+
+  const activeFiltersCount = activeFilters.length;
+
+  const filterSections = (
+    <div className="space-y-5">
+      {/* Candidate Target Industries Recommendation Toggle */}
+      {candidateIndustries.length > 0 && (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--primary-light)]/60 p-3 space-y-1">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={onlyTargetIndustries}
+              onChange={(e) => setOnlyTargetIndustries(e.target.checked)}
+              className="rounded"
+            />
+            <span className="text-xs font-semibold text-[var(--heading)]">
+              {isVi ? 'Ưu tiên ngành nghề mục tiêu' : 'My target industries'}
+            </span>
+          </label>
+          <p className="text-[11px] text-[var(--text-secondary)] pl-5">
+            {candidateIndustries.map((ind) => translateIndustry(ind, locale)).join(', ')}
+          </p>
+        </div>
+      )}
+
+      {profileFetchError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning)]"
+        >
+          {isVi ? 'Không tải được gợi ý theo hồ sơ.' : 'Candidate recommendations could not be loaded.'}
+        </p>
+      )}
+
+      {isCandidate &&
+        (candidateLocation ? (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-3">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={prioritizeProfileLocation}
+                onChange={(event) => setPrioritizeProfileLocation(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold text-[var(--heading)]">
+                  {isVi ? 'Theo địa điểm hồ sơ' : 'Match profile location'}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-[var(--text-secondary)]">
+                  {candidateLocation}
+                </span>
+              </span>
+            </label>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] p-3 text-[11px] leading-5 text-[var(--text-secondary)]">
+            {isVi
+              ? 'Cập nhật địa điểm trong hồ sơ ứng viên để lọc nhanh theo khu vực của bạn.'
+              : 'Add a location to your candidate profile for location suggestions.'}
+          </div>
+        ))}
+
+      {/* Required Skill Filter */}
+      <div className="space-y-1.5">
+        <label className="block text-xs font-semibold text-[var(--heading)]">
+          {isVi ? 'Kỹ năng yêu cầu' : 'Required skills'}
+        </label>
+        <input
+          type="text"
+          placeholder={isVi ? 'Ví dụ: React, TypeScript, Docker...' : 'e.g. React, TypeScript, Docker...'}
+          value={skillFilter}
+          onChange={(e) => setSkillFilter(e.target.value)}
+          className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--input-focus-border)] focus:outline-none"
+        />
+      </div>
+
+      {/* Industry Sector Filter */}
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+        <span className="block text-xs font-semibold text-[var(--heading)]">
+          {isVi ? 'Ngành nghề' : 'Industry'}
+        </span>
+        <div className="space-y-2 text-xs text-[var(--text-primary)]">
+          {VALID_INDUSTRIES.map((sector) => (
+            <label
+              key={sector}
+              className="flex items-center gap-2 cursor-pointer hover:text-[var(--primary)] select-none"
+            >
+              <input
+                type="checkbox"
+                checked={selectedSectors.includes(sector)}
+                onChange={() => toggleItem(selectedSectors, setSelectedSectors, sector)}
+                className="rounded cursor-pointer"
+              />
+              <span>{translateIndustry(sector, locale)}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Employment Mode */}
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+        <span className="block text-xs font-semibold text-[var(--heading)]">
+          {isVi ? 'Hình thức làm việc' : 'Work mode'}
+        </span>
+        <div className="space-y-2 text-xs text-[var(--text-primary)]">
+          {['Remote', 'Hybrid', 'Full-time', 'Contract'].map((mode) => (
+            <label
+              key={mode}
+              className="flex items-center gap-2 cursor-pointer hover:text-[var(--primary)] select-none"
+            >
+              <input
+                type="checkbox"
+                checked={selectedModes.includes(mode)}
+                onChange={() => toggleItem(selectedModes, setSelectedModes, mode)}
+                className="rounded cursor-pointer"
+              />
+              <span>{translateWorkMode(mode, locale)}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Experience Level */}
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-4">
+        <span className="block text-xs font-semibold text-[var(--heading)]">
+          {isVi ? 'Cấp bậc' : 'Seniority'}
+        </span>
+        <div className="space-y-2 text-xs text-[var(--text-primary)]">
+          {['Junior', 'Mid', 'Senior', 'Lead'].map((lvl) => (
+            <label
+              key={lvl}
+              className="flex items-center gap-2 cursor-pointer hover:text-[var(--primary)] select-none"
+            >
+              <input
+                type="checkbox"
+                checked={selectedLevels.includes(lvl)}
+                onChange={() => toggleItem(selectedLevels, setSelectedLevels, lvl)}
+                className="rounded cursor-pointer"
+              />
+              <span>{translateSeniority(lvl, locale)}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Salary Range Slider */}
+      <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-[var(--heading)]">
+            {isVi ? 'Mức lương tối thiểu' : 'Minimum salary'}
+          </span>
+          <span className="font-semibold text-[var(--primary)] dark:text-blue-400">
+            {minSalary > 0
+              ? `${new Intl.NumberFormat(isVi ? 'vi-VN' : 'en-US', {
+                  style: 'currency',
+                  currency: salaryCurrencyFilter,
+                }).format(minSalary)}${isVi ? '/tháng' : '/mo'}`
+              : isVi
+                ? 'Tất cả'
+                : 'Any'}
+          </span>
+        </div>
+        <label className="block text-xs text-[var(--text-secondary)]">
+          {isVi ? 'Đơn vị tiền tệ' : 'Currency'}
+          <select
+            value={salaryCurrencyFilter}
+            onChange={(e) => setSalaryCurrencyFilter(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--input-focus-border)] focus:outline-none"
+          >
+            {['VND', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'KRW', 'SGD', 'AUD', 'CAD'].map(
+              (code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        <input
+          type="range"
+          min={0}
+          max={100000000}
+          step={5000000}
+          value={minSalary}
+          onChange={(e) => setMinSalary(parseInt(e.target.value, 10) || 0)}
+          aria-label={isVi ? 'Mức lương tối thiểu' : 'Minimum salary'}
+          className="w-full cursor-pointer"
+        />
+      </div>
+    </div>
+  );
 
   return (
-    <div className="bg-slate-50/60 dark:bg-[var(--surface)] min-h-screen py-8 text-[var(--heading)] dark:text-[var(--retro-cream)] transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-
-        {/* Page Header */}
-        <Reveal direction="up" delay={0}>
-          <div className="border-b border-slate-200 dark:border-[var(--border)] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="min-h-screen bg-[var(--background)] py-6 sm:py-8 text-[var(--text-primary)] transition-colors">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
+        {/* Page Header + Inline Quick Search */}
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] dark:text-[var(--text-secondary)] font-sans">
-                Vector Validation Directory
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-editorial font-bold text-[var(--heading)] dark:text-[var(--retro-cream)] mt-1">
-                {t('jobs.pageTitle', 'Khám Phá & Đối Sánh Việc Làm')}
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--heading)] sm:text-3xl">
+                {isVi ? 'Danh sách việc làm' : 'Job Listings'}
               </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-secondary)] dark:text-[var(--text-secondary)] mt-0.5">
-                {t('jobs.pageSubtitle', 'Tìm kiếm vị trí tuyển dụng với tiêu chuẩn minh bạch và đối soát năng lực số.')}
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                {isVi
+                  ? 'Tìm kiếm theo từ khóa, địa điểm và tiêu chí phù hợp với bạn.'
+                  : 'Search by keyword, location, and criteria that fit your profile.'}
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-sans text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                {t('jobs.showing', 'Hiển thị')} <strong className="text-[var(--heading)] dark:text-white">{filteredJobs.length}</strong> {t('jobs.of', '/')} {jobs.length} {t('jobs.jobsCount', 'công việc')}
-              </span>
+            <div className="flex items-center gap-2.5 self-start sm:self-auto">
+              {/* Mobile Filter Trigger */}
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(true)}
+                className="lg:hidden inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[var(--heading)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                <span>{isVi ? 'Bộ lọc' : 'Filters'}</span>
+                {activeFiltersCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--primary)] px-1.5 text-[11px] font-bold text-white">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </button>
+
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border)] bg-white dark:bg-[var(--surface)] text-xs font-medium text-[var(--heading)] dark:text-slate-200 focus:outline-none focus:border-[var(--border)]"
+                aria-label={isVi ? 'Sắp xếp kết quả' : 'Sort results'}
+                className="rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] focus:border-[var(--input-focus-border)] focus:outline-none"
               >
-                <option value="newest">{t('jobs.newestFirst', 'Mới nhất trước')}</option>
-                <option value="salary_high">{t('jobs.salaryHighLow', 'Lương cao đến thấp')}</option>
+                <option value="newest">{isVi ? 'Mới nhất trước' : 'Newest first'}</option>
+                <option value="salary_high">{isVi ? 'Lương cao đến thấp' : 'Highest salary'}</option>
               </select>
             </div>
           </div>
-        </Reveal>
 
-        {/* 2-Column Responsive Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Keyword & Location Search Bar */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                placeholder={isVi ? 'Từ khóa chức danh, kỹ năng, công ty...' : 'Job title, skill, company...'}
+                aria-label={isVi ? 'Từ khóa tìm kiếm' : 'Search keyword'}
+                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--input-focus-border)] focus:outline-none"
+              />
+              {searchKeyword && (
+                <button
+                  type="button"
+                  onClick={() => setSearchKeyword('')}
+                  aria-label={isVi ? 'Xóa từ khóa' : 'Clear keyword'}
+                  className="absolute right-2.5 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--heading)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
 
-          {/* Left Column: Refine Matches Filters Sidebar */}
-          <Reveal direction="up" delay={80} className="lg:col-span-4">
-            <aside className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 space-y-5 shadow-xs transition-colors">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-[var(--border)] pb-3">
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="w-4 h-4 text-[var(--primary)]" />
-                  <h2 className="font-semibold text-sm text-[var(--heading)] dark:text-white uppercase tracking-wide">
-                    {t('jobs.refineMatches', 'Bộ Lọc Đối Sánh')}
-                  </h2>
-                  {activeFiltersCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-xl text-[10px] font-bold bg-[var(--primary)] text-white">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </div>
+            <div className="relative flex items-center">
+              <MapPin className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              <input
+                type="text"
+                value={locationKeyword}
+                onChange={(e) => setLocationKeyword(e.target.value)}
+                placeholder={isVi ? 'Địa điểm (Hà Nội, TP.HCM, Remote...)' : 'Location (City, Remote...)'}
+                aria-label={isVi ? 'Địa điểm tìm kiếm' : 'Search location'}
+                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--input-focus-border)] focus:outline-none"
+              />
+              {locationKeyword && (
+                <button
+                  type="button"
+                  onClick={() => setLocationKeyword('')}
+                  aria-label={isVi ? 'Xóa địa điểm' : 'Clear location'}
+                  className="absolute right-2.5 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--heading)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
 
-                {activeFiltersCount > 0 && (
-                  <button
-                    onClick={handleClearAll}
-                    className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-800 uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+          {/* Active Filters & Result Count Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
+              {isLoading ? (
+                <span>{isVi ? 'Đang tìm kiếm việc làm...' : 'Searching jobs...'}</span>
+              ) : (
+                <span>
+                  {isVi ? 'Hiển thị' : 'Showing'}{' '}
+                  <strong className="font-semibold text-[var(--heading)]">{filteredJobs.length}</strong>{' '}
+                  {isVi ? 'trên' : 'of'} {jobs.length} {isVi ? 'việc làm' : 'jobs'}
+                </span>
+              )}
+            </p>
+
+            {activeFiltersCount > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {activeFilters.map((chip) => (
+                  <span
+                    key={chip.key}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--primary-light)] px-2.5 py-1 text-xs font-medium text-[var(--primary-hover)] dark:text-blue-300"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>{t('jobs.clearAll', 'XÓA TẤT CẢ')}</span>
-                  </button>
+                    <span>{chip.label}</span>
+                    <button
+                      type="button"
+                      onClick={chip.onRemove}
+                      aria-label={`${isVi ? 'Xóa bộ lọc' : 'Remove filter'} ${chip.label}`}
+                      className="rounded hover:opacity-75 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--primary)] dark:text-blue-400 hover:bg-[var(--primary-light)] transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isVi ? 'Xóa tất cả bộ lọc' : 'Clear all'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Main 2-Column Layout */}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Desktop Sidebar Filters */}
+          <aside className="hidden lg:block lg:col-span-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs space-y-5">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[var(--primary)] dark:text-blue-400" aria-hidden="true" />
+                <h2 className="text-sm font-bold text-[var(--heading)]">
+                  {isVi ? 'Bộ lọc' : 'Filters'}
+                </h2>
+                {activeFiltersCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--primary)] px-1.5 text-[11px] font-bold text-white">
+                    {activeFiltersCount}
+                  </span>
                 )}
               </div>
 
-              {/* Candidate Target Industries Recommendation Toggle */}
-              {candidateIndustries.length > 0 && (
-                <div className="p-3 rounded-xl bg-[var(--surface-secondary)] dark:bg-[var(--success)]/15 border border-[var(--border)]/30 space-y-1.5">
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={onlyTargetIndustries}
-                      onChange={(e) => setOnlyTargetIndustries(e.target.checked)}
-                      className="accent-[var(--success)] rounded"
-                    />
-                    <span className="text-xs font-semibold text-[var(--heading)] dark:text-[var(--success)]">
-                      {t('jobs.prioritizeTarget', 'Ưu tiên ngành nghề mục tiêu của tôi')}
-                    </span>
-                  </label>
-                  <p className="text-[11px] text-[var(--heading)] dark:text-[var(--success)] pl-5">
-                    {t('jobs.filtering', 'Đang lọc:')} {candidateIndustries.map(ind => translateIndustry(ind, locale)).join(', ')}
-                  </p>
-                </div>
+              {activeFiltersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>{isVi ? 'Xóa tất cả' : 'Reset'}</span>
+                </button>
               )}
-              {profileFetchError ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200">{t('errors.generic', 'Candidate recommendations could not be loaded.')}</p> : null}
-              {user?.role === 'CANDIDATE' && (candidateLocation ? (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20">
-                  <label className="flex cursor-pointer items-start gap-2.5">
-                    <input type="checkbox" checked={prioritizeProfileLocation} onChange={(event) => setPrioritizeProfileLocation(event.target.checked)} className="mt-0.5 accent-emerald-600" />
-                    <span className="min-w-0">
-                      <span className="block text-xs font-semibold text-emerald-900 dark:text-emerald-200">{locale === 'vi' ? 'Gợi ý việc làm theo địa điểm của bạn' : 'Recommend jobs near your profile location'}</span>
-                      <span className="mt-1 block text-[11px] leading-5 text-emerald-800 dark:text-emerald-300">{locale === 'vi' ? `Ưu tiên tin tuyển dụng có địa điểm khớp với hồ sơ: ${candidateLocation}.` : `Prioritize jobs matching your profile location: ${candidateLocation}.`}</span>
-                    </span>
-                  </label>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
-                  {locale === 'vi' ? 'Cập nhật địa điểm trong hồ sơ ứng viên để nhận gợi ý việc làm theo khu vực.' : 'Add a location to your candidate profile to receive location-based job suggestions.'}
-                </div>
-              ))}
+            </div>
 
-              {/* Role Keyword Filter */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-sans font-semibold uppercase text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  {t('jobs.roleKeyword', 'TỪ KHÓA VỊ TRÍ')}
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder={t('jobs.rolePlaceholder', 'Ví dụ: Frontend, Java, Senior...')}
-                    value={searchKeyword}
-                    onChange={(e) => setSearchKeyword(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--heading)] dark:text-[var(--retro-cream)] focus:outline-none focus:border-[var(--border)]"
-                  />
-                  {searchKeyword && (
-                    <button
-                      onClick={() => setSearchKeyword('')}
-                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              </div>
+            {filterSections}
+          </aside>
 
-              {/* Location Filter */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-sans font-semibold uppercase text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  {t('jobs.locationKeyword', 'ĐỊA ĐIỂM')}
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder={t('jobs.locationPlaceholder', 'Ví dụ: TP. Hồ Chí Minh, Hà Nội, Remote...')}
-                    value={locationKeyword}
-                    onChange={(e) => setLocationKeyword(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--heading)] dark:text-[var(--retro-cream)] focus:outline-none focus:border-[var(--border)]"
-                  />
-                  {locationKeyword && (
-                    <button
-                      onClick={() => setLocationKeyword('')}
-                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Required Skill Filter */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-sans font-semibold uppercase text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  {t('jobs.requiredSkills', 'KỸ NĂNG YÊU CẦU')}
-                </label>
-                <input
-                  type="text"
-                  placeholder={t('jobs.skillPlaceholder', 'Ví dụ: React, TypeScript, Docker...')}
-                  value={skillFilter}
-                  onChange={(e) => setSkillFilter(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--heading)] dark:text-[var(--retro-cream)] focus:outline-none focus:border-[var(--border)]"
-                />
-              </div>
-
-              {/* Industry Sector Filter */}
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-[var(--border)]">
-                <label className="text-[11px] font-sans font-semibold uppercase text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  {t('jobs.industrySector', 'LĨNH VỰC HOẠT ĐỘNG')}
-                </label>
-                <div className="space-y-1.5 text-xs text-[var(--heading)] dark:text-slate-300">
-                  {['Technology', 'Marketing', 'Design', 'Finance', 'HR', 'Sales', 'OTHER'].map((sector) => (
-                    <label key={sector} className="flex items-center gap-2 cursor-pointer hover:text-[var(--primary)] dark:hover:text-white select-none">
-                      <input
-                        type="checkbox"
-                        checked={selectedSectors.includes(sector)}
-                        onChange={() => toggleItem(selectedSectors, setSelectedSectors, sector)}
-                        className="accent-[var(--primary)] rounded cursor-pointer"
-                      />
-                      <span>{translateIndustry(sector, locale)}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Employment Mode */}
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-[var(--border)]">
-                <label className="text-[11px] font-sans font-semibold uppercase text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  {t('jobs.employmentMode', 'HÌNH THỨC LÀM VIỆC')}
-                </label>
-                <div className="space-y-1.5 text-xs text-[var(--heading)] dark:text-slate-300">
-                  {['Remote', 'Hybrid', 'Full-time', 'Contract'].map((mode) => (
-                    <label key={mode} className="flex items-center gap-2 cursor-pointer hover:text-[var(--primary)] dark:hover:text-white select-none">
-                      <input
-                        type="checkbox"
-                        checked={selectedModes.includes(mode)}
-                        onChange={() => toggleItem(selectedModes, setSelectedModes, mode)}
-                        className="accent-[var(--primary)] rounded cursor-pointer"
-                      />
-                      <span>{translateWorkMode(mode, locale)}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Experience Level */}
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-[var(--border)]">
-                <label className="text-[11px] font-sans font-semibold uppercase text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  {t('jobs.experienceLevel', 'CẤP BẬC KINH NGHIỆM')}
-                </label>
-                <div className="space-y-1.5 text-xs text-[var(--heading)] dark:text-slate-300">
-                  {['Junior', 'Mid', 'Senior', 'Lead'].map((lvl) => (
-                    <label key={lvl} className="flex items-center gap-2 cursor-pointer hover:text-[var(--primary)] dark:hover:text-white select-none">
-                      <input
-                        type="checkbox"
-                        checked={selectedLevels.includes(lvl)}
-                        onChange={() => toggleItem(selectedLevels, setSelectedLevels, lvl)}
-                        className="accent-[var(--primary)] rounded cursor-pointer"
-                      />
-                      <span>{translateSeniority(lvl, locale)}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Salary Range Slider */}
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-[var(--border)]">
-                <div className="flex items-center justify-between text-[11px] font-sans font-semibold uppercase text-[var(--text-secondary)] dark:text-[var(--text-secondary)]">
-                  <span>{t('jobs.minSalaryLabel', 'MỨC LƯƠNG TỐI THIỂU')}</span>
-                  <span className="text-[var(--success)] font-bold">
-                    {minSalary > 0 ? `${new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency: salaryCurrencyFilter }).format(minSalary)}${locale === 'vi' ? '/tháng' : '/month'}` : t('jobs.all', 'Tất cả')}
-                  </span>
-                </div>
-                <label className="block text-xs text-slate-600 dark:text-slate-300">{locale === 'vi' ? 'Tiền tệ dùng cho bộ lọc' : 'Currency for salary filter'}
-                  <select value={salaryCurrencyFilter} onChange={(e) => setSalaryCurrencyFilter(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
-                    {['VND', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'KRW', 'SGD', 'AUD', 'CAD'].map((code) => <option key={code} value={code}>{code}</option>)}
-                  </select>
-                </label>
-                <input
-                  type="range"
-                  min={0}
-                  max={100000000}
-                  step={5000000}
-                  value={minSalary}
-                  onChange={(e) => setMinSalary(parseInt(e.target.value) || 0)}
-                  className="w-full accent-[var(--primary)] cursor-pointer"
-                />
-              </div>
-            </aside>
-          </Reveal>
-
-          {/* Right Column: Job Listings Results */}
+          {/* Job Listings Results */}
           <main className="lg:col-span-8 space-y-4">
             {isLoading ? (
               <EmptyState
                 type="LOADING"
-                title={t('emptyStates.jobs.loading', 'Đang tải việc làm...')}
-                description=""
+                title={isVi ? 'Đang tải danh sách việc làm...' : 'Loading jobs...'}
+                description={isVi ? 'Vui lòng đợi trong giây lát.' : 'Please wait a moment.'}
               />
             ) : fetchError ? (
               <EmptyState
                 type="ERROR"
-                title={t('emptyStates.jobs.errorTitle', 'Không thể tải danh sách việc làm')}
-                description={t('emptyStates.jobs.errorDesc', 'Vui lòng thử tải lại danh sách việc làm.')}
-                primaryCtaText={t('common.retry', 'Thử lại')}
+                title={isVi ? 'Không thể tải danh sách việc làm' : 'Unable to load job listings'}
+                description={isVi ? 'Vui lòng thử tải lại.' : 'Please try reloading the job listings.'}
+                primaryCtaText={isVi ? 'Thử lại' : 'Retry'}
                 onPrimaryCtaClick={retryJobs}
               />
             ) : jobs.length === 0 ? (
-              /* Genuine Empty State: DB has zero jobs */
               <EmptyState
                 type="EMPTY"
-                title={t('emptyStates.jobs.emptyTitle', 'Chưa có việc làm')}
-                description={t('emptyStates.jobs.emptyDesc', 'Hiện tại chưa có vị trí tuyển dụng nào trên hệ thống.')}
-                primaryCtaText={user?.role === 'RECRUITER' ? t('recruiterNav.createJob', 'Tạo Bài Tuyển Dụng') : undefined}
+                title={isVi ? 'Chưa có việc làm' : 'No jobs available'}
+                description={
+                  isVi
+                    ? 'Hiện tại chưa có vị trí tuyển dụng nào đang mở trên hệ thống.'
+                    : 'There are currently no open positions on the platform.'
+                }
+                primaryCtaText={user?.role === 'RECRUITER' ? (isVi ? 'Tạo tin tuyển dụng' : 'Post a Job') : undefined}
                 primaryCtaHref={user?.role === 'RECRUITER' ? '/recruiter/jobs/new' : undefined}
               />
             ) : filteredJobs.length > 0 ? (
-              filteredJobs.map((job, idx) => (
-                <Reveal key={job.id} delay={staggerDelay(idx)} className="h-full">
-                  <JobCard
-                    job={job}
-                    onApplyClick={(j) => setApplyJob(j)}
-                  />
-                </Reveal>
+              filteredJobs.map((job) => (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  onApplyClick={(selected) => setApplyJob(selected)}
+                />
               ))
             ) : (
-              /* Filter No-Match State: DB has jobs, but active filters returned 0 */
               <EmptyState
                 type="NO_MATCH"
-                title={t('emptyStates.jobs.noMatchTitle', 'Không tìm thấy việc làm phù hợp')}
-                description={t('emptyStates.jobs.noMatchDesc', 'Hiện chưa có công việc nào phù hợp với điều kiện tìm kiếm và bộ lọc của bạn.')}
-                primaryCtaText={t('emptyStates.jobs.resetFilters', 'Xóa tất cả bộ lọc')}
+                title={isVi ? 'Không tìm thấy việc làm phù hợp' : 'No matching jobs found'}
+                description={
+                  isVi
+                    ? 'Không có việc làm nào khớp với bộ lọc hiện tại. Hãy thử xóa bớt tiêu chí lọc.'
+                    : 'No jobs match your current filters. Try clearing or adjusting some filters.'
+                }
+                primaryCtaText={isVi ? 'Xóa tất cả bộ lọc' : 'Clear all filters'}
                 onPrimaryCtaClick={handleClearAll}
               />
             )}
           </main>
-
         </div>
-
-        {/* Quick Apply Modal */}
-        {applyJob && (
-          <QuickApplyModal
-            isOpen={!!applyJob}
-            onClose={() => setApplyJob(null)}
-            job={applyJob}
-          />
-        )}
-
       </div>
+
+      {/* Mobile Filter Drawer */}
+      {isMobileFilterOpen && (
+        <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={isVi ? 'Bộ lọc việc làm' : 'Job filters'}>
+          <div
+            className="fixed inset-0 bg-[var(--overlay)]"
+            onClick={() => setIsMobileFilterOpen(false)}
+          />
+          <div className="fixed inset-y-0 right-0 flex w-full max-w-sm flex-col bg-[var(--surface)] shadow-xl border-l border-[var(--border)]">
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                <h2 className="text-base font-bold text-[var(--heading)]">
+                  {isVi ? 'Bộ lọc' : 'Filters'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                aria-label={isVi ? 'Đóng bộ lọc' : 'Close filters'}
+                className="rounded-xl p-1.5 text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--heading)] cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">{filterSections}</div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
+              <button
+                type="button"
+                onClick={handleClearAll}
+                className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] cursor-pointer"
+              >
+                {isVi ? 'Xóa bộ lọc' : 'Reset'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="flex-1 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] cursor-pointer"
+              >
+                {isVi
+                  ? `Xem ${filteredJobs.length} kết quả`
+                  : `Show ${filteredJobs.length} results`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {applyJob && (
+        <QuickApplyModal
+          isOpen={!!applyJob}
+          onClose={() => setApplyJob(null)}
+          job={applyJob}
+        />
+      )}
     </div>
   );
 }

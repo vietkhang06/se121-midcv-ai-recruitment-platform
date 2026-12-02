@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { PlanWorkspace } from "@/components/billing/PlanWorkspace";
 import { fetchRecruiterJobs } from "@/lib/api";
 import { productRequest } from "@/lib/productApi";
 import { Job } from "@/types";
@@ -84,6 +85,7 @@ export default function ServicesPage() {
       <Link href="/recruiter" className="text-sm text-emerald-700">
         ← Không gian tuyển dụng
       </Link>
+      <PlanWorkspace />
       <h1 className="text-3xl font-bold">Gói dịch vụ & Credit</h1>
       <p className="max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
         Credit được cấp sau khi quản trị viên đối soát. Giá dưới đây là cấu hình

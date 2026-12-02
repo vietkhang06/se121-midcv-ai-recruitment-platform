@@ -11,14 +11,19 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from datetime import datetime, timezone
+import hashlib
 import json
 import math
 from pathlib import Path
 
 
 def read_jsonl(path: str) -> list[dict]:
+    return parse_jsonl(Path(path).read_bytes(), path)
+
+
+def parse_jsonl(content: bytes, path: str) -> list[dict]:
     result = []
-    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+    for number, line in enumerate(content.decode("utf-8").splitlines(), 1):
         if not line.strip():
             continue
         try:
@@ -86,12 +91,17 @@ def evaluate(predicted: list[dict], labels: list[dict], k: int, score_threshold:
     if len(versions) != 1:
         raise ValueError("Mixed ground-truth dataset versions are not comparable")
     groups: dict[str, dict[str, list[tuple[str, float | None, int | None]]]] = defaultdict(lambda: defaultdict(list))
+    policies: dict[tuple[str, str], str] = {}
     for row in predicted:
         if row.get("source") != "BACKEND_API":
             raise ValueError("Predictions must be exported from actual production backend APIs")
         if not row.get("policy_version"):
             raise ValueError("Missing scoring policy version")
         case, cand, method = (str(row[k]) for k in ("case_id", "candidate_id", "method"))
+        key = (method, case)
+        policy = str(row["policy_version"])
+        if policies.setdefault(key, policy) != policy:
+            raise ValueError(f"Mixed scoring policy versions for {method}/{case}")
         score = row["score"]
         if "rank" not in row:
             raise ValueError("Prediction is missing backend rank")
@@ -120,7 +130,7 @@ def evaluate(predicted: list[dict], labels: list[dict], k: int, score_threshold:
         for case in sorted(truth):
             if {c for c, _, _ in cases[case]} != set(truth[case]):
                 raise ValueError(f"Method {method} candidate set differs from ground truth in case {case}")
-            rows.append({"case_id": case, "labeled_candidates": len(truth[case]),
+            rows.append({"case_id": case, "policy_version": policies[method, case], "labeled_candidates": len(truth[case]),
                          **eval_case(cases[case], truth[case], k)})
         keys = [f"precision@{k}", f"recall@{k}", f"ndcg@{k}", "pairwise_accuracy"]
         evaluated = [row for row in rows if row["evaluated"]]
@@ -165,12 +175,23 @@ def main() -> None:
     parser.add_argument("--ground-truth", required=True)
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--deployment-revision", help="Commit or image tag that produced the exported scores")
     parser.add_argument("--score-threshold", type=float, help="Predeclared binary decision threshold; omit to report only ranking metrics")
     args = parser.parse_args()
     if args.k < 1:
         parser.error("--k must be positive")
-    result = evaluate(read_jsonl(args.predictions), read_jsonl(args.ground_truth), args.k, args.score_threshold)
-    Path(args.output).write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    predictions = Path(args.predictions).read_bytes()
+    ground_truth = Path(args.ground_truth).read_bytes()
+    result = evaluate(parse_jsonl(predictions, args.predictions), parse_jsonl(ground_truth, args.ground_truth),
+                      args.k, args.score_threshold)
+    result["deployment_revision"] = args.deployment_revision
+    result["input_sha256"] = {
+        "predictions": hashlib.sha256(predictions).hexdigest(),
+        "ground_truth": hashlib.sha256(ground_truth).hexdigest(),
+    }
+    target = Path(args.output)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Produced ranking metrics for {len(result['methods'])} REAL scoring methods.")
 
 
