@@ -100,8 +100,8 @@ public class RecruiterServicesController {
         pack.get("boost_days"),
         request.packageCode(),
         request.jobId());
-    java.time.ZonedDateTime serviceUntil = db.queryForObject(
-        "SELECT promoted_until FROM jobs WHERE id=?", java.time.ZonedDateTime.class,
+    java.sql.Timestamp serviceUntil = db.queryForObject(
+        "SELECT promoted_until FROM jobs WHERE id=?", java.sql.Timestamp.class,
         request.jobId());
     if (Boolean.TRUE.equals(pack.get("pro_access"))) {
       db.update(
