@@ -29,6 +29,7 @@ export const vi = {
     analytics: "Phân Tích Tuyển Dụng",
     company: "Doanh Nghiệp",
     profile: "Hồ Sơ HR",
+    services: "Dịch vụ & Credit",
     createJob: "Tạo Tin Tuyển Dụng",
     candidatePortal: "Về Cổng Ứng Viên",
     verifiedStatus: "Đã Xác Minh",
