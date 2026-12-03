@@ -168,7 +168,7 @@ public class ApplicationDuplicateProtectionTest {
         org.mockito.ArgumentCaptor<Application> captured = org.mockito.ArgumentCaptor.forClass(Application.class);
         verify(applicationRepository).save(captured.capture());
         assertNotNull(captured.getValue().getAiConsentAt());
-        assertEquals("quick-apply-v1", captured.getValue().getAiConsentVersion());
+        assertEquals("employer-ai-v1", captured.getValue().getAiConsentVersion());
         verify(snapshotRepository).save(any(ApplicationCVSnapshot.class));
         assertTrue(captured.getValue().getAiDispatchPending());
         assertNotNull(captured.getValue().getAiPolicySnapshot());
@@ -179,7 +179,7 @@ public class ApplicationDuplicateProtectionTest {
 
     @Test
     void previewUsesOwnedConfirmedVersionWithoutCreatingAnApplication() {
-        request1.setAiAnalysisConsent(true);
+        request1.setAiAnalysisConsent(false);
         when(candidateProfileRepository.findByUserId(candidateUser.getId())).thenReturn(Optional.of(candidate));
         when(jobRepository.findById(job1.getId())).thenReturn(Optional.of(job1));
         when(cvRepository.findById(cv.getId())).thenReturn(Optional.of(cv));
@@ -317,10 +317,11 @@ public class ApplicationDuplicateProtectionTest {
         verifyNoInteractions(snapshotRepository, matchingEngineService);
     }
 
-    @Test void previewRequiresExplicitConsentBeforeDatabaseOrAiCalls() {
-        assertThrows(com.platform.recruitment.common.CustomException.class,
+    @Test void previewStillRequiresCandidateOwnershipWithoutConsent() {
+        assertThrows(com.platform.recruitment.common.ResourceNotFoundException.class,
                 () -> applicationService.previewApplication(candidateUser, request1));
-        verifyNoInteractions(candidateProfileRepository, jobRepository, matchingEngineService, snapshotRepository);
+        verify(candidateProfileRepository).findByUserId(candidateUser.getId());
+        verifyNoInteractions(jobRepository, matchingEngineService, snapshotRepository);
     }
 
     @Test void previewRequiresEntitlementBeforeInvokingMatching() {

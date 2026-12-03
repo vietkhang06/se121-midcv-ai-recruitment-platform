@@ -172,10 +172,8 @@ function ApplicationDetail({ id }: { id: string }) {
         </Section>
 
         <Section title={copy('Đối sánh và lộ trình kỹ năng', 'Match and skills roadmap')}>
-          <p>{detail.aiConsent === true ? copy('Bạn đã đồng ý phân tích bằng AI.', 'You consented to AI analysis.')
-            : detail.aiConsent === false ? copy('Bạn đã nộp đơn với lựa chọn không phân tích AI.', 'You applied without AI analysis.')
-              : copy('Chưa có thông tin về lựa chọn AI.', 'Your AI preference is unavailable.')}</p>
-          {detail.aiConsent === true && match && <p className={muted}>
+          <p>{copy('Kết quả dựa trên CV và JD đã lưu khi nộp. Bạn có thể chủ động xem gợi ý cải thiện bên dưới.', 'Results use your submitted CV and JD snapshots. You can optionally request improvement suggestions below.')}</p>
+          {match && <p className={muted}>
             {matchPhaseLabels[match.phase][vi ? 0 : 1]}
             {match.score !== null && ` · ${formatMatchScore(match.score, locale)}`}
           </p>}
@@ -213,7 +211,7 @@ function ApplicationDetail({ id }: { id: string }) {
                 </li>)}
               </ol>
             </>}
-          </> : detail.aiConsent === true && <p className={muted}>{copy('Bản CV hoặc JD đã lưu thiếu dữ liệu kỹ năng để tạo lộ trình.', 'The saved CV or JD lacks the skill data needed for a roadmap.')}</p>}
+          </> : <p className={muted}>{copy('Chưa đủ điều kiện hoặc dữ liệu kỹ năng để tạo lộ trình.', 'Eligibility or saved skill data is insufficient for a roadmap.')}</p>}
         </Section>
       </>}
     </main>

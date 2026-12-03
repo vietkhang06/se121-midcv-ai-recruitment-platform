@@ -19,7 +19,7 @@ export function AiScorePanel({ application }: { application: Application }) {
   const [inspection, setInspection] = useState<MatchInspectionData | null>(null);
   const [error, setError] = useState("");
   const classification = classifications[application.matchClassification as keyof typeof classifications] || classifications.CHUA_KHA_DUNG;
-  const aiScoringAvailable = application.aiAnalysisConsent !== false && application.matchStatus !== "CONSENT_NOT_GIVEN";
+  const aiScoringAvailable = application.matchStatus !== "PACKAGE_NOT_ELIGIBLE";
   const score = application.matchScore;
   const proDetailAvailable = application.proDetailAvailable ?? score != null;
 
@@ -46,7 +46,7 @@ export function AiScorePanel({ application }: { application: Application }) {
         <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
           <CircleAlert size={15} /> Chấm điểm CV: Chưa khả dụng
         </div>
-        <p className="mt-1.5 text-[11px] leading-5 text-slate-500">Ứng viên chưa đồng ý phân tích AI cho đơn này.</p>
+        <p className="mt-1.5 text-[11px] leading-5 text-slate-500">Đơn này chưa có quyền đối sánh AI của doanh nghiệp.</p>
       </div>
     );
   }

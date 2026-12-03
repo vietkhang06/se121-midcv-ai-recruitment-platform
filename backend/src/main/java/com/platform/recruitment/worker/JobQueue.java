@@ -200,7 +200,7 @@ public class JobQueue {
           UUID entity = (UUID) row.get("entity_id");
           String kind = Objects.toString(row.get("kind"), "");
           if ("MATCH".equals(kind) && !Boolean.TRUE.equals(jdbc.queryForObject(
-                  "SELECT EXISTS(SELECT 1 FROM applications WHERE id=? AND ai_analysis_consent=true "
+                  "SELECT EXISTS(SELECT 1 FROM applications WHERE id=? "
                       + "AND ai_scoring_eligible_snapshot IS DISTINCT FROM false AND status<>'WITHDRAWN')", Boolean.class, entity)))
             throw new CustomException(ErrorCode.ACCESS_DENIED, "Đơn không còn đủ điều kiện phân tích AI.");
           UUID next = enqueue((UUID) row.get("owner_id"), kind, entity);

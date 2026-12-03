@@ -176,8 +176,8 @@ export function RecruitmentWorkspace({ mode = "overview" }: { mode?: "overview" 
         && (!campaign || campaign.job_ids.includes(application.job.id))
         && (!statusFilter || application.status === statusFilter)
         && (!availabilityFilter || (availabilityFilter === "AVAILABLE"
-          ? application.aiAnalysisConsent !== false && application.matchStatus !== "CONSENT_NOT_GIVEN"
-          : application.aiAnalysisConsent === false || application.matchStatus === "CONSENT_NOT_GIVEN"));
+          ? application.matchStatus !== "PACKAGE_NOT_ELIGIBLE"
+          : application.matchStatus === "PACKAGE_NOT_ELIGIBLE"));
     })
     .sort((a, b) => sort === "score"
       ? compareMatchScores(a, b)
@@ -237,7 +237,7 @@ export function RecruitmentWorkspace({ mode = "overview" }: { mode?: "overview" 
     ["Tổng lượng CV ứng tuyển", apps.length, UsersRound, "text-blue-700 bg-blue-50"],
     ["CV ứng tuyển mới", apps.filter((app) => app.status === "SUBMITTED").length, Inbox, "text-cyan-700 bg-cyan-50"],
     ["CV phù hợp", apps.filter((app) => app.matchClassification === "PHU_HOP").length, CheckCircle2, "text-emerald-700 bg-emerald-50"],
-    ["CV chưa khả dụng AI", apps.filter((app) => app.aiAnalysisConsent === false || app.matchStatus === "CONSENT_NOT_GIVEN").length, CirclePause, "text-amber-700 bg-amber-50"],
+    ["CV chưa khả dụng AI", apps.filter((app) => app.matchStatus === "PACKAGE_NOT_ELIGIBLE").length, CirclePause, "text-amber-700 bg-amber-50"],
     ["Chiến dịch đang mở", campaigns.filter((campaign) => campaign.status === "ACTIVE").length, Megaphone, "text-violet-700 bg-violet-50"],
   ] as const;
 

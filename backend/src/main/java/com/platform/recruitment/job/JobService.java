@@ -529,6 +529,7 @@ public class JobService {
 
         return JobResponse.builder()
                 .id(job.getId())
+                .aiScreeningAvailable(job.supportsAiScreening())
                 .applicationRevision(com.platform.recruitment.embedding.VersionedEmbeddingLifecycle.applicationRevision(job))
                 .companyId(job.getCompany().getId())
                 .companyName(job.getCompany().getName())
