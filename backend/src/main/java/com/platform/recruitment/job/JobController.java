@@ -120,6 +120,16 @@ public class JobController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật cấu hình trọng số đối sánh thành công", updated));
     }
 
+    @PostMapping({"/recruiter/jobs/{id}/matching/rescore",
+            "/recruiter/jobs/{id}/applications/{applicationId}/matching/rescore"})
+    public ResponseEntity<ApiResponse<Integer>> queueMatchingRescore(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable UUID id,
+            @PathVariable(required = false) UUID applicationId) {
+        int count = jobMatchingPolicyService.queueRescore(currentUser, id, applicationId);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(count));
+    }
+
     @PostMapping("/jobs/{id}/matching/recalculate")
     public ResponseEntity<ApiResponse<Integer>> recalculateMatching(
             @AuthenticationPrincipal User currentUser,

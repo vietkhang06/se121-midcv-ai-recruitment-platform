@@ -21,9 +21,11 @@ import {
   UserCheck,
   ChevronLeft,
   ChevronRight,
+  X,
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { UserAdminDto, UserRole } from '@/types';
+import { AnimatedModalShell } from '@/components/motion/AnimatedModalShell';
 
 function getErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -51,6 +53,7 @@ export default function AdminUsersPage() {
   >(null);
   const [moderationReason, setModerationReason] = useState('');
   const [submittingAction, setSubmittingAction] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -118,21 +121,20 @@ export default function AdminUsersPage() {
     setSelectedUser(user);
     setModerationAction(action);
     setModerationReason('');
+    setModalError(null);
     setFeedback(null);
   };
 
   const handleExecuteModeration = async () => {
-    if (!selectedUser || !moderationAction) return;
+    if (!selectedUser || !moderationAction || submittingAction) return;
 
     if (moderationAction === 'SUSPEND' && !moderationReason.trim()) {
-      setFeedback({
-        type: 'error',
-        text: 'Vui lòng nhập lý do đình chỉ tài khoản này.'
-      });
+      setModalError('Vui lòng nhập lý do đình chỉ tài khoản này.');
       return;
     }
 
     setSubmittingAction(true);
+    setModalError(null);
     setFeedback(null);
 
     try {
@@ -152,10 +154,7 @@ export default function AdminUsersPage() {
       setModerationAction(null);
       fetchUsers();
     } catch (error: unknown) {
-      setFeedback({
-        type: 'error',
-        text: getErrorMessage(error, 'Có lỗi xảy ra khi cập nhật tài khoản.')
-      });
+      setModalError(getErrorMessage(error, 'Có lỗi xảy ra khi cập nhật tài khoản.'));
     } finally {
       setSubmittingAction(false);
     }
@@ -168,7 +167,7 @@ export default function AdminUsersPage() {
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
           <Link
             href="/admin"
-            className="hover:text-indigo-600 dark:hover:text-indigo-400 transition flex items-center gap-1"
+            className="hover:text-[var(--primary)] transition flex items-center gap-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại Trang Quản trị</span>
@@ -179,7 +178,7 @@ export default function AdminUsersPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-sm">
+              <div className="p-2 rounded-xl bg-[var(--primary)] text-white shadow-sm">
                 <Users className="w-6 h-6" />
               </div>
               <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -233,7 +232,7 @@ export default function AdminUsersPage() {
                 setCurrentPage(0);
               }}
               placeholder="Tìm theo email hoặc họ tên..."
-              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
             />
           </div>
 
@@ -253,7 +252,7 @@ export default function AdminUsersPage() {
                   }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     roleFilter === r
-                      ? 'bg-indigo-600 text-white shadow-xs'
+                      ? 'bg-[var(--primary)] text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -297,7 +296,7 @@ export default function AdminUsersPage() {
         {/* Loading State */}
         {loading && (
           <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-[var(--surface)] rounded-xl border border-slate-200 dark:border-slate-800">
-            <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+            <Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin mb-3" />
             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               Đang tải danh sách tài khoản...
             </p>
@@ -316,7 +315,7 @@ export default function AdminUsersPage() {
             </p>
             <button
               onClick={fetchUsers}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+              className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Thử lại
@@ -386,7 +385,7 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="py-4 px-4 text-slate-600 dark:text-slate-300">
                       {u.companyName ? (
-                        <div className="flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                        <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--primary)]">
                           <Building2 className="w-3.5 h-3.5 shrink-0" />
                           <span>{u.companyName}</span>
                         </div>
@@ -487,76 +486,118 @@ export default function AdminUsersPage() {
         )}
 
         {/* Action Confirmation Modal */}
-        {selectedUser && moderationAction && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`p-2.5 rounded-xl ${
-                    moderationAction === 'SUSPEND'
-                      ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600'
-                      : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600'
-                  }`}
-                >
-                  {moderationAction === 'SUSPEND' ? (
-                    <Ban className="w-6 h-6" />
-                  ) : (
-                    <RotateCcw className="w-6 h-6" />
-                  )}
+        <AnimatedModalShell
+          isOpen={Boolean(selectedUser && moderationAction)}
+          onRequestClose={() => {
+            if (submittingAction) return;
+            setModalError(null);
+            setSelectedUser(null);
+            setModerationAction(null);
+          }}
+          titleId="user-moderation-modal-title"
+          descriptionId="user-moderation-modal-desc"
+          panelClassName="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl"
+        >
+          {selectedUser && moderationAction && (
+            <>
+              <div className="shrink-0 flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`p-2 rounded-xl ${
+                      moderationAction === 'SUSPEND'
+                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600'
+                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600'
+                    }`}
+                  >
+                    {moderationAction === 'SUSPEND' ? (
+                      <Ban className="w-5 h-5" />
+                    ) : (
+                      <RotateCcw className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div>
+                    <h3 id="user-moderation-modal-title" className="text-base font-bold text-[var(--heading)]">
+                      {moderationAction === 'SUSPEND'
+                        ? 'Đình chỉ tài khoản'
+                        : 'Kích hoạt lại tài khoản'}
+                    </h3>
+                    <p id="user-moderation-modal-desc" className="text-xs text-[var(--text-secondary)]">
+                      Người dùng:{' '}
+                      <span className="font-semibold text-[var(--heading)]">
+                        {selectedUser.email}
+                      </span>
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {moderationAction === 'SUSPEND'
-                      ? 'Đình chỉ tài khoản'
-                      : 'Kích hoạt lại tài khoản'}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Người dùng:{' '}
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {selectedUser.email}
-                    </span>
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Lý do điều chỉnh{' '}
-                  {moderationAction === 'SUSPEND' && (
-                    <span className="text-rose-500">*</span>
-                  )}
-                </label>
-                <textarea
-                  rows={3}
-                  value={moderationReason}
-                  onChange={(e) => setModerationReason(e.target.value)}
-                  placeholder={
-                    moderationAction === 'SUSPEND'
-                      ? 'Bắt buộc nhập lý do đình chỉ tài khoản này (ví dụ: vi phạm chính sách, báo cáo spam...)'
-                      : 'Nhập ghi chú kích hoạt lại (tùy chọn)...'
-                  }
-                  className="w-full p-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
                 <button
+                  type="button"
                   onClick={() => {
+                    if (submittingAction) return;
+                    setModalError(null);
+                    setSelectedUser(null);
+                    setModerationAction(null);
+                  }}
+                  aria-label="Đóng hộp thoại"
+                  className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--heading)]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-3">
+                {modalError && (
+                  <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+                    {modalError}
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="user-moderation-reason" className="block text-xs font-semibold text-[var(--heading)] mb-1">
+                    Lý do điều chỉnh{' '}
+                    {moderationAction === 'SUSPEND' && (
+                      <span className="text-rose-600">*</span>
+                    )}
+                  </label>
+                  <textarea
+                    id="user-moderation-reason"
+                    data-autofocus="true"
+                    rows={3}
+                    value={moderationReason}
+                    onChange={(e) => {
+                      setModerationReason(e.target.value);
+                      if (modalError) setModalError(null);
+                    }}
+                    placeholder={
+                      moderationAction === 'SUSPEND'
+                        ? 'Bắt buộc nhập lý do đình chỉ tài khoản này (ví dụ: vi phạm chính sách, báo cáo spam...)'
+                        : 'Nhập ghi chú kích hoạt lại (tùy chọn)...'
+                    }
+                    className="w-full p-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--heading)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
+                  />
+                </div>
+              </div>
+
+              <div className="shrink-0 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-3.5 bg-[var(--surface)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalError(null);
                     setSelectedUser(null);
                     setModerationAction(null);
                   }}
                   disabled={submittingAction}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 transition"
+                  className="min-h-10 px-4 py-2 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)] disabled:opacity-50"
                 >
                   Hủy
                 </button>
                 <button
+                  type="button"
                   onClick={handleExecuteModeration}
                   disabled={submittingAction}
-                  className={`px-4 py-2 rounded-xl text-white text-xs font-bold transition flex items-center gap-1.5 ${
+                  className={`min-h-10 px-4 py-2 rounded-lg text-white text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-50 ${
                     moderationAction === 'SUSPEND'
-                      ? 'bg-rose-600 hover:bg-rose-500'
-                      : 'bg-emerald-600 hover:bg-emerald-500'
+                      ? 'bg-rose-600 hover:bg-rose-700'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
                   }`}
                 >
                   {submittingAction && (
@@ -566,9 +607,9 @@ export default function AdminUsersPage() {
                   {moderationAction === 'SUSPEND' ? 'đình chỉ' : 'kích hoạt'}
                 </button>
               </div>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </AnimatedModalShell>
       </main>
     </div>
   );

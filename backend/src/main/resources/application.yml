@@ -60,6 +60,13 @@ jwt:
 app:
   testing:
     standard-recruiter-full-access: ${MIDCV_DEV_STANDARD_PRO_ACCESS:false}
+  demo:
+    hr-ai:
+      enabled: ${MIDCV_DEMO_HR_AI_ENABLED:false}
+      company-id: ${MIDCV_DEMO_HR_AI_COMPANY_ID:1f9a5644-2e38-4dc6-8b37-09fb810abd24}
+      recruiter-email: ${MIDCV_DEMO_HR_AI_EMAIL:hr.fptsoftware@example.test}
+      credits: ${MIDCV_DEMO_HR_AI_CREDITS:10000}
+      package-code: ${MIDCV_DEMO_HR_AI_PACKAGE_CODE:MID_MAX}
 
   email-mode: ${EMAIL_MODE:MOCK}
   mail-from: ${MAIL_FROM:noreply@midcv.local}

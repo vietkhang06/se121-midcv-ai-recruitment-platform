@@ -37,6 +37,7 @@ export default function CompanyProfilePage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isSubmittingVerification, setIsSubmittingVerification] = useState<boolean>(false);
   const [verificationFeedback, setVerificationFeedback] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -115,13 +116,15 @@ export default function CompanyProfilePage() {
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
+    setSavedSuccess(false);
+    setSaveError(null);
     try {
       const updated = await saveCompanyProfile(company);
       setCompany(updated);
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (error: unknown) {
-      alert(getErrorMessage(error, 'Failed to update company profile'));
+      setSaveError(getErrorMessage(error, locale === 'vi' ? 'Không thể lưu thông tin doanh nghiệp.' : 'Failed to update company profile'));
     } finally {
       setIsSaving(false);
     }
@@ -206,101 +209,122 @@ export default function CompanyProfilePage() {
 
         {/* Company Edit Form */}
         <form onSubmit={handleSaveCompany} className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 shadow-xs space-y-6 transition-colors">
-          <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800/80 pb-4">
-            <Building2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {t('companyPages.nameLabel', 'Thông tin Doanh nghiệp')}
-            </h3>
+          {saveError && (
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+              {saveError}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800/80 pb-3">
+              <Building2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {locale === 'vi' ? 'Thông tin pháp lý' : 'Legal information'}
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('companyPages.nameLabel', 'Tên Doanh nghiệp chính thức')} *
+                </label>
+                <input
+                  type="text"
+                  value={company.name ?? ''}
+                  onChange={(e) => setCompany({ ...company, name: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {locale === 'vi' ? 'Mã số thuế doanh nghiệp' : 'Tax Code'} *
+                </label>
+                <input
+                  type="text"
+                  value={company.taxCode ?? ''}
+                  onChange={(e) => setCompany({ ...company, taxCode: e.target.value })}
+                  placeholder="0108877665"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
+                  required
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('companyPages.industryLabel', 'Lĩnh vực hoạt động')}
+                </label>
+                <input
+                  type="text"
+                  value={company.industry ?? ''}
+                  disabled
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs cursor-not-allowed font-medium"
+                />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {locale === 'vi'
+                    ? 'Trường này được khóa theo hồ sơ đăng ký doanh nghiệp để đảm bảo tính nhất quán khi thẩm định.'
+                    : 'Locked to the registered company profile for verification consistency.'}
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('companyPages.nameLabel', 'Tên Doanh nghiệp chính thức')} *
-              </label>
-              <input
-                type="text"
-                value={company.name ?? ''}
-                onChange={(e) => setCompany({ ...company, name: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                required
-              />
-            </div>
+          <div className="space-y-4 pt-2">
+            <h3 className="border-b border-slate-100 dark:border-slate-800/80 pb-3 text-base font-bold text-slate-900 dark:text-white">
+              {locale === 'vi' ? 'Liên hệ tuyển dụng' : 'Recruitment contact'}
+            </h3>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {locale === 'vi' ? 'Mã số thuế doanh nghiệp (Tax Code)' : 'Tax Code'} *
-              </label>
-              <input
-                type="text"
-                value={company.taxCode ?? ''}
-                onChange={(e) => setCompany({ ...company, taxCode: e.target.value })}
-                placeholder="0108877665"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
-                required
-              />
-            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('companyPages.websiteLabel', 'Website công ty')}
+                </label>
+                <input
+                  type="url"
+                  value={company.website ?? ''}
+                  onChange={(e) => setCompany({ ...company, website: e.target.value })}
+                  placeholder="https://company.example.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('companyPages.industryLabel', 'Lĩnh vực hoạt động (Industry)')}
-              </label>
-              <input
-                type="text"
-                value={company.industry ?? ''}
-                disabled
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs cursor-not-allowed font-medium"
-              />
-            </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('companyPages.sizeLabel', 'Quy mô nhân sự')}
+                </label>
+                <input
+                  type="text"
+                  value={company.companySize ?? ''}
+                  onChange={(e) => setCompany({ ...company, companySize: e.target.value })}
+                  placeholder="50-200 nhân viên"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('companyPages.websiteLabel', 'Website công ty')}
-              </label>
-              <input
-                type="url"
-                value={company.website ?? ''}
-                onChange={(e) => setCompany({ ...company, website: e.target.value })}
-                placeholder="https://company.example.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
-              />
-            </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('companyPages.emailLabel', 'Email liên hệ tuyển dụng')}
+                </label>
+                <input
+                  type="email"
+                  value={company.contactEmail ?? ''}
+                  onChange={(e) => setCompany({ ...company, contactEmail: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
+                />
+              </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('companyPages.sizeLabel', 'Quy mô nhân sự')}
-              </label>
-              <input
-                type="text"
-                value={company.companySize ?? ''}
-                onChange={(e) => setCompany({ ...company, companySize: e.target.value })}
-                placeholder="50-200 nhân viên"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('companyPages.emailLabel', 'Email liên hệ tuyển dụng')}
-              </label>
-              <input
-                type="email"
-                value={company.contactEmail ?? ''}
-                onChange={(e) => setCompany({ ...company, contactEmail: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                {t('companyPages.phoneLabel', 'Số điện thoại liên hệ')}
-              </label>
-              <input
-                type="text"
-                value={company.contactPhone ?? ''}
-                onChange={(e) => setCompany({ ...company, contactPhone: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
-              />
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {t('companyPages.phoneLabel', 'Số điện thoại liên hệ')}
+                </label>
+                <input
+                  type="text"
+                  value={company.contactPhone ?? ''}
+                  onChange={(e) => setCompany({ ...company, contactPhone: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans"
+                />
+              </div>
             </div>
           </div>
 

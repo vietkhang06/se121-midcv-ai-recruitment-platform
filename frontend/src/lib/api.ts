@@ -353,6 +353,14 @@ export function isApplicationRevisionConflict(error: unknown): boolean {
     && isRecord(error.responseBody.error) && error.responseBody.error.code === 'CONCURRENT_MODIFICATION';
 }
 
+function isDuplicateApplicationBody(body: unknown): boolean {
+  return isRecord(body) && isRecord(body.error) && body.error.code === 'DUPLICATE_APPLICATION';
+}
+
+export function isDuplicateApplicationError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && isDuplicateApplicationBody(error.responseBody);
+}
+
 export function isJwtExpired(token: string | null): boolean {
   if (!token) return true;
   if (token.startsWith('jwt-test-token') || token.startsWith('mock-') || token.startsWith('e2e-')) return false;
@@ -571,14 +579,17 @@ export async function apiRequest<T>(
       );
     }
 
-    // Lỗi xác thực là tình huống cần xử lý phiên đăng nhập,
-    // không phải lúc nào cũng là lỗi lập trình.
+    const isDuplicateSubmission = method.toUpperCase() === 'POST'
+      && endpoint === '/api/v1/candidate/applications'
+      && res.status === 409 && isDuplicateApplicationBody(errBody);
+    const isRescoreDenied = method.toUpperCase() === 'POST' && res.status === 403
+      && /^\/api\/v1\/recruiter\/jobs\/[^/]+(?:\/applications\/[^/]+)?\/matching\/rescore$/.test(endpoint);
     const logMessage =
-      `[API ${isExpiredSessionResponse ? 'AUTH' : 'ERROR'}] ` +
+      `[API ${isExpiredSessionResponse || isRescoreDenied ? 'AUTH' : isDuplicateSubmission ? 'CONFLICT' : 'ERROR'}] ` +
       `method=${method} url=${url} status=${res.status} ` +
       `statusText=${res.statusText} message=${errMsg}`;
 
-    if (isExpiredSessionResponse) {
+    if (isExpiredSessionResponse || isDuplicateSubmission || isRescoreDenied) {
       console.warn(logMessage);
     } else {
       console.error(logMessage, errBody);
@@ -2437,10 +2448,14 @@ export async function toggleAdminTaxonomySkill(id: string): Promise<boolean> {
 }
 
 export async function fetchAdminAuditLogs(params: {
+  targetType?: string;
   page?: number;
   size?: number;
 } = {}): Promise<{ content: AdminAuditLogDto[]; totalElements: number; totalPages: number }> {
   const queryParts: string[] = [];
+  if (params.targetType && params.targetType !== 'ALL') {
+    queryParts.push(`targetType=${encodeURIComponent(params.targetType)}`);
+  }
   if (params.page != null) queryParts.push(`page=${params.page}`);
   if (params.size != null) queryParts.push(`size=${params.size}`);
   const qs = queryParts.length ? `?${queryParts.join('&')}` : '';
@@ -2731,6 +2746,14 @@ export async function updateJobMatchingPolicy(
     body: JSON.stringify(policy),
   });
   return unwrapApiData(res);
+}
+
+export async function queueMatchingRescore(jobId: string, applicationId?: string): Promise<number> {
+  const jobPath = `/api/v1/recruiter/jobs/${encodeURIComponent(jobId)}`;
+  const scope = applicationId ? `/applications/${encodeURIComponent(applicationId)}` : '';
+  const response = await apiRequest<ApiEnvelope<number>>(`${jobPath}${scope}/matching/rescore`, { method: 'POST' });
+  if (!Number.isSafeInteger(response.data) || response.data < 0) throw new Error('Invalid rescore response');
+  return response.data;
 }
 
 export async function recalculateJobMatching(jobId: string): Promise<{ recalculatedCount: number }> {

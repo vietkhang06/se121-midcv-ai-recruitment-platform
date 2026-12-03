@@ -3,7 +3,7 @@
 import { statusLabel } from '@/lib/statusLabels';
 import React from 'react';
 import { GitHubAssessmentData } from '@/types';
-import { GitBranch, Star, GitFork, ExternalLink, Activity } from 'lucide-react';
+import { GitBranch, Star, GitFork, ExternalLink, Activity, ChevronDown } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface GitHubAssessmentCardProps {
@@ -12,231 +12,250 @@ interface GitHubAssessmentCardProps {
 
 export const GitHubAssessmentCard: React.FC<GitHubAssessmentCardProps> = ({ assessment }) => {
   const { locale } = useLanguage();
+  const vi = locale === 'vi';
 
-  if (!assessment.connected || assessment.status === 'NOT_CONNECTED' || assessment.status === 'NOT_APPLICABLE' || assessment.status === 'API_UNAVAILABLE' || (assessment.status === 'PRIVATE_ONLY' || assessment.status === 'NO_PUBLIC_REPOSITORIES') || assessment.status === 'RATE_LIMITED' || assessment.status === 'NOT_FOUND' || assessment.status === 'PENDING' || assessment.status === 'LEGACY_MISSING_DATA') {
-    let branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Chưa liên kết (Not Connected)" : "GitHub Signal: Not Connected";
-    let branchDesc = locale === 'vi' ? "Ứng viên chưa liên kết tài khoản GitHub cá nhân." : "Candidate has not connected a personal GitHub account.";
-    let badgeColor = "bg-slate-100 text-slate-700 border-slate-200";
+  const isUnavailableBranch =
+    !assessment.connected ||
+    assessment.status === 'NOT_CONNECTED' ||
+    assessment.status === 'NOT_APPLICABLE' ||
+    assessment.status === 'API_UNAVAILABLE' ||
+    assessment.status === 'PRIVATE_ONLY' ||
+    assessment.status === 'NO_PUBLIC_REPOSITORIES' ||
+    assessment.status === 'RATE_LIMITED' ||
+    assessment.status === 'NOT_FOUND' ||
+    assessment.status === 'PENDING' ||
+    assessment.status === 'LEGACY_MISSING_DATA';
 
-    if (assessment.status === 'RATE_LIMITED' || assessment.status === 'NOT_FOUND' || assessment.status === 'PENDING' || assessment.status === 'LEGACY_MISSING_DATA') {
-      branchTitle = statusLabel(assessment.status, locale);
-      branchDesc = locale === 'vi' ? 'Chưa có minh chứng GitHub đủ điều kiện cho kết quả này.' : 'No eligible GitHub evidence for this result.';
-    }
-    if (assessment.status === 'PUBLIC_ONLY') {
-      branchTitle = locale === 'vi' ? 'Hồ sơ GitHub công khai · chưa xác minh chủ sở hữu' : 'Public GitHub profile · ownership unverified';
-      branchDesc = locale === 'vi' ? 'Thông tin công khai không được dùng làm năng lực đã xác minh.' : 'Public signals are not treated as verified competency.';
-      badgeColor = 'bg-amber-50 text-amber-800 border-amber-200';
-    }
+  if (isUnavailableBranch) {
+    let branchTitle = vi ? 'Chưa liên kết GitHub' : 'GitHub not connected';
+    let branchDesc = vi
+      ? 'Ứng viên chưa liên kết tài khoản GitHub cá nhân.'
+      : 'Candidate has not connected a personal GitHub account.';
+    let badgeColor =
+      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
 
     if (assessment.status === 'NOT_APPLICABLE') {
-      branchTitle = assessment.reasonCode === 'GITHUB_DISABLED'
-        ? (locale === 'vi' ? "Tín hiệu GitHub: Đang tắt theo chính sách tin" : "GitHub Signal: Disabled by Job Policy")
-        : (locale === 'vi' ? "Tín hiệu GitHub: Không áp dụng (Not Applicable)" : "GitHub Signal: Not Applicable");
-      branchDesc = assessment.overallAssessment
-        || (locale === 'vi' ? "Vị trí tuyển dụng thuộc ngành phi kỹ thuật, tín hiệu GitHub không được áp dụng." : "Job position is non-technical, GitHub signals do not apply.");
-      badgeColor = "bg-blue-50 text-blue-700 border-blue-200";
+      branchTitle =
+        assessment.reasonCode === 'GITHUB_DISABLED'
+          ? (vi ? 'GitHub đang tắt theo chính sách tin' : 'Disabled by job policy')
+          : (vi ? 'Không áp dụng cho vị trí này' : 'Not applicable for this position');
+      branchDesc =
+        assessment.overallAssessment ||
+        (vi
+          ? 'Vị trí này không yêu cầu tín hiệu GitHub; điểm tính hoàn toàn trên CV và JD.'
+          : 'This position does not apply GitHub signals; score uses CV and JD only.');
+      badgeColor =
+        'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800';
     } else if (assessment.status === 'API_UNAVAILABLE' || assessment.status === 'RATE_LIMITED') {
-      branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Tạm thời không khả dụng (API Unavailable / Rate Limited)" : "GitHub Signal: API Unavailable / Rate Limited";
-      branchDesc = assessment.overallAssessment
-        || (locale === 'vi' ? "Dịch vụ GitHub API tạm thời vượt giới hạn tần suất hoặc không phản hồi." : "GitHub API rate limit reached or temporarily unavailable.");
-      badgeColor = "bg-amber-50 text-amber-700 border-amber-200";
+      branchTitle = vi ? 'Lỗi đồng bộ / giới hạn GitHub API' : 'Sync error / API rate-limited';
+      branchDesc =
+        assessment.overallAssessment ||
+        (vi
+          ? 'GitHub API tạm thời vượt giới hạn hoặc không phản hồi; điểm không bị trừ.'
+          : 'GitHub API is temporarily unavailable or rate-limited; zero penalty applied.');
+      badgeColor =
+        'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+    } else if (assessment.status === 'PUBLIC_ONLY') {
+      branchTitle = vi ? 'Hồ sơ công khai chưa xác minh chủ sở hữu' : 'Public profile · ownership unverified';
+      branchDesc = vi
+        ? 'Hồ sơ công khai chưa xác minh OAuth nên chưa được tính vào điểm năng lực.'
+        : 'Public profile without OAuth ownership verification is not counted in scoring.';
+      badgeColor =
+        'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+    } else if (assessment.status === 'PRIVATE_ONLY' || assessment.status === 'NO_PUBLIC_REPOSITORIES') {
+      branchTitle = vi ? 'Chưa có kho lưu trữ công khai' : 'No public repositories found';
+      branchDesc =
+        assessment.overallAssessment ||
+        (vi
+          ? 'Lần quét không ghi nhận kho công khai đủ điều kiện; điểm không bị trừ.'
+          : 'No eligible public repositories observed; zero penalty applied.');
+    } else if (assessment.status === 'NOT_FOUND' || assessment.status === 'PENDING' || assessment.status === 'LEGACY_MISSING_DATA') {
+      branchTitle = statusLabel(assessment.status, locale);
+      branchDesc =
+        assessment.overallAssessment ||
+        (vi
+          ? 'Chưa có minh chứng GitHub đủ điều kiện cho kết quả này.'
+          : 'No eligible GitHub evidence for this result.');
     } else if (assessment.overallAssessment) {
       branchDesc = assessment.overallAssessment;
-    } else if ((assessment.status === 'PRIVATE_ONLY' || assessment.status === 'NO_PUBLIC_REPOSITORIES')) {
-      branchTitle = locale === 'vi' ? "Tín hiệu GitHub: Chưa có kho công khai trong lần quét" : "GitHub signal: No public repositories observed";
-      branchDesc = locale === 'vi' ? "Lần quét không ghi nhận kho công khai đủ điều kiện để chấm điểm." : "The scan found no public repositories eligible for scoring.";
-      badgeColor = "bg-purple-50 text-purple-700 border-purple-200";
     }
 
     return (
-      <div data-testid="github-assessment" className="p-6 rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] text-slate-600 dark:text-slate-300 text-xs space-y-3 shadow-xs font-sans transition-colors">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm font-editorial">
-            <GitBranch className="w-5 h-5 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
-            <span>
-              {locale === 'vi'
-                ? 'Đánh giá Tín hiệu GitHub Cá nhân (GitHub Evidence Assessment)'
-                : 'Personal GitHub Signal Assessment (GitHub Evidence Assessment)'}
-            </span>
-          </div>
-          <span data-testid="github-status" className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border font-sans ${badgeColor}`}>
+      <section
+        data-testid="github-assessment"
+        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-2.5 text-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-[var(--heading)]">
+            <GitBranch className="size-4 shrink-0 text-[var(--primary)]" />
+            <span>{vi ? 'Tín hiệu GitHub bổ trợ' : 'GitHub supporting signal'}</span>
+          </h2>
+          <span
+            data-testid="github-status"
+            className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${badgeColor}`}
+          >
             {statusLabel(assessment.status || 'NOT_CONNECTED', locale)}
           </span>
         </div>
-        <div className="p-4 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] space-y-1.5 transition-colors">
-          <span className="font-semibold text-slate-900 dark:text-white block">{branchTitle}</span>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300">
-            {branchDesc}{' '}
-            {locale === 'vi' ? (
-              <>
-                Nền tảng tự động kích hoạt cơ chế <strong>Graceful Fallback: Overall Score = Core JD-CV Score</strong>, hoàn toàn <strong>không phạt trừ 0 điểm</strong> hay làm sai lệch thứ hạng của ứng viên.
-              </>
-            ) : (
-              <>
-                Platform activates <strong>Graceful Fallback: Overall Score = Core JD-CV Score</strong> with <strong>zero penalty</strong> for missing GitHub evidence.
-              </>
-            )}
-          </p>
-        </div>
-      </div>
+        <p className="font-semibold text-[var(--heading)] text-sm">{branchTitle}</p>
+        <p className="text-xs text-[var(--text-secondary)]">
+          {branchDesc}{' '}
+          {vi
+            ? 'Điểm tổng chỉ dùng Core JD–CV (không phạt 0 điểm).'
+            : 'Overall score uses Core JD–CV only (zero penalty).'}
+        </p>
+      </section>
     );
   }
 
+  const isOwned = assessment.ownershipStatus === 'OWNED';
+  const verificationBadge = isOwned
+    ? (vi ? 'Đã xác minh quyền sở hữu' : 'Ownership verified')
+    : (vi ? 'Hồ sơ công khai chưa xác minh' : 'Public profile · unverified');
+
+  const reasonSummary = assessment.scoringEligible
+    ? (vi
+        ? 'Được tính là tín hiệu bổ trợ cho vị trí kỹ thuật này.'
+        : 'Counted as a supporting signal for this technical role.')
+    : (assessment.overallAssessment ||
+        (vi
+          ? 'Chưa được tính vào điểm tổng do chưa xác minh quyền sở hữu hoặc chưa đủ điều kiện.'
+          : 'Not counted toward the overall score because ownership or policy requirements are unmet.'));
+
   return (
-    <div data-testid="github-assessment" className="bg-[var(--retro-deep)] border border-[var(--border)] rounded-xl p-6 sm:p-7 shadow-xl space-y-6 text-xs text-white font-sans">
-      {/* Header matching Figma Screen 08 */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-xl bg-[var(--primary)] animate-pulse" />
-            <h3 className="text-base font-bold text-white tracking-wide">
-              Verifiable GitHub Ingestion &amp; Observable Signals
-            </h3>
+    <section
+      data-testid="github-assessment"
+      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-3 text-sm"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <GitBranch className="size-4 shrink-0 text-[var(--primary)]" />
+            <h2 className="text-base font-bold text-[var(--heading)]">
+              {vi ? 'Tín hiệu GitHub bổ trợ' : 'GitHub supporting signal'}
+            </h2>
+            {assessment.username && (
+              <a
+                href={`https://github.com/${assessment.username}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="candidate-identifier"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline"
+              >
+                <span>@{assessment.username}</span>
+                <ExternalLink className="size-3" />
+              </a>
+            )}
           </div>
-          <div className="flex items-center gap-2 text-xs text-slate-300">
-            <span>{locale === 'vi' ? 'Tài khoản GitHub Công khai:' : 'Public GitHub Account:'}</span>
-            <span data-testid="candidate-identifier" className="font-bold text-[var(--primary)] font-sans">@{assessment.username}</span>
-          </div>
+          <p className="text-xs text-[var(--text-secondary)]">{reasonSummary}</p>
           {assessment.refreshStatus === 'RATE_LIMITED' && (
-            <p className="text-[11px] text-amber-300">
-              {locale === 'vi'
-                ? `Làm mới gần nhất bị giới hạn API (RATE_LIMITED); đang giữ dữ liệu repo hợp lệ trước đó.${assessment.retryAfter ? ` Thử lại sau: ${assessment.retryAfter}` : ''}`
-                : `Latest refresh was rate-limited (RATE_LIMITED); retaining previous valid repository data.${assessment.retryAfter ? ` Retry after: ${assessment.retryAfter}` : ''}`}
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              {vi
+                ? `Lần làm mới gần nhất bị giới hạn API; đang giữ dữ liệu hợp lệ trước đó.${assessment.retryAfter ? ` Thử lại sau: ${assessment.retryAfter}` : ''}`
+                : `Latest refresh was rate-limited; retaining previous valid data.${assessment.retryAfter ? ` Retry after: ${assessment.retryAfter}` : ''}`}
             </p>
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <span data-testid="github-status" className="px-3 py-1 rounded-xl bg-[var(--retro-deep)] border border-blue-400/30 text-[var(--primary)] font-sans text-[11px] font-bold">
-            {assessment.ownershipStatus === 'OWNED'
-              ? (locale === 'vi' ? 'Chủ sở hữu đã xác minh' : 'Ownership verified')
-              : (locale === 'vi' ? 'Hồ sơ công khai chưa xác minh' : 'Public profile, ownership unverified')}
-          </span>
-          <a
-            href={`https://github.com/${assessment.username}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-[var(--primary)] hover:text-white flex items-center gap-1 font-semibold transition"
-          >
-            <span>GitHub Profile</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+        <span
+          data-testid="github-status"
+          className={`shrink-0 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+            isOwned
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+              : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+          }`}
+        >
+          {verificationBadge}
+        </span>
       </div>
 
-      <div className="flex flex-wrap gap-3 text-[11px] text-slate-200">
-        <span>{locale === 'vi' ? 'Chủ sở hữu:' : 'Ownership:'} {statusLabel(assessment.ownershipStatus, locale)}</span>
-        <span>{locale === 'vi' ? 'Đồng bộ:' : 'Sync:'} {statusLabel(assessment.status, locale)}</span>
-        <span>{locale === 'vi' ? 'Đủ điều kiện chấm điểm:' : 'Scoring eligible:'} {assessment.scoringEligible ? (locale === 'vi' ? 'Có' : 'Yes') : (locale === 'vi' ? 'Không' : 'No')}</span>
-      </div>
+      <details className="group rounded-lg border border-[var(--border-soft)] bg-[var(--surface-secondary)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-[var(--primary)]">
+          <span>{vi ? 'Xem minh chứng GitHub' : 'View GitHub evidence'}</span>
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
 
-      {assessment.fetchedAt && <p className="text-xs text-slate-300">{locale === 'vi' ? 'Thời điểm thu thập:' : 'Collected at:'} {assessment.fetchedAt}</p>}
-      {assessment.scanScope && <p className="text-xs text-slate-300">{assessment.scanScope}</p>}
-      {assessment.overallAssessment && <p className="text-xs text-slate-300">{assessment.overallAssessment}</p>}
-      {/* Public signals are reported only when supplied by the sync service. */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
-        <div className="space-y-3 bg-[var(--retro-deep)] border border-[var(--border)] p-4 rounded-xl">
-          <span className="text-[10px] font-bold text-amber-400 tracking-wider uppercase block">
-            {locale === 'vi' ? 'Trạng thái đồng bộ công khai' : 'Public sync status'}
-          </span>
-          <p className="text-sm text-slate-100">{statusLabel(assessment.status, locale)}</p>
-          <p className="text-[11px] text-slate-300">{statusLabel(assessment.ownershipStatus, locale)}</p>
-        </div>
+        <div className="border-t border-[var(--border-soft)] p-3.5 space-y-4 text-xs">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[var(--text-secondary)]">
+            <span>{vi ? 'Đồng bộ:' : 'Sync:'} <strong className="text-[var(--heading)]">{statusLabel(assessment.status, locale)}</strong></span>
+            <span>{vi ? 'Kho công khai:' : 'Public repos:'} <strong className="text-[var(--heading)]">{assessment.publicRepoCount ?? '—'}</strong></span>
+            <span data-testid="github-activity-signal" className="inline-flex items-center gap-1">
+              <Activity className="size-3.5 text-[var(--primary)]" />
+              {vi ? 'Hoạt động:' : 'Activity:'} <strong className="text-[var(--heading)]">{assessment.activitySignal || '—'}</strong>
+              {assessment.latestActivityDaysAgo !== undefined && (
+                <span>({vi ? `${assessment.latestActivityDaysAgo} ngày trước` : `${assessment.latestActivityDaysAgo}d ago`})</span>
+              )}
+            </span>
+          </div>
 
-        {/* Right: Verified Language Index */}
-        <div data-testid="github-language-distribution" className="space-y-3 bg-[var(--retro-deep)] border border-[var(--border)] p-4 rounded-xl">
-          <span className="text-[10px] font-bold text-amber-400 tracking-wider uppercase block">
-            LANGUAGES OBSERVED IN PUBLIC REPOSITORIES
-          </span>
-          {assessment.languageDistribution && Object.keys(assessment.languageDistribution).length > 0 ? (
-            <div className="space-y-2">
-              {Object.entries(assessment.languageDistribution).map(([lang, pct]) => (
-                <div key={lang} className="space-y-1">
-                  <div className="flex justify-between text-[11px] font-medium">
-                    <span className="text-slate-200">{lang}</span>
-                    <span className="font-sans text-amber-300 font-bold">{pct.toFixed(1)}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-xl bg-[var(--retro-deep)] overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-400 to-amber-400 rounded-xl"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+          {(assessment.fetchedAt || assessment.scanScope) && (
+            <div className="space-y-0.5 text-[var(--text-secondary)]">
+              {assessment.fetchedAt && (
+                <p>
+                  {vi ? 'Thời điểm thu thập:' : 'Collected at:'}{' '}
+                  <strong className="text-[var(--heading)]">
+                    {new Date(assessment.fetchedAt).toLocaleString(vi ? 'vi-VN' : 'en-US')}
+                  </strong>
+                </p>
+              )}
+              {assessment.scanScope && <p>{assessment.scanScope}</p>}
             </div>
-          ) : (
-            <div className="text-[11px] text-slate-300 py-2">
-              {locale === 'vi' ? 'Không có dữ liệu ngôn ngữ công khai' : 'No public language data'}
+          )}
+
+          {assessment.languageDistribution && Object.keys(assessment.languageDistribution).length > 0 && (
+            <div data-testid="github-language-distribution" className="space-y-2">
+              <p className="font-semibold text-[var(--heading)]">
+                {vi ? 'Phân bổ ngôn ngữ công khai' : 'Observed public languages'}
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {Object.entries(assessment.languageDistribution).map(([lang, pct]) => (
+                  <div key={lang} className="space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-[var(--heading)]">{lang}</span>
+                      <span className="font-semibold text-[var(--text-secondary)]">{pct.toFixed(1)}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded bg-[var(--surface)] border border-[var(--border-soft)]">
+                      <div className="h-full bg-[var(--primary)]" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {assessment.repos && assessment.repos.length > 0 && (
+            <div data-testid="github-relevant-repos" className="space-y-2">
+              <p className="font-semibold text-[var(--heading)]">
+                {vi ? 'Kho lưu trữ tiêu biểu liên quan đến vị trí' : 'Relevant public repositories'}
+              </p>
+              <div className="space-y-2">
+                {assessment.repos.map((repo, idx) => (
+                  <div key={idx} className="rounded-lg border border-[var(--border-soft)] bg-[var(--surface)] p-3 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {repo.url && /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repo.url) ? (
+                        <a href={repo.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--primary)] hover:underline">
+                          {repo.name}
+                        </a>
+                      ) : (
+                        <span className="font-semibold text-[var(--heading)]">{repo.name}</span>
+                      )}
+                      <div className="flex items-center gap-3 text-[var(--text-secondary)]">
+                        <span className="inline-flex items-center gap-1"><Star className="size-3 text-amber-500" /> {repo.stars ?? '—'}</span>
+                        <span className="inline-flex items-center gap-1"><GitFork className="size-3" /> {repo.forks ?? '—'}</span>
+                      </div>
+                    </div>
+                    {repo.description && <p className="text-[var(--text-secondary)]">{repo.description}</p>}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+                      <span>{vi ? 'Ngôn ngữ chính:' : 'Primary language:'} <strong className="text-[var(--heading)]">{repo.primaryLanguage || '—'}</strong></span>
+                      {repo.relevanceExplanation && <span className="italic">{repo.relevanceExplanation}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
-      </div>
-
-      {/* Top Languages & Activity Signal Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-3.5 rounded-xl bg-[var(--retro-deep)] border border-[var(--border)] space-y-1">
-          <span className="text-slate-300 block text-[11px]">{locale === 'vi' ? 'Tổng số Repositories Công khai' : 'Total Public Repositories'}</span>
-          <span className="text-xl font-bold text-white font-sans">{assessment.publicRepoCount ?? '—'} Repos</span>
-        </div>
-
-        <div data-testid="github-activity-signal" className="p-3.5 rounded-xl bg-[var(--retro-deep)] border border-[var(--border)] space-y-1">
-          <span className="text-slate-300 block text-[11px]">{locale === 'vi' ? 'Tín hiệu Hoạt động Công khai (Activity Signal)' : 'Public Activity Signal'}</span>
-          <span className={`text-sm font-bold flex items-center gap-1.5 ${
-            assessment.activitySignal === 'HIGH' ? 'text-[var(--primary)]' : 'text-amber-400'
-          }`}>
-            <Activity className="w-4 h-4" />
-            <strong className="font-sans">{assessment.activitySignal || (locale === 'vi' ? 'Chưa có dữ liệu' : 'No data reported')}</strong>
-          </span>
-        </div>
-
-        <div className="p-3.5 rounded-xl bg-[var(--retro-deep)] border border-[var(--border)] space-y-1">
-          <span className="text-slate-300 block text-[11px]">{locale === 'vi' ? 'Hoạt động Quan sát Gần nhất' : 'Most Recent Observable Activity'}</span>
-          <span className="text-sm font-semibold text-white">
-            {assessment.latestActivityDaysAgo !== undefined
-              ? (locale === 'vi' ? `${assessment.latestActivityDaysAgo} ngày trước` : `${assessment.latestActivityDaysAgo} days ago`)
-              : (locale === 'vi' ? 'Không có dữ liệu hoạt động công khai' : 'No public activity data')}
-          </span>
-        </div>
-      </div>
-
-      {/* Relevant Repositories List */}
-      {assessment.repos && assessment.repos.length > 0 && (
-        <div data-testid="github-relevant-repos" className="space-y-3 pt-2 border-t border-[var(--border)]">
-          <span className="font-bold text-slate-200 block text-xs">
-            {locale === 'vi'
-              ? 'Bối cảnh Kho Lưu trữ & Repositories Phù hợp với JD (Public repository context)'
-              : 'JD-Relevant Repositories & Context (Public repository context)'}
-          </span>
-          <div className="space-y-3">
-            {assessment.repos.map((repo, idx) => (
-              <div key={idx} className="p-4 rounded-xl bg-[var(--retro-deep)] border border-[var(--border)] space-y-2">
-                <div className="flex items-center justify-between">
-                  {repo.url && /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repo.url)
-                    ? <a href={repo.url} target="_blank" rel="noopener noreferrer" className="font-bold text-sm text-[var(--primary)] underline">{repo.name}</a>
-                    : <span className="font-bold text-sm text-[var(--primary)] font-sans">{repo.name}</span>}
-                  <div className="flex items-center gap-3 text-slate-300 font-sans text-[11px]">
-                    <span className="flex items-center gap-1">
-                      <Star className="w-3.5 h-3.5 text-amber-400" />
-                      {repo.stars ?? '—'}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <GitFork className="w-3.5 h-3.5" />
-                      {repo.forks ?? '—'}
-                    </span>
-                  </div>
-                </div>
-                <p className="text-slate-300 text-xs">{repo.description}</p>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                  <span>{locale === 'vi' ? 'Ngôn ngữ chính:' : 'Primary language:'} <strong className="text-white">{repo.primaryLanguage}</strong></span>
-                  <span className="text-amber-300 italic">{repo.relevanceExplanation}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+      </details>
+    </section>
   );
 };
-

@@ -5,10 +5,11 @@ import { isJobExpired } from '@/lib/jobDeadline';
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
 import { Job, CV, Application } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { fetchCandidateCVs, fetchCandidateApplications, getAuthUser, ApiError, isApplicationRevisionConflict, submitApplication, previewQuickApply, QuickApplyPreview } from '@/lib/api';
+import { fetchCandidateCVs, fetchCandidateApplications, getAuthUser, ApiError, isApplicationRevisionConflict, isDuplicateApplicationError, submitApplication, previewQuickApply, QuickApplyPreview } from '@/lib/api';
 import {
   X,
   ShieldAlert,
@@ -28,7 +29,11 @@ interface QuickApplyModalProps {
 export const QuickApplyModal: React.FC<QuickApplyModalProps> = (props) => {
   const { user, authState } = useAuth();
   if (!props.isOpen || !props.job || authState === 'INITIALIZING') return null;
-  return <QuickApplySession key={JSON.stringify([user?.id, user?.role, props.job.id, props.job.applicationRevision])} {...props} />;
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <QuickApplySession key={JSON.stringify([user?.id, user?.role, props.job.id, props.job.applicationRevision])} {...props} />,
+    document.body,
+  );
 };
 
 const QuickApplySession: React.FC<QuickApplyModalProps> = ({
@@ -46,7 +51,9 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   const [candidateCVs, setCandidateCVs] = useState<CV[] | null>(null);
   const [selectedCvId, setSelectedCvId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [submitted, setSubmitted] = useState<Application | null>(null);
+  const [submission, setSubmission] = useState<
+    { kind: 'created'; application: Application } | { kind: 'existing'; application: Application | null } | null
+  >(null);
   const [cvRevision, setCvRevision] = useState(0);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [revisionConflict, setRevisionConflict] = useState(false);
@@ -119,8 +126,8 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
 
   if (!isAuthenticated) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-        <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isVi ? 'Yêu cầu đăng nhập' : 'Sign in required'} className="w-full max-w-md bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 text-slate-900 dark:text-slate-100 text-center space-y-4 shadow-2xl">
+      <div className="fixed inset-x-0 top-0 z-[100] grid h-dvh place-items-center p-4 bg-black/60 backdrop-blur-xs">
+        <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isVi ? 'Yêu cầu đăng nhập' : 'Sign in required'} className="w-full min-w-0 max-w-md max-h-full overflow-y-auto overscroll-contain bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 text-slate-900 dark:text-slate-100 text-center space-y-4 shadow-2xl">
           <ShieldAlert className="w-12 h-12 mx-auto text-amber-500" />
           <h2 className="text-lg font-bold font-editorial text-slate-900 dark:text-white">
             {isVi ? 'Yêu cầu Đăng nhập để Ứng tuyển' : 'Sign In Required to Apply'}
@@ -151,8 +158,8 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   }
 
   if (user?.role !== 'CANDIDATE') return (
-    <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isVi ? 'Ứng tuyển' : 'Application'} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="rounded-xl bg-white p-6 text-slate-900 dark:bg-slate-900 dark:text-white">
+    <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isVi ? 'Ứng tuyển' : 'Application'} className="fixed inset-x-0 top-0 z-[100] grid h-dvh place-items-center bg-black/60 p-4">
+      <div className="w-full min-w-0 max-w-md max-h-full overflow-y-auto overscroll-contain rounded-xl bg-white p-6 text-slate-900 dark:bg-slate-900 dark:text-white">
         <p role="alert">{isVi ? 'Chỉ tài khoản ứng viên có thể nộp đơn.' : 'Only candidate accounts can apply.'}</p>
         <button type="button" onClick={closeModal} className="mt-4 underline">{isVi ? 'Đóng' : 'Close'}</button>
       </div>
@@ -189,25 +196,30 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
     }
   };
 
-  const finish = (application: Application) => {
-    if (!sessionCurrent()) return;
+  const showExistingApplication = (application: Application | null) => {
     setOutcomeUnknown(false);
     setSubmitError(null);
-    setSubmitted(application);
-    onApplySubmitted?.(application);
-    onSuccess?.();
+    setSubmission({ kind: 'existing', application });
+    if (application) onApplySubmitted?.(application);
   };
 
-  const reconcileSubmission = async () => {
+  const reconcileSubmission = async (confirmedDuplicate = false) => {
     if (!sessionCurrent() || !job) return;
     try {
       const existing = (await fetchCandidateApplications()).find(app => app.job.id === job.id);
       if (!sessionCurrent()) return;
-      if (existing) { finish(existing); return; }
+      if (existing || confirmedDuplicate) {
+        showExistingApplication(existing ?? null);
+        return;
+      }
       setOutcomeUnknown(false);
       setSubmitError(isVi ? 'Chưa tìm thấy đơn trên máy chủ. Bạn có thể thử nộp lại.' : 'No application was found on the server. You can try submitting again.');
     } catch {
       if (!sessionCurrent()) return;
+      if (confirmedDuplicate) {
+        showExistingApplication(null);
+        return;
+      }
       setOutcomeUnknown(true);
       setSubmitError(isVi ? 'Chưa xác nhận được kết quả nộp. Hãy kiểm tra lại danh sách đơn trước khi thử lại.' : 'Submission outcome is unknown. Check your applications before retrying.');
     }
@@ -222,7 +234,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   };
 
   const handleConfirmApplication = async () => {
-    if (submittingRef.current || !sessionCurrent() || submitted || outcomeUnknown || revisionConflict || isPreviewing) return;
+    if (submittingRef.current || !sessionCurrent() || submission || outcomeUnknown || revisionConflict || isPreviewing) return;
     if (job.status !== 'PUBLISHED' || isJobExpired(job.applicationDeadline)) {
       setSubmitError(isVi ? 'Tin tuyển dụng không còn nhận hồ sơ.' : 'This job is no longer accepting applications.');
       return;
@@ -244,7 +256,10 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
         status: 'SUBMITTED',
         appliedDate: '',
       });
-      finish(newApp);
+      if (!sessionCurrent()) return;
+      setSubmission({ kind: 'created', application: newApp });
+      onApplySubmitted?.(newApp);
+      onSuccess?.();
     } catch (err: unknown) {
       if (!sessionCurrent()) return;
       if (isApplicationRevisionConflict(err)) {
@@ -253,16 +268,15 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
         setSubmitError(isVi ? 'CV hoặc JD đã thay đổi. Hãy tải lại trang, chọn CV và xác nhận lại.' : 'CV or job changed. Reload the page and confirm your selection again.');
         return;
       }
-      // A timeout, conflict or 5xx can occur after the server committed the application.
+      if (isDuplicateApplicationError(err)) {
+        await reconcileSubmission(true);
+        return;
+      }
+      // An ambiguous error can occur after the server committed the application.
       // Read the authoritative list before allowing another submission.
       if (!(err instanceof ApiError) || err.status === 0 || err.status === 409 || err.status >= 500) {
         setOutcomeUnknown(true);
         await reconcileSubmission();
-        if (sessionCurrent() && err instanceof ApiError && err.status === 409) {
-          setSubmitError(isVi
-            ? 'CV hoặc công việc đã thay đổi, hoặc đã có đơn ứng tuyển. Kiểm tra đơn đã nộp rồi tải lại JD trước khi thử lại.'
-            : 'The CV or job may have changed, or you may already have applied. Check your applications and reload the job before retrying.');
-        }
       } else if (sessionCurrent()) setSubmitError(err.message);
     } finally {
       submittingRef.current = false;
@@ -271,13 +285,13 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-x-0 top-0 z-[100] grid h-dvh grid-rows-[minmax(0,1fr)] place-items-center p-4 bg-slate-950/75 backdrop-blur-md">
 
       {/* 07 — Modal Card (Figma Screen 07: 1440x1332 node container) */}
-      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isVi ? 'Ứng tuyển' : 'Application'} className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl shadow-2xl text-[var(--heading)] dark:text-[var(--retro-cream)] relative my-8">
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isVi ? 'Ứng tuyển' : 'Application'} className="flex w-full min-w-0 max-w-2xl max-h-full flex-col overflow-hidden bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl shadow-2xl text-[var(--heading)] dark:text-[var(--retro-cream)] relative">
 
         {/* Modal Header */}
-        <div className="p-6 sm:p-8 border-b border-slate-100 dark:border-[var(--border)] relative">
+        <div className="shrink-0 p-6 sm:p-8 border-b border-slate-100 dark:border-[var(--border)] relative">
           <button
             onClick={closeModal}
             disabled={isSubmitting}
@@ -302,21 +316,31 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 sm:p-8 space-y-6">
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-6 sm:p-8 space-y-6">
 
-          {submitted ? (
+          {submission ? (
             <div className="text-center py-8 space-y-3">
-              <CheckCircle2 className="w-12 h-12 text-[var(--success)] mx-auto" />
-              <h3 className="text-xl font-editorial font-bold text-[var(--heading)] dark:text-[var(--retro-cream)]">{t('quickApply.successTitle', 'Nộp Hồ Sơ Thành Công!')}</h3>
+              {submission.kind === 'created' && <CheckCircle2 className="w-12 h-12 text-[var(--success)] mx-auto" />}
+              <h3 role="status" className="text-xl font-editorial font-bold text-[var(--heading)] dark:text-[var(--retro-cream)]">
+                {submission.kind === 'created'
+                  ? t('quickApply.successTitle', 'Nộp Hồ Sơ Thành Công!')
+                  : (isVi ? 'Bạn đã ứng tuyển tin này' : 'You have already applied for this job')}
+              </h3>
               <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] max-w-md mx-auto">
-                {submitted.aiAnalysisConsent === true
+                {submission.kind === 'existing'
+                  ? (isVi ? 'Bạn có thể xem lại đơn trong mục Đơn ứng tuyển.' : 'You can review your application in your applications list.')
+                  : submission.application.aiAnalysisConsent === true
                   ? (isVi ? 'Đã lưu đơn và CV đã chọn. Điểm đối sánh sẽ cập nhật khi vector sẵn sàng.' : 'Application and CV saved. The match may update when vectors become ready.')
-                  : submitted.aiAnalysisConsent === false
+                  : submission.application.aiAnalysisConsent === false
                     ? (isVi ? 'Đã lưu đơn và CV đã chọn; bạn chưa cho phép phân tích AI.' : 'Application and CV saved without AI analysis consent.')
                     : (isVi ? 'Đã lưu đơn. Xem chi tiết để kiểm tra trạng thái phân tích.' : 'Application saved. Open the details to check analysis status.')}
               </p>
-              <Link href={`/candidate/applications/${encodeURIComponent(submitted.id)}`} onClick={closeModal} className="inline-block text-sm font-semibold text-blue-700 underline">
-                {isVi ? 'Xem đơn và báo cáo' : 'View application and report'}
+              <Link href={submission.application
+                ? `/candidate/applications/${encodeURIComponent(submission.application.id)}`
+                : '/candidate/applications'} onClick={closeModal} className="inline-block text-sm font-semibold text-blue-700 underline">
+                {submission.application
+                  ? (isVi ? 'Xem đơn và báo cáo' : 'View application and report')
+                  : (isVi ? 'Xem danh sách đơn' : 'View applications')}
               </Link>
               <div className="pt-4">
                 <button

@@ -14,6 +14,30 @@ public class ApplicationAiDispatch {
     private final JdbcTemplate jdbc;
     private final JobQueue queue;
 
+    /** Queue accepted applications against their submitted CV and JD versions. */
+    @Transactional
+    public int requestRescore(UUID jobId, UUID applicationId) {
+        String scope = applicationId == null ? "" : " AND a.id=?";
+        Object[] args = applicationId == null ? new Object[] {jobId} : new Object[] {jobId, applicationId};
+        // Serialize with dispatch and policy edits. Check active jobs in a fresh statement after locking.
+        jdbc.queryForList("SELECT a.id FROM applications a WHERE a.job_id=?" + scope
+                + " ORDER BY a.id FOR UPDATE OF a", UUID.class, args);
+        return jdbc.update("""
+            UPDATE applications a SET ai_dispatch_pending=true
+             WHERE a.job_id=?
+               AND a.ai_dispatch_pending=false AND a.status<>'WITHDRAWN'
+               AND a.ai_analysis_consent=true AND a.ai_scoring_eligible_snapshot=true
+               AND EXISTS (SELECT 1 FROM document_versions cv
+                            WHERE cv.id=a.applied_cv_version_id AND cv.document_id=a.applied_cv_id
+                              AND nullif(btrim(cv.embedding_text), '') IS NOT NULL)
+               AND EXISTS (SELECT 1 FROM documents d JOIN document_versions jd ON jd.document_id=d.id
+                            WHERE d.id=a.job_id AND d.kind='JD' AND jd.id=a.applied_jd_version_id
+                              AND nullif(btrim(jd.embedding_text), '') IS NOT NULL)
+               AND NOT EXISTS (SELECT 1 FROM processing_jobs p WHERE p.kind='MATCH' AND p.entity_id=a.id
+                                AND p.state IN ('QUEUED','RUNNING'))
+            """ + scope, args);
+    }
+
     @Transactional
     public void dispatchOne() {
         var rows = jdbc.queryForList("""

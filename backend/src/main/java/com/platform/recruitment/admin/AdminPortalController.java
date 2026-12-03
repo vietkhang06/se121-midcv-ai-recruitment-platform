@@ -250,13 +250,14 @@ public class AdminPortalController {
     // ==========================================
     @GetMapping("/audit-logs")
     public ResponseEntity<ApiResponse<com.platform.recruitment.common.PageResponse<AdminAuditLogDto>>> listAuditLogs(
+            @RequestParam(required = false) String targetType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sort,
             @RequestParam(defaultValue = "desc") String direction) {
         Pageable pageable = com.platform.recruitment.common.PaginationUtils.createPageable(
                 page, size, sort, direction, java.util.Set.of("createdAt", "action", "adminEmail"), "createdAt");
-        Page<AdminAuditLogDto> logs = adminService.listAuditLogs(pageable);
+        Page<AdminAuditLogDto> logs = adminService.listAuditLogs(targetType, pageable);
         String sortField = (sort == null || sort.isBlank()) ? "createdAt" : sort;
         String sortDir = (direction == null || direction.isBlank()) ? "desc" : direction.toLowerCase();
         return ResponseEntity.ok(ApiResponse.success(com.platform.recruitment.common.PageResponse.of(logs, sortField, sortDir)));

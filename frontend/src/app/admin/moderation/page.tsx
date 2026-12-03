@@ -21,7 +21,8 @@ import {
   ChevronRight,
   Clock,
   FileText,
-  Scale
+  Scale,
+  X
 } from 'lucide-react';
 import {
   adminApi,
@@ -32,6 +33,7 @@ import {
 } from '@/lib/api';
 import { JobAdminDto, ReportAdminDto, ReportStatus, ReportTargetType, SuspensionAppeal } from '@/types';
 import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog';
+import { AnimatedModalShell } from '@/components/motion/AnimatedModalShell';
 
 type JobStatusFilter = 'ALL' | 'PUBLISHED' | 'SUSPENDED' | 'DRAFT';
 type AppealStatusFilter = 'ALL' | SuspensionAppeal['status'];
@@ -105,6 +107,7 @@ export default function AdminModerationPage() {
   const [reportNotes, setReportNotes] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Fetch Jobs
@@ -234,14 +237,15 @@ export default function AdminModerationPage() {
 
   // Execute Job Moderation
   const handleExecuteJobModeration = async () => {
-    if (!selectedJob || !jobAction) return;
+    if (!selectedJob || !jobAction || submitting) return;
 
     if (jobAction === 'SUSPEND' && !jobReason.trim()) {
-      setFeedback({ type: 'error', text: 'Bắt buộc nhập lý do đình chỉ tin tuyển dụng.' });
+      setModalError('Bắt buộc nhập lý do đình chỉ tin tuyển dụng.');
       return;
     }
 
     setSubmitting(true);
+    setModalError(null);
     setFeedback(null);
     try {
       await adminApi.moderateJob(selectedJob.id, {
@@ -256,7 +260,7 @@ export default function AdminModerationPage() {
       setJobAction(null);
       fetchJobs();
     } catch (error: unknown) {
-      setFeedback({ type: 'error', text: errorMessage(error, 'Lỗi khi cập nhật trạng thái tin.') });
+      setModalError(errorMessage(error, 'Lỗi khi cập nhật trạng thái tin.'));
     } finally {
       setSubmitting(false);
     }
@@ -264,9 +268,10 @@ export default function AdminModerationPage() {
 
   // Execute Report Resolution
   const handleExecuteReportResolution = async () => {
-    if (!selectedReport || !reportAction) return;
+    if (!selectedReport || !reportAction || submitting) return;
 
     setSubmitting(true);
+    setModalError(null);
     setFeedback(null);
     try {
       await adminApi.resolveReport(selectedReport.id, {
@@ -281,7 +286,7 @@ export default function AdminModerationPage() {
       setReportAction(null);
       fetchReports();
     } catch (error: unknown) {
-      setFeedback({ type: 'error', text: errorMessage(error, 'Lỗi khi xử lý báo cáo.') });
+      setModalError(errorMessage(error, 'Lỗi khi xử lý báo cáo.'));
     } finally {
       setSubmitting(false);
     }
@@ -295,7 +300,7 @@ export default function AdminModerationPage() {
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
           <Link
             href="/admin"
-            className="hover:text-indigo-600 dark:hover:text-indigo-400 transition flex items-center gap-1"
+            className="hover:text-[var(--primary)] transition flex items-center gap-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại Trang Quản trị</span>
@@ -306,7 +311,7 @@ export default function AdminModerationPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-sm">
+              <div className="p-2 rounded-xl bg-[var(--primary)] text-white shadow-sm">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -346,7 +351,7 @@ export default function AdminModerationPage() {
           <button
             onClick={() => setActiveTab('JOBS')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${activeTab === 'JOBS'
-              ? 'bg-indigo-600 text-white shadow-sm'
+              ? 'bg-[var(--primary)] text-white shadow-sm'
               : 'bg-white dark:bg-[var(--surface)] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:text-slate-900'
               }`}
           >
@@ -356,7 +361,7 @@ export default function AdminModerationPage() {
           <button
             onClick={() => setActiveTab('REPORTS')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${activeTab === 'REPORTS'
-              ? 'bg-indigo-600 text-white shadow-sm'
+              ? 'bg-[var(--primary)] text-white shadow-sm'
               : 'bg-white dark:bg-[var(--surface)] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:text-slate-900'
               }`}
           >
@@ -366,7 +371,7 @@ export default function AdminModerationPage() {
           <button
             onClick={() => setActiveTab('APPEALS')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${activeTab === 'APPEALS'
-              ? 'bg-indigo-600 text-white shadow-sm'
+              ? 'bg-[var(--primary)] text-white shadow-sm'
               : 'bg-white dark:bg-[var(--surface)] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:text-slate-900'
               }`}
           >
@@ -390,7 +395,7 @@ export default function AdminModerationPage() {
                     setJobsPage(0);
                   }}
                   placeholder="Tìm theo tiêu đề tin tuyển dụng..."
-                  className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
                 />
               </div>
 
@@ -403,7 +408,7 @@ export default function AdminModerationPage() {
                       setJobsPage(0);
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${jobsStatusFilter === s.id
-                      ? 'bg-indigo-600 text-white shadow-xs'
+                      ? 'bg-[var(--primary)] text-white shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                   >
@@ -416,7 +421,7 @@ export default function AdminModerationPage() {
             {/* Jobs Loading */}
             {jobsLoading && (
               <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-[var(--surface)] rounded-xl border border-slate-200 dark:border-slate-800">
-                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+                <Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin mb-3" />
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đang tải danh sách tin...</p>
               </div>
             )}
@@ -429,7 +434,7 @@ export default function AdminModerationPage() {
                 <p className="text-xs text-rose-600 dark:text-rose-400 max-w-md mx-auto">{jobsError}</p>
                 <button
                   onClick={fetchJobs}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                  className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Thử lại
                 </button>
@@ -471,7 +476,7 @@ export default function AdminModerationPage() {
                         </td>
                         <td className="py-4 px-4 text-slate-700 dark:text-slate-300 font-medium">
                           <div className="flex items-center gap-1.5">
-                            <Building2 className="w-3.5 h-3.5 text-indigo-500" />
+                            <Building2 className="w-3.5 h-3.5 text-[var(--primary)]" />
                             <span>{j.companyName || 'Công ty ẩn'}</span>
                           </div>
                         </td>
@@ -575,7 +580,7 @@ export default function AdminModerationPage() {
                       setReportsPage(0);
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${reportsTypeFilter === t
-                      ? 'bg-indigo-600 text-white shadow-xs'
+                      ? 'bg-[var(--primary)] text-white shadow-xs'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                       }`}
                   >
@@ -607,7 +612,7 @@ export default function AdminModerationPage() {
             {/* Reports Loading */}
             {reportsLoading && (
               <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-[var(--surface)] rounded-xl border border-slate-200 dark:border-slate-800">
-                <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+                <Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin mb-3" />
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đang tải báo cáo vi phạm...</p>
               </div>
             )}
@@ -620,7 +625,7 @@ export default function AdminModerationPage() {
                 <p className="text-xs text-rose-600 dark:text-rose-400 max-w-md mx-auto">{reportsError}</p>
                 <button
                   onClick={fetchReports}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                  className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Thử lại
                 </button>
@@ -761,7 +766,7 @@ export default function AdminModerationPage() {
                       setAppealsPage(0);
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${appealsStatusFilter === s.id
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900'
                       }`}
                   >
@@ -782,7 +787,7 @@ export default function AdminModerationPage() {
             {/* Appeals Table */}
             {appealsLoading ? (
               <div className="py-20 flex flex-col items-center justify-center gap-2">
-                <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+                <Loader2 className="w-6 h-6 animate-spin text-[var(--primary)]" />
                 <span className="text-xs text-slate-500">Đang tải danh sách khiếu nại...</span>
               </div>
             ) : appealsError ? (
@@ -838,7 +843,7 @@ export default function AdminModerationPage() {
                               href={a.evidenceAttachmentId}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-[11px] text-indigo-600 dark:text-indigo-400 underline mt-1 inline-block"
+                              className="text-[11px] text-[var(--primary)] underline mt-1 inline-block"
                             >
                               Xem minh chứng đính kèm
                             </a>
@@ -967,108 +972,198 @@ export default function AdminModerationPage() {
               value={appealResolutionNote}
               onChange={(e) => setAppealResolutionNote(e.target.value)}
               placeholder="Ghi rõ lý do chấp thuận hoặc căn cứ từ chối khiếu nại..."
-              className="w-full p-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
+              className="w-full p-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[var(--primary)]"
             />
           </div>
         </ConfirmActionDialog>
 
         {/* Job Action Modal */}
-        {selectedJob && jobAction && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {jobAction === 'SUSPEND' ? 'Đình chỉ tin tuyển dụng' : 'Khôi phục tin tuyển dụng'}
-              </h3>
-              <p className="text-xs text-slate-500">
-                Tin tuyển dụng: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedJob.title}</span>
-              </p>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Lý do điều chỉnh {jobAction === 'SUSPEND' && <span className="text-rose-500">*</span>}
-                </label>
-                <textarea
-                  rows={3}
-                  value={jobReason}
-                  onChange={(e) => setJobReason(e.target.value)}
-                  placeholder="Ghi rõ lý do đình chỉ tin này..."
-                  className="w-full p-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
+        <AnimatedModalShell
+          isOpen={Boolean(selectedJob && jobAction)}
+          onRequestClose={() => {
+            if (submitting) return;
+            setModalError(null);
+            setSelectedJob(null);
+            setJobAction(null);
+          }}
+          titleId="job-moderation-modal-title"
+          descriptionId="job-moderation-modal-desc"
+          panelClassName="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl"
+        >
+          {selectedJob && jobAction && (
+            <>
+              <div className="shrink-0 flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-6 py-4">
+                <div>
+                  <h3 id="job-moderation-modal-title" className="text-base font-bold text-[var(--heading)]">
+                    {jobAction === 'SUSPEND' ? 'Đình chỉ tin tuyển dụng' : 'Khôi phục tin tuyển dụng'}
+                  </h3>
+                  <p id="job-moderation-modal-desc" className="text-xs text-[var(--text-secondary)]">
+                    Tin tuyển dụng: <span className="font-semibold text-[var(--heading)]">{selectedJob.title}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (submitting) return;
+                    setModalError(null);
+                    setSelectedJob(null);
+                    setJobAction(null);
+                  }}
+                  aria-label="Đóng hộp thoại"
+                  className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--heading)]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-3">
+                {modalError && (
+                  <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+                    {modalError}
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="job-moderation-reason" className="block text-xs font-semibold text-[var(--heading)] mb-1">
+                    Lý do điều chỉnh {jobAction === 'SUSPEND' && <span className="text-rose-600">*</span>}
+                  </label>
+                  <textarea
+                    id="job-moderation-reason"
+                    data-autofocus="true"
+                    rows={3}
+                    value={jobReason}
+                    onChange={(e) => {
+                      setJobReason(e.target.value);
+                      if (modalError) setModalError(null);
+                    }}
+                    placeholder="Ghi rõ lý do đình chỉ tin này..."
+                    className="w-full p-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--heading)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
+                  />
+                </div>
+              </div>
+
+              <div className="shrink-0 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-3.5 bg-[var(--surface)]">
                 <button
+                  type="button"
                   onClick={() => {
+                    setModalError(null);
                     setSelectedJob(null);
                     setJobAction(null);
                   }}
                   disabled={submitting}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                  className="min-h-10 px-4 py-2 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)] disabled:opacity-50"
                 >
                   Hủy
                 </button>
                 <button
+                  type="button"
                   onClick={handleExecuteJobModeration}
                   disabled={submitting}
-                  className={`px-4 py-2 rounded-xl text-white text-xs font-bold transition flex items-center gap-1.5 ${jobAction === 'SUSPEND' ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'
-                    }`}
+                  className={`min-h-10 px-4 py-2 rounded-lg text-white text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-50 ${
+                    jobAction === 'SUSPEND' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Xác nhận
                 </button>
               </div>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </AnimatedModalShell>
 
         {/* Report Resolution Modal */}
-        {selectedReport && reportAction && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {reportAction === 'RESOLVE' ? 'Xác nhận xử lý vi phạm' : 'Xác nhận bác bỏ báo cáo'}
-              </h3>
-              <p className="text-xs text-slate-500">
-                Đối tượng: <span className="font-sans text-slate-800 dark:text-slate-200">{selectedReport.targetType} ({selectedReport.targetId})</span>
-              </p>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Ghi chú kết luận xử lý
-                </label>
-                <textarea
-                  rows={3}
-                  value={reportNotes}
-                  onChange={(e) => setReportNotes(e.target.value)}
-                  placeholder="Ghi chú chi tiết biện pháp giải quyết hoặc lý do bác bỏ..."
-                  className="w-full p-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
-                />
+        <AnimatedModalShell
+          isOpen={Boolean(selectedReport && reportAction)}
+          onRequestClose={() => {
+            if (submitting) return;
+            setModalError(null);
+            setSelectedReport(null);
+            setReportAction(null);
+          }}
+          titleId="report-resolution-modal-title"
+          descriptionId="report-resolution-modal-desc"
+          panelClassName="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl"
+        >
+          {selectedReport && reportAction && (
+            <>
+              <div className="shrink-0 flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-6 py-4">
+                <div>
+                  <h3 id="report-resolution-modal-title" className="text-base font-bold text-[var(--heading)]">
+                    {reportAction === 'RESOLVE' ? 'Xác nhận xử lý vi phạm' : 'Xác nhận bác bỏ báo cáo'}
+                  </h3>
+                  <p id="report-resolution-modal-desc" className="text-xs text-[var(--text-secondary)]">
+                    Đối tượng: <span className="font-sans text-[var(--heading)]">{selectedReport.targetType} ({selectedReport.targetId})</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (submitting) return;
+                    setModalError(null);
+                    setSelectedReport(null);
+                    setReportAction(null);
+                  }}
+                  aria-label="Đóng hộp thoại"
+                  className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--heading)]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-3">
+                {modalError && (
+                  <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+                    {modalError}
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="report-resolution-notes" className="block text-xs font-semibold text-[var(--heading)] mb-1">
+                    Ghi chú kết luận xử lý
+                  </label>
+                  <textarea
+                    id="report-resolution-notes"
+                    data-autofocus="true"
+                    rows={3}
+                    value={reportNotes}
+                    onChange={(e) => {
+                      setReportNotes(e.target.value);
+                      if (modalError) setModalError(null);
+                    }}
+                    placeholder="Ghi chú chi tiết biện pháp giải quyết hoặc lý do bác bỏ..."
+                    className="w-full p-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--heading)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
+                  />
+                </div>
+              </div>
+
+              <div className="shrink-0 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-3.5 bg-[var(--surface)]">
                 <button
+                  type="button"
                   onClick={() => {
+                    setModalError(null);
                     setSelectedReport(null);
                     setReportAction(null);
                   }}
                   disabled={submitting}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                  className="min-h-10 px-4 py-2 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)] disabled:opacity-50"
                 >
                   Hủy
                 </button>
                 <button
+                  type="button"
                   onClick={handleExecuteReportResolution}
                   disabled={submitting}
-                  className={`px-4 py-2 rounded-xl text-white text-xs font-bold transition flex items-center gap-1.5 ${reportAction === 'RESOLVE' ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-slate-700 hover:bg-slate-600'
-                    }`}
+                  className={`min-h-10 px-4 py-2 rounded-lg text-white text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-50 ${
+                    reportAction === 'RESOLVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-700 hover:bg-slate-600'
+                  }`}
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Xác nhận
                 </button>
               </div>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </AnimatedModalShell>
 
       </main>
     </div>

@@ -718,7 +718,7 @@ export default function CandidateDashboardPage() {
         job={applyJob}
         isOpen={Boolean(applyJob)}
         onClose={() => setApplyJob(null)}
-        onSuccess={retryDashboardData}
+        onApplySubmitted={retryDashboardData}
       />
     </div>
   );

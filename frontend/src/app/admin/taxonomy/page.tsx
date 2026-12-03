@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Search,
   Plus,
-  ShieldAlert,
   Loader2,
   RefreshCw,
   AlertTriangle,
@@ -16,10 +15,12 @@ import {
   ToggleLeft,
   ToggleRight,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  X
 } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { TaxonomySkillAdminDto } from '@/types';
+import { AnimatedModalShell } from '@/components/motion/AnimatedModalShell';
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -40,6 +41,7 @@ export default function AdminTaxonomyPage() {
   const [newSkillName, setNewSkillName] = useState('');
   const [newSkillCategory, setNewSkillCategory] = useState('');
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -97,12 +99,14 @@ export default function AdminTaxonomyPage() {
 
   const handleCreateSkill = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creating) return;
     if (!newSkillName.trim() || !newSkillCategory.trim()) {
-      setFeedback({ type: 'error', text: 'Vui lòng nhập đầy đủ tên và danh mục kỹ năng.' });
+      setCreateError('Vui lòng nhập đầy đủ tên và phân loại kỹ năng.');
       return;
     }
 
     setCreating(true);
+    setCreateError(null);
     setFeedback(null);
     try {
       await adminApi.createTaxonomySkill({
@@ -111,17 +115,14 @@ export default function AdminTaxonomyPage() {
       });
       setFeedback({
         type: 'success',
-        text: `Đã thêm kỹ năng "${newSkillName.trim()}" vào taxonomy hệ thống.`
+        text: `Đã thêm kỹ năng "${newSkillName.trim()}" vào danh mục hệ thống.`
       });
       setIsCreateModalOpen(false);
       setNewSkillName('');
       setNewSkillCategory('');
       fetchSkills();
     } catch (error: unknown) {
-      setFeedback({
-        type: 'error',
-        text: errorMessage(error, 'Lỗi khi tạo mới kỹ năng taxonomy.')
-      });
+      setCreateError(errorMessage(error, 'Lỗi khi tạo mới kỹ năng.'));
     } finally {
       setCreating(false);
     }
@@ -135,7 +136,7 @@ export default function AdminTaxonomyPage() {
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
           <Link
             href="/admin"
-            className="hover:text-indigo-600 dark:hover:text-indigo-400 transition flex items-center gap-1"
+            className="hover:text-[var(--primary)] transition flex items-center gap-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Quay lại Trang Quản trị</span>
@@ -146,7 +147,7 @@ export default function AdminTaxonomyPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-sm">
+              <div className="p-2 rounded-xl bg-[var(--primary)] text-white shadow-sm">
                 <Tag className="w-6 h-6" />
               </div>
               <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -161,15 +162,11 @@ export default function AdminTaxonomyPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setIsCreateModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Thêm Kỹ Năng Mới</span>
             </button>
-            <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50 shrink-0">
-              <ShieldAlert className="w-4 h-4 text-rose-500" />
-              <span>Admin Only</span>
-            </div>
           </div>
         </div>
 
@@ -203,7 +200,7 @@ export default function AdminTaxonomyPage() {
                 setCurrentPage(0);
               }}
               placeholder="Tìm theo tên kỹ năng hoặc category..."
-              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
             />
           </div>
 
@@ -217,7 +214,7 @@ export default function AdminTaxonomyPage() {
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                   activeFilter === s
-                    ? 'bg-indigo-600 text-white shadow-xs'
+                    ? 'bg-[var(--primary)] text-white shadow-xs'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -230,7 +227,7 @@ export default function AdminTaxonomyPage() {
         {/* Loading State */}
         {loading && (
           <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-[var(--surface)] rounded-xl border border-slate-200 dark:border-slate-800">
-            <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
+            <Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin mb-3" />
             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Đang tải danh mục kỹ năng...</p>
           </div>
         )}
@@ -243,7 +240,7 @@ export default function AdminTaxonomyPage() {
             <p className="text-xs text-rose-600 dark:text-rose-400 max-w-md mx-auto">{error}</p>
             <button
               onClick={fetchSkills}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+              className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Thử lại
             </button>
@@ -284,7 +281,7 @@ export default function AdminTaxonomyPage() {
                       {s.normalizedKey}
                     </td>
                     <td className="py-4 px-4">
-                      <span className="px-2 py-0.5 rounded-xl text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40">
+                      <span className="px-2 py-0.5 rounded-xl text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/40 text-[var(--primary)] border border-indigo-100 dark:border-indigo-900/40">
                         {s.category || 'General'}
                       </span>
                     </td>
@@ -352,74 +349,114 @@ export default function AdminTaxonomyPage() {
         )}
 
         {/* Create Skill Modal */}
-        {isCreateModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600">
-                  <Tag className="w-6 h-6" />
+        <AnimatedModalShell
+          isOpen={isCreateModalOpen}
+          onRequestClose={() => {
+            if (creating) return;
+            setCreateError(null);
+            setIsCreateModalOpen(false);
+          }}
+          titleId="create-skill-modal-title"
+          descriptionId="create-skill-modal-desc"
+          panelClassName="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-6 py-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-[var(--primary-light)] text-[var(--primary)]">
+                <Tag className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 id="create-skill-modal-title" className="text-base font-bold text-[var(--heading)]">
+                  Thêm kỹ năng mới
+                </h3>
+                <p id="create-skill-modal-desc" className="text-xs text-[var(--text-secondary)]">
+                  Bổ sung từ khóa chuẩn hóa cho hệ thống trích xuất và đối sánh.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (creating) return;
+                setCreateError(null);
+                setIsCreateModalOpen(false);
+              }}
+              aria-label="Đóng hộp thoại"
+              className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--heading)]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleCreateSkill} noValidate className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 space-y-3">
+              {createError && (
+                <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+                  {createError}
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Thêm Kỹ Năng Taxonomy Mới
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Bổ sung từ khóa chuẩn hóa vào kho tri thức của hệ thống matching.
-                  </p>
-                </div>
+              )}
+
+              <div>
+                <label htmlFor="new-skill-name" className="block text-xs font-semibold text-[var(--heading)] mb-1">
+                  Tên kỹ năng <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="new-skill-name"
+                  data-autofocus="true"
+                  type="text"
+                  required
+                  value={newSkillName}
+                  onChange={(e) => {
+                    setNewSkillName(e.target.value);
+                    if (createError) setCreateError(null);
+                  }}
+                  placeholder="Ví dụ: Spring Boot, React, PostgreSQL..."
+                  className="w-full p-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--heading)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
+                />
               </div>
 
-              <form onSubmit={handleCreateSkill} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Tên kỹ năng (Display Name) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newSkillName}
-                    onChange={(e) => setNewSkillName(e.target.value)}
-                    placeholder="VD: Spring Boot, React, PostgreSQL..."
-                    className="w-full p-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Phân loại (Category) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newSkillCategory}
-                    onChange={(e) => setNewSkillCategory(e.target.value)}
-                    placeholder="VD: Backend, Frontend, DevOps, Database..."
-                    className="w-full p-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateModalOpen(false)}
-                    disabled={creating}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={creating}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-1.5"
-                  >
-                    {creating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    Lưu kỹ năng
-                  </button>
-                </div>
-              </form>
+              <div>
+                <label htmlFor="new-skill-category" className="block text-xs font-semibold text-[var(--heading)] mb-1">
+                  Phân loại <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="new-skill-category"
+                  type="text"
+                  required
+                  value={newSkillCategory}
+                  onChange={(e) => {
+                    setNewSkillCategory(e.target.value);
+                    if (createError) setCreateError(null);
+                  }}
+                  placeholder="Ví dụ: Backend, Frontend, DevOps, Database..."
+                  className="w-full p-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--heading)] focus:outline-hidden focus:ring-2 focus:ring-[var(--primary)]"
+                />
+              </div>
             </div>
-          </div>
-        )}
+
+            <div className="shrink-0 flex items-center justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-3.5 bg-[var(--surface)]">
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateError(null);
+                  setIsCreateModalOpen(false);
+                }}
+                disabled={creating}
+                className="min-h-10 px-4 py-2 rounded-lg border border-[var(--border)] text-xs font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)] disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={creating}
+                className="min-h-10 px-4 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {creating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Lưu kỹ năng
+              </button>
+            </div>
+          </form>
+        </AnimatedModalShell>
 
       </main>
     </div>
