@@ -11,118 +11,27 @@ test.describe('Figma Pixel-Perfect Authentication Screens & UX Verification', ()
     });
   });
 
-  test('01: Candidate Login - Split Screen, Social Logins (Google, GitHub, LinkedIn), Password Toggle & VI-EN translation', async ({ page }) => {
+  test('01: Login uses the shared modal, password toggle and language switch', async ({ page }) => {
     await page.goto('/login?role=candidate');
-    await page.waitForLoadState('domcontentloaded');
-
-    // 1. Verify Left Column (Candidate Hero in VI)
-    const hero = page.locator('[data-testid="auth-hero-banner"]');
-    await expect(hero).toBeVisible();
-    await expect(hero.getByRole('heading', { name: /bắt đầu hành trình/i })).toBeVisible();
-    await expect(hero.getByText(/tạo tài khoản ứng viên trên midcv/i)).toBeVisible();
-
-    // 2. Verify Right Column (Form in VI)
-    await expect(page.getByText('Đăng nhập tài khoản')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Chào mừng quay trở lại!' })).toBeVisible();
-    await expect(page.locator('#login-role-candidate-btn')).toBeVisible();
-    await expect(page.locator('#login-role-recruiter-btn')).toBeVisible();
-    await expect(page.locator('#login-role-candidate-btn')).toHaveText(/ứng viên/i);
-    await expect(page.locator('#login-role-recruiter-btn')).toHaveText(/nhà tuyển dụng/i);
-
-    // Verify Active Candidate Tab style
-    await expect(page.locator('#login-role-candidate-btn')).toHaveClass(/text-\[#2563EB\]/);
-
-    // Verify Form Inputs
-    const emailInput = page.locator('#login-email-input');
-    const passwordInput = page.locator('#login-password-input');
-    await expect(emailInput).toBeVisible();
-    await expect(passwordInput).toBeVisible();
-    await expect(passwordInput).toHaveAttribute('type', 'password');
-
-    // 3. Test Password Visibility Toggle in Login
-    const loginToggleBtn = passwordInput.locator('xpath=following-sibling::button');
-    await expect(loginToggleBtn).toBeVisible();
-    await expect(loginToggleBtn).toHaveAttribute('type', 'button');
-
-    // Click toggle to reveal password
-    await loginToggleBtn.click();
-    await expect(passwordInput).toHaveAttribute('type', 'text');
-
-    // Click toggle again to hide password
-    await loginToggleBtn.click();
-    await expect(passwordInput).toHaveAttribute('type', 'password');
-
-    // Verify Checkbox & Forgot Password Link
-    await expect(page.getByText('Ghi nhớ đăng nhập')).toBeVisible();
-    await expect(page.getByText('Quên mật khẩu?')).toBeVisible();
-
-    // Verify Language Switcher & Dark/Light Theme Switch
-    await expect(page.locator('#login-lang-switch-btn')).toBeVisible();
-    await expect(page.getByRole('switch')).toBeVisible();
-
-    // Verify Submit CTA text in VI
-    await expect(page.locator('#login-submit-btn')).toHaveText(/đăng nhập với tư cách ứng viên/i);
-
-    // Verify Social Logins (Google, GitHub, LinkedIn) under divider
-    await expect(page.getByText('- Hoặc tiếp tục với -')).toBeVisible();
-    await expect(page.getByRole('button', { name: /google/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /github/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /linkedin/i })).toBeVisible();
-
-    // Test OAuth simulated interaction
-    await page.getByRole('button', { name: /google/i }).click();
-    await expect(page.getByText(/đang kết nối xác thực/i)).toBeVisible();
-
-    // 4. Test Full Page English Translation when clicking Language Switcher
-    await page.locator('#login-lang-switch-btn').click();
-    await expect(page.locator('#login-lang-switch-btn')).toHaveText(/EN/i);
-
-    // Verify entire left hero translated to English
-    await expect(hero.getByRole('heading', { name: /start your career/i })).toBeVisible();
-    await expect(hero.getByText(/create a candidate account on midcv/i)).toBeVisible();
-
-    // Verify entire right form translated to English
-    await expect(page.getByText('Account Sign In')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Welcome back!' })).toBeVisible();
-    await expect(page.locator('#login-role-candidate-btn')).toHaveText(/candidate/i);
-    await expect(page.locator('#login-role-recruiter-btn')).toHaveText(/recruiter/i);
-    await expect(page.getByText('Email or Phone number')).toBeVisible();
-    await expect(page.getByText('Password *')).toBeVisible();
-    await expect(page.getByText('Remember me')).toBeVisible();
-    await expect(page.getByText('Forgot password?')).toBeVisible();
-    await expect(page.locator('#login-submit-btn')).toHaveText(/sign in as candidate/i);
-    await expect(page.getByText('- Or continue with -')).toBeVisible();
-    await expect(page.getByText("Don't have an account?")).toBeVisible();
-    await expect(page.getByText('Register now')).toBeVisible();
-
-    // Test Theme Switch interaction
-    await page.getByRole('switch').click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', /light|dark/);
-
-    // Take screenshot in English
-    await page.screenshot({ path: 'e2e/screenshots/figma/01-candidate-login.png', fullPage: true });
+    const dialog=page.getByTestId('auth-modal');
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('auth-hero-banner')).toHaveCount(0);
+    const password=dialog.locator('#auth-login-password');
+    await expect(password).toHaveAttribute('type','password');
+    await password.locator('xpath=following-sibling::button').click();
+    await expect(password).toHaveAttribute('type','text');
+    await expect(dialog.getByRole('button',{name:'Google',exact:true})).toBeVisible();
+    await expect(dialog.getByRole('button',{name:'GitHub',exact:true})).toBeVisible();
+    await dialog.locator('button[title]').filter({hasText:'VI'}).click();
+    await expect(dialog.getByRole('button',{name:'Sign in now',exact:true})).toBeVisible();
+    await expect(dialog.locator('#auth-login-email')).toBeVisible();
   });
 
-  test('02: HR Login via Role Switcher - seamless sync without page reload', async ({ page }) => {
-    await page.goto('/login?role=candidate');
-    await page.waitForLoadState('domcontentloaded');
-
-    // Click HR / Recruiter tab
-    await page.locator('#login-role-recruiter-btn').click();
-
-    // Verify Left Column switched to Recruiter Hero
-    const hero = page.locator('[data-testid="auth-hero-banner"]');
-    await expect(hero.getByRole('heading', { name: /kết nối đúng ứng viên/i })).toBeVisible();
-    await expect(hero.getByText(/tạo tài khoản nhà tuyển dụng trên midcv/i)).toBeVisible();
-
-    // Verify Submit CTA text updated
-    await expect(page.locator('#login-submit-btn')).toHaveText(/đăng nhập với tư cách nhà tuyển dụng/i);
-
-    // Verify URL query parameter synced to hr
-    expect(page.url()).toContain('role=hr');
-
-    // Take screenshot
-    await page.screenshot({ path: 'e2e/screenshots/figma/02-hr-login.png', fullPage: true });
+  test('02: HR login route uses the shared modal', async ({ page }) => {
+    await page.goto('/employers/login');
+    await expect(page.getByTestId('auth-modal')).toBeVisible();
+    await expect(page.getByTestId('auth-hero-banner')).toHaveCount(0);
+    await expect(page.locator('#auth-login-submit')).toBeVisible();
   });
 
   test('03: Candidate Register - Password Visibility Toggle, Password Strength Bar & Password Match Indicator', async ({ page }) => {
@@ -275,8 +184,8 @@ test.describe('Figma Pixel-Perfect Authentication Screens & UX Verification', ()
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1);
 
     // Verify key elements visible and accessible
-    await expect(page.locator('#login-email-input')).toBeVisible();
-    await expect(page.locator('#login-submit-btn')).toBeVisible();
+    await expect(page.locator('#auth-login-email')).toBeVisible();
+    await expect(page.locator('#auth-login-submit')).toBeVisible();
 
     await page.screenshot({ path: 'e2e/screenshots/figma/05-mobile-login.png', fullPage: true });
   });
