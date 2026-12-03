@@ -8,6 +8,15 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
 class OAuthBrowserBindingTest {
+    @Test void missingProviderConfigurationReturnsToLoginInsteadOfRawJson() {
+        OAuthService service=mock(OAuthService.class);
+        when(service.authorizationUrl("google",null,null)).thenThrow(new OAuthFlowException("provider_not_configured","Not configured"));
+        when(service.errorRedirect("provider_not_configured")).thenReturn("http://localhost:3000/login?oauth_error=provider_not_configured");
+        var response=new OAuthController(service).start("google",null,new MockHttpServletRequest());
+        assertEquals(302,response.getStatusCode().value());
+        assertTrue(response.getHeaders().getFirst("Location").contains("provider_not_configured"));
+        assertNull(response.getHeaders().getFirst("Set-Cookie"));
+    }
     @Test void startSetsHttpOnlySameSiteStateCookie() {
         OAuthService service=mock(OAuthService.class);
         when(service.authorizationUrl("google",null,null)).thenReturn("https://accounts.google.com/o/oauth2/v2/auth?state=state-fixture");

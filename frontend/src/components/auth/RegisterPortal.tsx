@@ -89,22 +89,12 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
   const handleOAuth = (provider: "google" | "github" | "linkedin") => {
     if (busy) return;
 
-    if (role === "RECRUITER") {
-      setSuccessNotice(null);
-      setError(
-        isVi
-          ? "Đăng ký Nhà tuyển dụng cần thông tin doanh nghiệp; hãy dùng biểu mẫu để hoàn tất hồ sơ."
-          : "Recruiter registration requires company details. Use the form to complete the profile.",
-      );
-      return;
-    }
-
     setOauthLoading(provider);
     setError(null);
     setSuccessNotice(null);
 
     window.location.replace(
-      `${BASE_URL}/api/v1/auth/oauth/${provider}/start?next=%2Fcandidate`,
+      `${BASE_URL}/api/v1/auth/oauth/${provider}/start?next=${role === 'RECRUITER' ? '%2Frecruiter' : '%2Fcandidate'}`,
     );
   };
 

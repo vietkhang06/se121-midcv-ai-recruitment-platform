@@ -253,7 +253,8 @@ export const AuthModal: React.FC = () => {
     setLoginError(null);
     setRegisterError(null);
     const currentPath = `${window.location.pathname}${window.location.search}`;
-    const safeNext = internalPath(intendedAction?.target ?? currentPath) ?? '/candidate';
+    const safeNext = activeTab === 'REGISTER' && registerRole === 'RECRUITER'
+      ? '/recruiter' : internalPath(intendedAction?.target ?? currentPath) ?? '/candidate';
     window.location.replace(`${BASE_URL}/api/v1/auth/oauth/${provider}/start?next=${encodeURIComponent(safeNext)}`);
   };
 

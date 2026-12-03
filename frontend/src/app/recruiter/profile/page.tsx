@@ -11,7 +11,7 @@ import {
 import { DeactivateAccountSection } from '@/components/common/DeactivateAccountSection';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { fetchRecruiterProfile } from '@/lib/api';
+import { fetchRecruiterProfile, fetchOAuthConnections, beginOAuthLink, type OAuthConnectionsState } from '@/lib/api';
 import { statusLabel } from '@/lib/statusLabels';
 import type { RecruiterProfile } from '@/types';
 
@@ -23,6 +23,24 @@ export default function RecruiterProfilePage() {
   const [profile, setProfile] = useState<RecruiterProfile>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [connections, setConnections] = useState<OAuthConnectionsState>();
+  const [linkError, setLinkError] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const query = new URLSearchParams(window.location.search);
+    if (query.has('linkError')) setLinkError(vi ? 'Liên kết chưa hoàn tất. Hãy thử lại; danh tính có thể đã thuộc tài khoản khác.' : 'Linking failed. Retry; this identity may belong to another account.');
+    void fetchOAuthConnections().then(value => { if (active) setConnections(value); })
+      .catch(e => { if (active) setLinkError(e instanceof Error ? e.message : 'Could not load connections.'); });
+    return () => { active = false; };
+  }, [attempt, vi]);
+
+  const link = async (provider: 'google' | 'github') => {
+    setLinkBusy(true); setLinkError('');
+    try { window.location.assign(await beginOAuthLink(provider)); }
+    catch (e) { setLinkError(e instanceof Error ? e.message : 'Could not link account.'); setLinkBusy(false); }
+  };
 
   useEffect(() => {
     let active = true;
@@ -45,8 +63,8 @@ export default function RecruiterProfilePage() {
   }, [attempt]);
 
   const name =
-    user?.fullName ||
     profile?.fullName ||
+    user?.fullName ||
     (vi ? 'Nhà tuyển dụng' : 'Recruiter');
 
   const email = profile?.email || user?.email;
@@ -129,6 +147,17 @@ export default function RecruiterProfilePage() {
           email={email}
         />
       </div>
+
+      <section className={`${profilePanel} space-y-4`}>
+        <h2 className="text-lg font-bold">{vi ? 'Liên kết đăng nhập' : 'Sign-in connections'}</h2>
+        <p className="text-sm">{vi ? 'Liên kết với tài khoản HR hiện tại. Vai trò và doanh nghiệp của bạn được giữ nguyên.' : 'Link to your current HR account. Your role and company stay the same.'}</p>
+        {(['google', 'github'] as const).map(provider => <div key={provider} className="flex flex-wrap items-center justify-between gap-3">
+          <span>{provider === 'google' ? 'Google' : 'GitHub'} · {connections?.[provider].connected ? (vi ? 'Đã liên kết' : 'Connected') : connections?.[provider].configured === false ? (vi ? 'Chưa cấu hình' : 'Not configured') : (vi ? 'Chưa liên kết' : 'Not connected')}</span>
+          <button type="button" className={profileButton} disabled={linkBusy || !connections || connections[provider].connected || !connections[provider].configured} onClick={() => void link(provider)}>{vi ? 'Liên kết' : 'Connect'}</button>
+        </div>)}
+        {linkError && <p role="alert">{linkError}</p>}
+        <button type="button" className={profileButton} onClick={() => { setLinkError(''); setAttempt(value => value + 1); }}>{vi ? 'Làm mới' : 'Refresh'}</button>
+      </section>
 
       <DeactivateAccountSection />
 
