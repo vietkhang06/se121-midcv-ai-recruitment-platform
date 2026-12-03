@@ -35,7 +35,7 @@ export const CandidateRankingTable: React.FC<CandidateRankingTableProps> = ({
               <th className="py-4 px-4 text-center w-48">{isVi ? 'Điểm tổng thể' : 'Overall score'}</th>
               <th className="py-4 px-4 text-center">Core JD-CV</th>
               <th className="py-4 px-4 text-center">{isVi ? 'Tín hiệu GitHub' : 'GitHub signal'}</th>
-              <th className="py-4 px-4">{isVi ? 'Kỹ năng Bắt buộc (Gating)' : 'Required Skills (Gating)'}</th>
+              <th className="py-4 px-4">{isVi ? 'Kỹ năng bắt buộc' : 'Required skills'}</th>
               <th className="py-4 px-4 text-center">{isVi ? 'Kinh nghiệm' : 'Experience'}</th>
               <th className="py-4 px-4 text-right">{isVi ? 'Thao tác' : 'Actions'}</th>
             </tr>
@@ -126,8 +126,8 @@ export const CandidateRankingTable: React.FC<CandidateRankingTableProps> = ({
                           <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1">
                             <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
                             {isVi
-                              ? `Thiếu ${missing} bắt buộc (Gated)`
-                              : `Missing ${missing} required (Gated)`}
+                              ? `Thiếu ${missing} bắt buộc`
+                              : `Missing ${missing} required`}
                           </span>
                         )}
                       </div>

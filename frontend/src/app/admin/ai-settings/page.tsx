@@ -15,14 +15,11 @@ export default function AdminAiSettingsPage() {
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <Link
                         href="/admin"
-                        className="hover:text-indigo-600 dark:hover:text-indigo-400 transition flex items-center gap-1"
+                        className="hover:text-[var(--primary)] transition flex items-center gap-1"
                     >
                         <ArrowLeft className="w-3.5 h-3.5" />
                         <span>
-                            {t(
-                                'admin.backToDashboard',
-                                'Quay lại Bảng điều khiển Quản trị'
-                            )}
+                            Quay lại Tổng quan Quản trị
                         </span>
                     </Link>
                 </div>
@@ -31,7 +28,7 @@ export default function AdminAiSettingsPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
                     <div>
                         <div className="flex items-center gap-2.5">
-                            <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-sm">
+                            <div className="p-2 rounded-xl bg-[var(--primary)] text-white shadow-sm">
                                 <Cpu className="w-6 h-6" />
                             </div>
 
@@ -51,17 +48,7 @@ export default function AdminAiSettingsPage() {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/50 shrink-0">
-                        <ShieldAlert className="w-4 h-4 text-rose-500" />
-                        <span>
-                            {t(
-                                'admin.adminOnly',
-                                'Khu vực Độc quyền Quản trị viên (Admin Only)'
-                            )}
-                        </span>
-                    </div>
                 </div>
-
                 {/* AI Settings Form Panel */}
                 <AiSettingsPanel />
             </main>

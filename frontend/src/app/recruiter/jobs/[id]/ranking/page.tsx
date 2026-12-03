@@ -1,10 +1,12 @@
 'use client';
 
 import { AccountAvatar } from '@/components/account/AccountAvatar';
-import { formatMatchScore, matchPresentation } from '@/lib/matchPresentation';
+import { formatMatchScore, matchPresentation, shouldRefreshApplicationMatch } from '@/lib/matchPresentation';
+import { useApplicationMatchRefresh } from '@/lib/useApplicationMatchRefresh';
+import { RescoreMatchButton } from '@/components/recruiter/RescoreMatchButton';
 import { MatchScoreBadge } from '@/components/recruiter/MatchScoreBadge';
 import { statusLabel } from '@/lib/statusLabels';
-import React, { Suspense, useState, useEffect, use, useMemo, useRef } from 'react';
+import React, { Suspense, useState, useEffect, use, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { rankingReturnPath } from '@/lib/navigationIntent';
@@ -53,10 +55,10 @@ function RankingContent({ id }: { id: string }) {
   const rankingRequestIdRef = useRef(0);
   const inspectionRequestIdRef = useRef(0);
 
-  const loadData = () => {
+  const loadData = useCallback((background = false) => {
     const requestId = ++rankingRequestIdRef.current;
     setIsLoading(true);
-    setFetchError(null);
+    if (!background) setFetchError(null);
     Promise.all([
       fetchRecruiterJobById(id),
       fetchCandidateRankings(id),
@@ -78,7 +80,7 @@ function RankingContent({ id }: { id: string }) {
       .finally(() => {
         if (requestId === rankingRequestIdRef.current) setIsLoading(false);
       });
-  };
+  }, [id]);
 
   useEffect(() => {
     const requestId = ++rankingRequestIdRef.current;
@@ -146,6 +148,14 @@ function RankingContent({ id }: { id: string }) {
     };
   }, [topApplicationId, inspectionRevision]);
 
+  const refreshRanking = useCallback(() => {
+    loadData(true);
+    setInspectionRevision(value => value + 1);
+  }, [loadData]);
+  const hasProcessing = !fetchError && applications.some(app =>
+    shouldRefreshApplicationMatch(app.aiAnalysisConsent, app.aiProcessingStatus, app.matchStatus));
+  const rankingRefresh = useApplicationMatchRefresh(hasProcessing, isLoading, refreshRanking);
+
   const filteredRankings = useMemo(() => {
     let result = verifiedRankings;
     if (minScoreFilter > 0) {
@@ -160,7 +170,7 @@ function RankingContent({ id }: { id: string }) {
   const topInspection = topInspectionResult && topInspectionResult.applicationId === topApplicationId
     ? topInspectionResult.data
     : null;
-  const pageIsLoading = isLoading || loadedJobId !== id;
+  const pageIsLoading = loadedJobId !== id;
 
   if (pageIsLoading) {
     return (
@@ -182,7 +192,7 @@ function RankingContent({ id }: { id: string }) {
           title={locale === 'vi' ? 'Không thể tải Bảng Xếp Hạng AI' : 'Failed to load AI Ranking'}
           description={fetchError || (locale === 'vi' ? 'Không tìm thấy vị trí tuyển dụng.' : 'Job opening not found.')}
           primaryCtaText={locale === 'vi' ? 'Thử lại' : 'Retry'}
-          onPrimaryCtaClick={loadData}
+          onPrimaryCtaClick={() => loadData()}
         />
       </div>
     );
@@ -219,15 +229,25 @@ function RankingContent({ id }: { id: string }) {
               </p>
             </div>
 
-            {selectedCompareCandidates.length > 0 && (
-              <button
-                onClick={() => setIsCompareModalOpen(true)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-[var(--primary)] hover:bg-[var(--primary)] shadow-md shadow-blue-500/20 transition active:scale-95 flex-shrink-0 cursor-pointer"
-              >
-                <Layers className="w-4 h-4 text-white" />
-                <span>{locale === 'vi' ? `So Sánh (${selectedCompareCandidates.length} Ứng viên)` : `Compare (${selectedCompareCandidates.length} Candidates)`}</span>
+            <div className="flex flex-wrap items-start gap-3">
+              <RescoreMatchButton jobId={id} disabled={applications.length === 0} onQueued={() => {
+                rankingRefresh.reset();
+                refreshRanking();
+              }} />
+              <button type="button" onClick={refreshRanking} disabled={isLoading}
+                className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-sm font-semibold disabled:opacity-50">
+                {locale === 'vi' ? 'Tải lại bảng điểm' : 'Refresh scores'}
               </button>
-            )}
+              {selectedCompareCandidates.length > 0 && (
+                <button
+                  onClick={() => setIsCompareModalOpen(true)}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-[var(--primary)] hover:bg-[var(--primary)] shadow-md shadow-blue-500/20 transition active:scale-95 flex-shrink-0 cursor-pointer"
+                >
+                  <Layers className="w-4 h-4 text-white" />
+                  <span>{locale === 'vi' ? `So Sánh (${selectedCompareCandidates.length} Ứng viên)` : `Compare (${selectedCompareCandidates.length} Candidates)`}</span>
+                </button>
+              )}
+            </div>
           </div>
         </Reveal>
 

@@ -178,40 +178,36 @@ export default function HRDashboardPage() {
 
       )}
 
-      {/* Welcome Banner */}
-      <Reveal direction="up" delay={0}>
-        <div className="bg-gradient-to-r from-[var(--retro-deep)] via-[var(--retro-deep)] to-[var(--retro-deep)] text-white rounded-xl p-8 border border-blue-900/30 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <h2 suppressHydrationWarning className="text-2xl sm:text-3xl font-editorial font-normal text-white">
-              {isVi ? 'Chào mừng trở lại, ' : 'Welcome back, '}{company?.name || (isVi ? 'Nhà tuyển dụng' : 'Recruiter')}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-200 font-light leading-relaxed">
-              {isVi ? (
-                <>Hệ sinh thái <strong className="font-semibold text-white">mid<span className="text-[var(--success)]">CV</span><sup>®</sup></strong> đang đồng bộ các vị trí tuyển dụng với mô hình trích xuất thực thể và đối sánh vector chuẩn hóa.</>
-              ) : (
-                <>The <strong className="font-semibold text-white">mid<span className="text-[var(--success)]">CV</span><sup>®</sup></strong> ecosystem is syncing requisition vectors and candidate semantic pipelines.</>
-              )}
-            </p>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <Link
-              href="/recruiter/jobs/new"
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--success)] hover:bg-[var(--retro-deep)] text-white transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{isVi ? 'Đăng Tin Tuyển Dụng' : 'Post New Job'}</span>
-            </Link>
-            {jobs.length > 0 && (
-              <Link
-                href={`/recruiter/jobs/${jobs[0].id}/applications`}
-                className="px-4 py-2 rounded-xl text-xs font-medium border border-white/25 text-white hover:bg-white/10 transition cursor-pointer"
-              >
-                {isVi ? 'Duyệt Ứng Viên' : 'Review Candidates'}
-              </Link>
-            )}
-          </div>
+      {/* Actionable Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+        <div className="space-y-1">
+          <h2 suppressHydrationWarning className="text-lg font-bold text-[var(--heading)]">
+            {company?.name || (isVi ? 'Bảng điều khiển tuyển dụng' : 'Recruitment workspace')}
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {isVi
+              ? `${applications.filter(a => a.status === 'SUBMITTED').length} hồ sơ mới chờ duyệt · ${draftJobs.length} tin nháp chưa đăng`
+              : `${applications.filter(a => a.status === 'SUBMITTED').length} new applications pending review · ${draftJobs.length} draft jobs`}
+          </p>
         </div>
-      </Reveal>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/recruiter/jobs/new"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 transition"
+          >
+            <Plus className="size-4" />
+            <span>{isVi ? 'Đăng tin tuyển dụng' : 'Post a job'}</span>
+          </Link>
+          {jobs.length > 0 && (
+            <Link
+              href={`/recruiter/jobs/${jobs[0].id}/applications`}
+              className="inline-flex min-h-10 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)] transition"
+            >
+              {isVi ? 'Duyệt ứng viên' : 'Review candidates'}
+            </Link>
+          )}
+        </div>
+      </div>
 
       {isLoading ? (
         <EmptyState
@@ -296,14 +292,14 @@ export default function HRDashboardPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center pt-1">
                 {[
-                  { count: applications.filter(a => a.status === 'SUBMITTED').length, label: isVi ? 'Mới nộp (Submitted)' : 'Submitted' },
+                  { count: applications.filter(a => a.status === 'SUBMITTED').length, label: isVi ? 'Mới nộp' : 'Submitted' },
                   { count: applications.filter(a => a.status === 'REVIEWED' || a.status === 'MATCHED').length, label: isVi ? 'Sàng lọc' : 'Screening' },
-                  { count: applications.filter(a => a.status === 'SHORTLISTED').length, label: isVi ? 'Đã vào danh sách chọn' : 'Shortlisted' },
+                  { count: applications.filter(a => a.status === 'SHORTLISTED').length, label: isVi ? 'Vào danh sách chọn' : 'Shortlisted' },
                   { count: applications.filter(a => a.status === 'REJECTED').length, label: isVi ? 'Đã từ chối' : 'Rejected' },
                 ].map((st, idx) => (
                   <div key={idx} className="bg-slate-50 dark:bg-[var(--surface)] border border-slate-200/80 dark:border-[var(--border)] rounded-xl p-3">
-                    <div className="text-xl font-bold font-editorial text-slate-900 dark:text-white">{st.count}</div>
-                    <div className="text-[10px] font-sans uppercase text-slate-500 dark:text-slate-400 mt-0.5">{st.label}</div>
+                    <div className="text-xl font-bold text-slate-900 dark:text-white">{st.count}</div>
+                    <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{st.label}</div>
                   </div>
                 ))}
               </div>

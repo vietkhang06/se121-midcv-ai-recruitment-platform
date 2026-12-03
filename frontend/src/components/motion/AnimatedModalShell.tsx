@@ -124,8 +124,9 @@ export function AnimatedModalShell({
 
   return createPortal((
     <div
-      className={`motion-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm ${overlayClassName}`}
+      className={`motion-modal-overlay fixed inset-0 h-dvh overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm ${overlayClassName}`}
       data-modal-shell="true"
+      data-lenis-prevent="true"
       data-state={phase}
       data-testid={testId ? `${testId}-overlay` : undefined}
       onMouseDown={(event) => {
@@ -140,7 +141,7 @@ export function AnimatedModalShell({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className={`motion-modal-panel ${panelClassName}`}
+        className={`motion-modal-panel my-auto ${panelClassName}`}
         data-state={phase}
         data-testid={testId}
       >

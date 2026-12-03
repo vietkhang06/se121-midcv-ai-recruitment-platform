@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { fetchAdminDashboardStats, testAiSettings } from '@/lib/api';
 import { AdminDashboardStats } from '@/types';
+import { statusLabel } from '@/lib/statusLabels';
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
@@ -75,59 +76,59 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen bg-[var(--surface)] dark:bg-[var(--surface)] text-slate-800 dark:text-slate-100 transition-colors">
       <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
         
-        {/* Executive Header Banner */}
-        <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[var(--retro-deep)] via-[var(--retro-deep)] to-[var(--retro-deep)] p-6 sm:p-8 border border-indigo-900/40 text-white shadow-xl">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="px-2.5 py-0.5 rounded-xl text-[10px] font-sans font-bold tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 uppercase">
-                  Central Admin Command
-                </span>
+        {/* Admin Operational Header */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {error ? (
-                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                    <span className="w-2 h-2 rounded-xl bg-rose-400" />
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">
                     Mất kết nối máy chủ quản trị
                   </span>
                 ) : loading ? (
-                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl text-[10px] font-bold bg-slate-500/20 text-slate-300 border border-slate-500/30">
-                    <span className="w-2 h-2 rounded-xl bg-slate-400 animate-pulse" />
-                    Đang đồng bộ...
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
+                    Đang tải dữ liệu…
                   </span>
                 ) : stats?.aiStatus?.provider ? (
-                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    <span className="w-2 h-2 rounded-xl bg-emerald-400 animate-pulse" />
-                    Hệ Thống Hoạt Động (Production Active)
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    Dịch vụ AI: {stats.aiStatus.provider}
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                    <span className="w-2 h-2 rounded-xl bg-amber-400" />
-                    Cần kiểm tra động cơ AI
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                    Chưa có cấu hình AI hoạt động
                   </span>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                Bảng Điều Khiển Quản Trị Hệ Thống MidCV
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--heading)]">
+                Tổng quan vận hành quản trị
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Giám sát trung tâm toàn bộ hoạt động nền tảng, thẩm định pháp lý doanh nghiệp, kiểm soát an toàn tài khoản người dùng và nhật ký kiểm toán bất biến.
+              <p className="text-sm text-[var(--text-secondary)]">
+                Ưu tiên xử lý hàng đợi thẩm định doanh nghiệp, báo cáo nội dung và khiếu nại đang chờ.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0 flex-wrap">
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
               <button
                 onClick={loadData}
                 disabled={loading}
-                className="px-3.5 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)] disabled:opacity-50 cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`size-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
                 <span>Làm mới</span>
               </button>
               <Link
                 href="/admin/companies"
-                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition flex items-center gap-2 shadow-sm whitespace-nowrap active:scale-95"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 whitespace-nowrap"
               >
-                <Building2 className="w-4 h-4" />
-                <span>Hàng đợi Thẩm định</span>
+                <Building2 className="size-4" />
+                <span>Hàng đợi thẩm định ({loading ? '…' : (stats?.companiesPendingCount || 0) + (stats?.companiesUnderReviewCount || 0)})</span>
+              </Link>
+              <Link
+                href="/admin/moderation"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)] whitespace-nowrap"
+              >
+                <ShieldAlert className="size-4" />
+                <span>Báo cáo &amp; kiểm duyệt ({loading ? '…' : stats?.pendingReportsCount || 0})</span>
               </Link>
             </div>
           </div>
@@ -170,7 +171,7 @@ export default function AdminDashboardPage() {
               <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                 {stats?.candidatesCount || 0} Ứng viên • {stats?.recruitersCount || 0} Tuyển dụng
               </span>
-              <Link href="/admin/users" className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              <Link href="/admin/users" className="text-[11px] font-bold text-[var(--primary)] hover:underline">
                 Quản lý →
               </Link>
             </div>
@@ -196,7 +197,7 @@ export default function AdminDashboardPage() {
               <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                 {stats?.companiesUnderReviewCount || 0} Đang review • {stats?.companiesSuspendedCount || 0} Đình chỉ
               </span>
-              <Link href="/admin/companies" className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              <Link href="/admin/companies" className="text-[11px] font-bold text-[var(--primary)] hover:underline">
                 Xét duyệt →
               </Link>
             </div>
@@ -222,7 +223,7 @@ export default function AdminDashboardPage() {
               <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                 {stats?.suspendedJobsCount || 0} Tin bị đình chỉ
               </span>
-              <Link href="/admin/moderation" className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              <Link href="/admin/moderation" className="text-[11px] font-bold text-[var(--primary)] hover:underline">
                 Kiểm duyệt →
               </Link>
             </div>
@@ -265,7 +266,7 @@ export default function AdminDashboardPage() {
             <div className="p-6 rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  <Activity className="w-5 h-5 text-[var(--primary)]" />
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Trung Tâm Tác Vụ Quản Trị Hệ Thống
                   </h2>
@@ -277,14 +278,14 @@ export default function AdminDashboardPage() {
                 {/* 1. Doanh nghiệp */}
                 <Link
                   href="/admin/companies"
-                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
+                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--primary)] bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300">
                         <Building2 className="w-4 h-4" />
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all" />
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--primary)] group-hover:translate-x-1 transition-all" />
                     </div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                       Thẩm Định Doanh Nghiệp
@@ -301,14 +302,14 @@ export default function AdminDashboardPage() {
                 {/* 2. Người dùng */}
                 <Link
                   href="/admin/users"
-                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
+                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--primary)] bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
                         <Users className="w-4 h-4" />
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all" />
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--primary)] group-hover:translate-x-1 transition-all" />
                     </div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                       Quản Trị Người Dùng
@@ -325,14 +326,14 @@ export default function AdminDashboardPage() {
                 {/* 3. Kiểm duyệt */}
                 <Link
                   href="/admin/moderation"
-                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
+                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--primary)] bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <div className="p-2 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300">
                         <ShieldAlert className="w-4 h-4" />
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all" />
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--primary)] group-hover:translate-x-1 transition-all" />
                     </div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                       Kiểm Duyệt Tin & Báo Cáo
@@ -349,14 +350,14 @@ export default function AdminDashboardPage() {
                 {/* 4. Taxonomy */}
                 <Link
                   href="/admin/taxonomy"
-                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
+                  className="group p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--primary)] bg-slate-50/50 dark:bg-[var(--surface)] transition flex flex-col justify-between"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
                         <Tags className="w-4 h-4" />
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-1 transition-all" />
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--primary)] group-hover:translate-x-1 transition-all" />
                     </div>
                     <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                       Từ Điển Taxonomy Kỹ Năng
@@ -376,12 +377,12 @@ export default function AdminDashboardPage() {
             <div className="p-6 rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <History className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  <History className="w-5 h-5 text-[var(--primary)]" />
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Nhật Ký Tác Vụ Quản Trị Gần Đây
                   </h2>
                 </div>
-                <Link href="/admin/audit-logs" className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+                <Link href="/admin/audit-logs" className="text-xs font-bold text-[var(--primary)] hover:underline">
                   Xem tất cả →
                 </Link>
               </div>
@@ -396,7 +397,7 @@ export default function AdminDashboardPage() {
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 font-semibold">
                         <th className="pb-2.5">Thời gian</th>
-                        <th className="pb-2.5">Quản trị viên</th>
+                        <th className="pb-2.5">Người thực hiện</th>
                         <th className="pb-2.5">Hành động</th>
                         <th className="pb-2.5">Đối tượng</th>
                         <th className="pb-2.5">Chi tiết / Lý do</th>
@@ -412,12 +413,12 @@ export default function AdminDashboardPage() {
                             {log.adminEmail}
                           </td>
                           <td className="py-2.5">
-                            <span className="px-2 py-0.5 rounded font-sans text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/40">
-                              {log.action}
+                            <span title={log.action} className="px-2 py-0.5 rounded font-sans text-[10px] font-bold bg-[var(--primary-light)] text-[var(--primary)] border border-[var(--border)]">
+                              {statusLabel(log.action, 'vi') !== 'Chưa xác định' ? statusLabel(log.action, 'vi') : log.action}
                             </span>
                           </td>
-                          <td className="py-2.5 whitespace-nowrap font-sans text-[11px] text-slate-400">
-                            {log.targetType}
+                          <td title={log.targetType} className="py-2.5 whitespace-nowrap font-sans text-[11px] text-slate-500 dark:text-slate-400">
+                            {statusLabel(log.targetType, 'vi') !== 'Chưa xác định' ? statusLabel(log.targetType, 'vi') : log.targetType}
                           </td>
                           <td className="py-2.5 max-w-[200px] truncate text-slate-500 dark:text-slate-400">
                             {log.reason || `${log.previousState || ''} → ${log.newState || ''}`}
@@ -436,7 +437,7 @@ export default function AdminDashboardPage() {
             <div className="p-6 rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Cpu className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  <Cpu className="w-5 h-5 text-[var(--primary)]" />
                   <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                     Động Cơ AI & LLM
                   </h3>
@@ -444,7 +445,7 @@ export default function AdminDashboardPage() {
                 <button
                   onClick={handleQuickAiCheck}
                   disabled={testingAi}
-                  className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="text-[11px] font-bold text-[var(--primary)] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${testingAi ? 'animate-spin' : ''}`} />
                   <span>Test</span>
@@ -453,17 +454,14 @@ export default function AdminDashboardPage() {
 
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                  <span className="text-slate-500 dark:text-slate-400">Chế độ hoạt động</span>
-                  <span className="font-sans font-bold text-indigo-600 dark:text-indigo-400">
-                    {stats?.aiStatus?.provider || '—'}
+                  <span className="text-slate-500 dark:text-slate-400">Trạng thái cấu hình</span>
+                  <span className="font-sans font-semibold text-[var(--heading)]">
+                    {stats?.aiStatus?.provider ? 'Đã cấu hình dịch vụ AI' : 'Chưa cấu hình'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                  <span className="text-slate-500 dark:text-slate-400">Model Cloud</span>
-                  <span className="font-sans text-slate-700 dark:text-slate-300">
-                    {stats?.aiStatus?.cloudModel || 'gpt-4o-mini'}
-                  </span>
-                </div>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Tên model, endpoint và kiểm tra kết nối chi tiết được quản lý tại trang Cấu hình AI.
+                </p>
               </div>
 
               {testResult && (
@@ -479,7 +477,7 @@ export default function AdminDashboardPage() {
 
               <Link
                 href="/admin/ai-settings"
-                className="block text-center py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold text-xs transition"
+                className="block text-center py-2.5 rounded-xl bg-[var(--primary-light)] hover:opacity-90 text-[var(--primary)] font-bold text-xs transition"
               >
                 Cấu hình chuyên sâu →
               </Link>

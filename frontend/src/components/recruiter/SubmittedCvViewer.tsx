@@ -18,10 +18,11 @@ type Source =
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const controls = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm font-semibold text-[var(--heading)]';
 
-export function SubmittedCvViewer({ applicationId, snapshot, locale }: {
+export function SubmittedCvViewer({ applicationId, snapshot, locale, versionId }: {
   applicationId: string;
   snapshot: NonNullable<Application['snapshot']>;
   locale: 'vi' | 'en';
+  versionId?: string;
 }) {
   const vi = locale === 'vi';
   const [source, setSource] = useState<Source>({ kind: 'loading' });
@@ -113,6 +114,8 @@ export function SubmittedCvViewer({ applicationId, snapshot, locale }: {
   const pdf = file?.type === 'application/pdf' ? file.url : wordPdf?.startsWith('blob:') ? wordPdf : null;
   const date = snapshot.snapshotCreatedAt ? new Date(snapshot.snapshotCreatedAt) : null;
 
+  const primaryName = file?.filename || snapshot.cvTitle || (vi ? 'CV ứng tuyển' : 'Submitted CV');
+
   return (
     <section id="submitted-cv" className="min-w-0 scroll-mt-40 space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -121,12 +124,18 @@ export function SubmittedCvViewer({ applicationId, snapshot, locale }: {
             <FileText className="size-5 shrink-0 text-[var(--primary)]" />
             {vi ? 'CV tại thời điểm nộp hồ sơ' : 'CV at submission'}
           </h2>
-          <p className="break-words text-sm text-[var(--text-secondary)]">
-            {snapshot.cvTitle || (vi ? 'CV ứng tuyển' : 'Submitted CV')}
-            {date && Number.isFinite(date.valueOf()) && ` · ${date.toLocaleDateString(vi ? 'vi-VN' : 'en-GB')}`}
+          <p className="break-all text-sm text-[var(--text-secondary)]">
+            <strong className="font-semibold text-[var(--heading)]">{primaryName}</strong>
+            {versionId && ` · ${vi ? 'Phiên bản' : 'Version'} #${versionId.slice(0, 8)}`}
+            {date && Number.isFinite(date.valueOf()) && ` · ${vi ? 'Nộp lúc' : 'Submitted'} ${date.toLocaleString(vi ? 'vi-VN' : 'en-GB')}`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {pdf && (
+            <a className={controls} href={pdf} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-4 shrink-0" /> {vi ? 'Mở PDF ở tab mới' : 'Open PDF in a new tab'}
+            </a>
+          )}
           {file && <a className={controls} href={file.url} download={file.filename}>
             <Download className="size-4 shrink-0" /> {vi ? 'Tải CV gốc' : 'Download original'}
           </a>}
@@ -152,12 +161,6 @@ export function SubmittedCvViewer({ applicationId, snapshot, locale }: {
       </div>}
 
       {pdf && <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="min-w-0 break-all text-[var(--text-secondary)]">{file?.filename}</span>
-          <a href={pdf} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[var(--primary)]">
-            {vi ? 'Mở PDF ở tab mới' : 'Open PDF in a new tab'} <ExternalLink className="size-4" />
-          </a>
-        </div>
         <iframe src={pdf} title={vi ? 'Trình đọc PDF của CV' : 'CV PDF reader'}
           className="h-[min(75vh,56rem)] min-h-96 w-full rounded-xl border border-[var(--border)] bg-white" />
       </div>}

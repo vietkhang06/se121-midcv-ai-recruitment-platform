@@ -4,360 +4,357 @@ import { evidencePresentation } from '@/lib/evidencePresentation';
 import { statusLabel } from '@/lib/statusLabels';
 import React from 'react';
 import { MatchInspectionData } from '@/types';
-import { CheckCircle2, GitBranch, ShieldCheck, Calculator, FileCheck, Layers } from 'lucide-react';
+import { CheckCircle2, Calculator, FileCheck, ChevronDown, Code2 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { staggerDelay } from '@/components/motion';
 
 interface ScoreBreakdownCardProps {
   data: MatchInspectionData;
 }
 
+function skillRowBadge(status: string, vi: boolean) {
+  if (status === 'MATCH') {
+    return {
+      label: vi ? 'Đạt' : 'Matched',
+      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    };
+  }
+  if (status === 'PENDING' || status === 'INSUFFICIENT_EVIDENCE' || status === 'NOT_AVAILABLE' || status === 'UNKNOWN') {
+    return {
+      label: vi ? 'Chưa đủ dữ liệu' : 'Insufficient data',
+      cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    };
+  }
+  return {
+    label: vi ? 'Còn thiếu' : 'Missing',
+    cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+  };
+}
+
+function factorDisplayName(name: string, vi: boolean): string {
+  const lower = name.toLowerCase();
+  if (lower.includes('skill') && lower.includes('req')) return vi ? 'Kỹ năng bắt buộc' : 'Required skills';
+  if (lower.includes('skill') && lower.includes('pref')) return vi ? 'Kỹ năng ưu tiên' : 'Preferred skills';
+  if (lower.includes('exp')) return vi ? 'Kinh nghiệm làm việc' : 'Work experience';
+  if (lower.includes('edu')) return vi ? 'Học vấn & bằng cấp' : 'Education';
+  if (lower.includes('sem') || lower.includes('vector') || lower.includes('proj')) return vi ? 'Ngữ nghĩa & dự án (AI)' : 'Semantic & projects';
+  if (lower.includes('github')) return vi ? 'Tín hiệu GitHub bổ trợ' : 'GitHub supporting signal';
+  return name;
+}
+
 export const ScoreBreakdownCard: React.FC<ScoreBreakdownCardProps> = ({ data }) => {
   const { locale } = useLanguage();
+  const vi = locale === 'vi';
+  const evidences = data.evidences ?? [];
 
-  return (
-    <div className="space-y-6 font-sans">
-      {/* Algorithm Version & Transparency Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl text-xs">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <span className="font-semibold text-slate-700 dark:text-slate-200">
-            {locale === 'vi' ? 'Mô hình Đánh giá Minh bạch:' : 'Explainable Audit Model:'}
-          </span>
-          <span className="font-sans px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold text-[11px]">
-            {data.algorithmVersion || '—'}
-          </span>
-          {data.calculationStatus && (
-            <span className={`font-sans px-2 py-0.5 rounded font-semibold text-[10px] ${data.calculationStatus === 'PGVECTOR_READY' ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'}`}>
-              {data.calculationStatus === 'PGVECTOR_READY' ? (locale === 'vi' ? 'Pgvector đã xác thực' : 'Pgvector verified') : data.calculationStatus === 'PENDING_VECTOR' ? (locale === 'vi' ? 'Đang chờ vector · điểm tạm tính' : 'Waiting for vectors · provisional score') : data.calculationStatus === 'FALLBACK_USED' ? (locale === 'vi' ? 'Phương pháp dự phòng · điểm tạm tính' : 'Fallback · provisional score') : statusLabel(data.calculationStatus, locale)}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-[11px]">
-          <Layers className="w-3.5 h-3.5" />
-          <span>{locale === 'vi' ? 'Minh bạch phương pháp • Dynamic Re-weighting' : 'Actual Method • Dynamic Re-weighting'}</span>
-        </div>
-      </div>
+  const findRelatedEvidenceId = (skillName: string): string | null => {
+    const needle = skillName.trim().toLowerCase();
+    if (!needle) return null;
+    const found = evidences.find(
+      (ev) =>
+        (ev.requirementText && ev.requirementText.toLowerCase().includes(needle)) ||
+        (ev.snippet && ev.snippet.toLowerCase().includes(needle))
+    );
+    return found ? `evidence-${found.id || evidences.indexOf(found)}` : null;
+  };
 
-      {/* The real DB method is mandatory audit metadata, not a marketing claim. */}
-      <div className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl px-4 py-3 text-xs space-y-1">
-        <p className="font-semibold text-slate-800 dark:text-slate-200">
-          {locale === 'vi' ? 'Phương pháp so khớp ngữ nghĩa thực tế: ' : 'Actual semantic matching method: '}
-          <span className={data.calculationStatus === 'PGVECTOR_READY' && data.semanticMethod === 'PGVECTOR_COSINE_SIMILARITY' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}>
-            {data.semanticMethod || (locale === 'vi' ? 'Chưa có thông tin' : 'Unavailable')}
-          </span>
-        </p>
-        {(data.calculationStatus === 'FALLBACK_USED' || data.calculationStatus === 'PENDING_VECTOR') && (
-          <p className="text-amber-700 dark:text-amber-300">
-            {locale === 'vi'
-              ? 'Kết quả này là điểm tạm trong khi phương pháp đối sánh chính chưa hoàn tất.'
-              : 'Pgvector is not verified for this result; the reported fallback method is being used.'}
-          </p>
-        )}
-        <p className="text-slate-600 dark:text-slate-400 break-all">
-          CV: {data.cvVersionId || 'N/A'} · JD: {data.jdVersionId || 'N/A'}
-          {' · '}Model: {data.embeddingModel || 'N/A'}
-          {' · '}Policy: {data.scoringPolicyVersion ?? 'N/A'}
-        </p>
-      </div>
+  const renderSkillRow = (
+    item: { skillName: string; status: string; evidenceText?: string | null },
+    idx: number,
+    isPreferred = false
+  ) => {
+    const badge = isPreferred && item.status !== 'MATCH'
+      ? {
+          label: item.status === 'PENDING' || item.status === 'INSUFFICIENT_EVIDENCE'
+            ? (vi ? 'Chưa đủ dữ liệu' : 'Insufficient data')
+            : (vi ? 'Chưa có' : 'Not provided'),
+          cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+        }
+      : skillRowBadge(item.status, vi);
 
-      {/* 3-Tier Official Scores Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        {/* Overall Score */}
-        <div className="bg-[var(--retro-deep)] border border-[var(--border)] rounded-xl p-6 text-white shadow-xs relative overflow-hidden space-y-2">
-          <span className="text-xs font-bold text-[var(--primary)] uppercase tracking-wider block font-sans">Overall Match Score</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-extrabold text-white font-sans">
-              {data.overallScore !== null && data.overallScore !== undefined ? `${data.overallScore.toFixed(1)}%` : 'N/A'}
-            </span>
-            <span className="text-xs text-blue-200/80 font-medium">/ 100%</span>
-          </div>
-          <p className="text-[11px] text-slate-300">
-            {data.githubScoreActive
-              ? (locale === 'vi' ? 'Điểm Core kết hợp GitHub theo chính sách đang áp dụng' : 'Core and GitHub weights follow the active scoring policy')
-              : (locale === 'vi' ? 'Dự phòng minh bạch: Core JD-CV Score (100% không phạt)' : 'Transparent Fallback: Core JD-CV Score (100% zero penalty)')}
-          </p>
-        </div>
+    const rawEvidence = item.evidenceText?.trim();
+    const meaningfulNote = rawEvidence && rawEvidence.toLowerCase() !== item.skillName.trim().toLowerCase()
+      ? rawEvidence
+      : null;
+    const anchorId = item.status === 'MATCH' ? findRelatedEvidenceId(item.skillName) : null;
 
-        {/* Core JD-CV Score */}
-        <div className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 shadow-xs space-y-2 transition-colors">
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block font-sans">Core JD-CV Score</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white font-sans">
-              {data.coreScore !== null && data.coreScore !== undefined ? `${data.coreScore.toFixed(1)}%` : 'N/A'}
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            {locale === 'vi' ? 'Đánh giá trực tiếp CV so với yêu cầu JD (Primary Evidence)' : 'Direct evaluation of CV against JD requirements (Primary Evidence)'}
-          </p>
-        </div>
-
-        {/* GitHub Supporting Score */}
-        <div className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 shadow-xs space-y-2 transition-colors">
-          <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1 font-sans">
-            <GitBranch className="w-3.5 h-3.5 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
-            <span>GitHub Supporting Score</span>
-          </span>
-          <div className="flex items-baseline gap-2">
-            {data.githubScoreActive && data.githubScore !== null && data.githubScore !== undefined ? (
-              <span className="text-3xl font-bold text-slate-900 dark:text-white font-sans">{data.githubScore.toFixed(1)}%</span>
-            ) : (
-              <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 italic">
-                {locale === 'vi' ? 'Chưa thể đánh giá (Not Connected / Optional)' : 'Not Available (Not Connected / Optional)'}
-              </span>
+    return (
+      <li key={`${item.skillName}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[var(--heading)]">{item.skillName}</span>
+            {anchorId && (
+              <a
+                href={`#${anchorId}`}
+                className="text-xs font-medium text-[var(--primary)] hover:underline"
+              >
+                {vi ? 'Xem minh chứng' : 'View evidence'}
+              </a>
             )}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            {locale === 'vi' ? 'Tín hiệu minh chứng mã nguồn bổ trợ (Secondary Signal)' : 'Supporting source code evidence signal (Secondary Signal)'}
-          </p>
+          {meaningfulNote && (
+            <p className="text-xs text-[var(--text-secondary)] break-words">{meaningfulNote}</p>
+          )}
         </div>
-      </div>
+        <span className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold ${badge.cls}`}>
+          {badge.label}
+        </span>
+      </li>
+    );
+  };
 
-      {/* Semantic Skills Status Section: Required vs Preferred */}
-      <div className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 sm:p-7 shadow-xs space-y-6 transition-colors">
-        <div className="border-b border-slate-100 dark:border-[var(--border)] pb-4">
-          <h3 className="text-base font-bold font-editorial text-slate-900 dark:text-white flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
+  return (
+    <div className="space-y-5 font-sans">
+      {/* Skills Proficiency: Required vs Preferred */}
+      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-soft)] pb-3">
+          <h2 className="flex items-center gap-2 text-base font-bold text-[var(--heading)]">
+            <CheckCircle2 className="size-4 shrink-0 text-[var(--primary)]" />
+            <span>{vi ? 'Đối chiếu kỹ năng' : 'Skills match'}</span>
+          </h2>
+          <span className="text-xs text-[var(--text-secondary)]">
+            {vi ? 'Đối chiếu trực tiếp từ CV đã nộp với yêu cầu tin tuyển dụng' : 'Matched directly from submitted CV against JD'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+              {vi ? 'Bắt buộc' : 'Required'} ({data.requiredSkillsStatus.length})
+            </h3>
+            {data.requiredSkillsStatus.length > 0 ? (
+              <ul className="divide-y divide-[var(--border-soft)] rounded-lg border border-[var(--border-soft)] px-3">
+                {data.requiredSkillsStatus.map((item, idx) => renderSkillRow(item, idx, false))}
+              </ul>
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {vi ? 'Tin tuyển dụng chưa khai báo kỹ năng bắt buộc.' : 'No required skills specified.'}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
+              {vi ? 'Ưu tiên' : 'Preferred'} ({data.preferredSkillsStatus.length})
+            </h3>
+            {data.preferredSkillsStatus.length > 0 ? (
+              <ul className="divide-y divide-[var(--border-soft)] rounded-lg border border-[var(--border-soft)] px-3">
+                {data.preferredSkillsStatus.map((item, idx) => renderSkillRow(item, idx, true))}
+              </ul>
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)]">
+                {vi ? 'Không có kỹ năng ưu tiên bổ sung.' : 'No preferred skills specified.'}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Expandable: Chi tiết cách tính điểm */}
+      <details className="group rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 sm:p-5 text-sm font-bold text-[var(--heading)]">
+          <span className="flex items-center gap-2">
+            <Calculator className="size-4 shrink-0 text-[var(--primary)]" />
+            <span>{vi ? 'Chi tiết cách tính điểm' : 'Score calculation details'}</span>
+          </span>
+          <span className="flex items-center gap-3 text-xs font-normal text-[var(--text-secondary)]">
             <span>
-              {locale === 'vi'
-                ? 'Skills Proficiency Mapping Audit (Đánh giá Kỹ năng Bắt buộc vs Kỹ năng Ưu tiên)'
-                : 'Skills Proficiency Mapping Audit (Required vs. Preferred Skills)'}
+              {vi ? 'Điểm lõi JD–CV:' : 'Core JD–CV:'}{' '}
+              <strong className="text-[var(--heading)]">
+                {data.coreScore !== null && data.coreScore !== undefined ? `${data.coreScore.toFixed(1)}%` : 'N/A'}
+              </strong>
             </span>
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {locale === 'vi'
-              ? 'Kiểm toán so sánh năng lực đã chứng minh của ứng viên trực tiếp với ngưỡng yêu cầu công việc.'
-              : 'Audit comparing candidate demonstrated capabilities directly against job gating baselines.'}
-          </p>
-        </div>
-
-        {/* Required Skills Grid */}
-        <div className="space-y-3">
-          <span className="text-xs font-bold text-[var(--primary)] dark:text-[var(--retro-sky)] uppercase tracking-wider block font-sans">
-            1. Kỹ năng Bắt buộc (Required Skills - Gate Baseline)
+            {data.githubScoreActive && data.githubScore !== null && data.githubScore !== undefined && (
+              <span>
+                GitHub: <strong className="text-[var(--heading)]">{data.githubScore.toFixed(1)}%</strong>
+              </span>
+            )}
+            <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
           </span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {data.requiredSkillsStatus.map((item, idx) => (
-              <div
-                key={idx}
-                className={`animate-fade-in p-3.5 rounded-xl border space-y-1 text-xs transition-colors ${
-                  item.status === 'MATCH'
-                    ? 'bg-emerald-50/70 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200'
-                    : 'bg-rose-50/70 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-950 dark:text-rose-200'
-                }`}
-                style={{ animationDelay: `${staggerDelay(idx)}ms` }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 dark:text-white font-sans">{item.skillName}</span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold font-sans ${
-                    item.status === 'MATCH' ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200' : 'bg-rose-100 dark:bg-rose-900 text-rose-800 dark:text-rose-200'
-                  }`}>
-                    {statusLabel(item.status, locale)}
-                  </span>
-                </div>
-                {item.evidenceText ? (
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">{item.evidenceText}</p>
-                ) : (
-                  <p className="text-[11px] text-slate-400 italic">
-                    {locale === 'vi' ? 'Không tìm thấy bằng chứng trong CV snapshot đã nộp.' : 'No evidence found in submitted CV snapshot.'}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+        </summary>
 
-        {/* Preferred Skills Grid */}
-        {data.preferredSkillsStatus.length > 0 && (
-          <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-[var(--border)]">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block font-sans">
-              {locale === 'vi' ? '2. Kỹ năng Ưu tiên (Preferred Skills - Point Bonus Only)' : '2. Preferred Skills (Point Bonus Only)'}
+        <div className="border-t border-[var(--border-soft)] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+            <span>
+              {vi ? 'Phương pháp ngữ nghĩa:' : 'Semantic method:'}{' '}
+              <strong className="text-[var(--heading)]">
+                {data.calculationStatus === 'PGVECTOR_READY'
+                  ? (vi ? 'Pgvector (đã xác thực)' : 'Pgvector (verified)')
+                  : data.calculationStatus === 'PENDING_VECTOR'
+                    ? (vi ? 'Điểm tạm (đang chờ vector)' : 'Provisional (pending vector)')
+                    : data.calculationStatus === 'FALLBACK_USED'
+                      ? (vi ? 'Điểm tạm (dự phòng)' : 'Provisional (fallback)')
+                      : statusLabel(data.calculationStatus || 'UNKNOWN', locale)}
+              </strong>
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {data.preferredSkillsStatus.map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`animate-fade-in p-3 rounded-xl border space-y-1 text-xs transition-colors ${
-                    item.status === 'MATCH'
-                      ? 'bg-slate-50 dark:bg-[var(--surface)] border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300'
-                      : 'bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] text-slate-600 dark:text-slate-400'
-                  }`}
-                  style={{ animationDelay: `${staggerDelay(idx)}ms` }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900 dark:text-white font-sans">{item.skillName}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] text-slate-600 dark:text-slate-400 font-medium font-sans">
-                      {item.status === 'MATCH' ? (locale === 'vi' ? 'Điểm cộng' : 'Bonus points') : (locale === 'vi' ? 'Không tìm thấy' : 'Not Provided')}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <span>
+              {data.githubScoreActive
+                ? (vi ? 'Kết hợp Core JD–CV và GitHub theo chính sách tin' : 'Combines Core JD–CV and GitHub per job policy')
+                : (vi ? 'Tính 100% trên Core JD–CV (không trừ điểm khi thiếu GitHub)' : '100% Core JD–CV (zero penalty without GitHub)')}
+            </span>
           </div>
-        )}
-      </div>
 
-      {/* Match Factor Breakdown List with Mathematical Explainability */}
-      <div className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 shadow-xs space-y-4 transition-colors">
-        <div className="border-b border-slate-100 dark:border-[var(--border)] pb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold font-editorial text-slate-900 dark:text-white flex items-center gap-2">
-            <Calculator className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>{locale === 'vi' ? 'Chi tiết Thành phần & Tái dựng Điểm (Explainable Factor Breakdown)' : 'Explainable Match Factors Breakdown'}</span>
-          </h3>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-sans">
-            {locale === 'vi' ? 'Điểm đóng góp đã áp dụng trọng số Core/GitHub và quy tắc làm tròn của engine' : 'Contributions include Core/GitHub weights and engine rounding'}
-          </span>
-        </div>
+          <div className="divide-y divide-[var(--border-soft)] rounded-lg border border-[var(--border-soft)]">
+            {data.matchFactors.map((factor, idx) => {
+              const isNotAvailable =
+                factor.score === null ||
+                factor.status === 'PENDING' ||
+                factor.status === 'NOT_APPLICABLE' ||
+                factor.status === 'INSUFFICIENT_EVIDENCE' ||
+                factor.status === 'LEGACY_MISSING_DATA' ||
+                factor.status === 'ACCESS_RESTRICTED';
 
-        <div className="space-y-3">
-          {data.matchFactors.map((factor, idx) => {
-            const isNotAvailable = factor.score === null || factor.status === 'PENDING' || factor.status === 'NOT_APPLICABLE' || factor.status === 'INSUFFICIENT_EVIDENCE' || factor.status === 'LEGACY_MISSING_DATA' || factor.status === 'ACCESS_RESTRICTED';
-            return (
-              <div key={idx} className="p-4 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] space-y-2 text-xs transition-colors">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900 dark:text-white font-sans text-sm">{factor.factorName}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-sans font-bold ${
-                      isNotAvailable || factor.status === 'MISSING_EVIDENCE' || factor.status === 'ERROR'
-                        ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
-                        : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
-                    }`}>
-                      {statusLabel(factor.status || (isNotAvailable ? 'NOT_AVAILABLE' : 'AVAILABLE'), locale)}
-                    </span>
-                    {factor.calculationMethod && (
-                      <span className="hidden sm:inline-block text-[10px] text-slate-500 dark:text-slate-400 font-sans bg-white dark:bg-[var(--surface)] px-1.5 py-0.5 rounded border border-slate-200 dark:border-[var(--border)]">
-                        {factor.calculationMethod}
+              return (
+                <div key={idx} className="p-3.5 space-y-1.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[var(--heading)]">
+                        {factorDisplayName(factor.factorName, vi)}
                       </span>
-                    )}
-                  </div>
-                  
-                  {/* Score & Weighted Contribution */}
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <span className="text-[10px] text-slate-400 block font-sans">Điểm thô / Normalized</span>
-                      {factor.score === null ? (
-                        <span className="font-sans text-xs font-semibold text-slate-400 italic">Chưa có dữ liệu</span>
-                      ) : (
-                        <span className="font-sans font-bold text-slate-900 dark:text-white">{factor.score?.toFixed(1)}%</span>
+                      <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                        isNotAvailable || factor.status === 'MISSING_EVIDENCE' || factor.status === 'ERROR'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                      }`}>
+                        {statusLabel(factor.status || (isNotAvailable ? 'NOT_AVAILABLE' : 'AVAILABLE'), locale)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs">
+                      <span className="text-[var(--text-secondary)]">
+                        {vi ? 'Điểm:' : 'Score:'}{' '}
+                        <strong className="text-[var(--heading)]">
+                          {factor.score === null ? (vi ? 'Chưa có dữ liệu' : 'Unavailable') : `${factor.score.toFixed(1)}%`}
+                        </strong>
+                      </span>
+                      {factor.weightedContribution !== undefined && (
+                        <span className="text-[var(--text-secondary)]">
+                          {vi ? 'Đóng góp:' : 'Contribution:'}{' '}
+                          <strong className="text-emerald-700 dark:text-emerald-400">
+                            +{factor.weightedContribution.toFixed(2)}
+                          </strong>
+                        </span>
                       )}
                     </div>
-                    {factor.weightedContribution !== undefined && (
-                      <div className="text-right pl-3 border-l border-slate-200 dark:border-[var(--border)]">
-                        <span className="text-[10px] text-slate-400 block font-sans">Đóng góp (+pts)</span>
-                        <span className="font-sans font-bold text-emerald-600 dark:text-emerald-400">
-                          {factor.weightedContribution.toFixed(2)}
-                        </span>
-                      </div>
-                    )}
                   </div>
+
+                  {factor.explanation && (
+                    <p className="text-xs text-[var(--text-secondary)]">{factor.explanation}</p>
+                  )}
+                  {factor.evidence && (
+                    <p className="text-xs text-[var(--heading)] bg-[var(--surface-secondary)] rounded-md px-2.5 py-1.5">
+                      <strong>{vi ? 'Minh chứng:' : 'Evidence:'}</strong> {factor.evidence}
+                    </p>
+                  )}
                 </div>
-
-                {/* Weights info bar */}
-                {(factor.configuredWeight !== undefined || factor.effectiveWeight !== undefined) && (
-                  <div className="flex items-center gap-4 text-[11px] text-slate-500 dark:text-slate-400 font-sans bg-white dark:bg-[var(--surface)] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border)]">
-                    <span>Trọng số chuẩn: <strong>{((factor.configuredWeight ?? 0) * 100).toFixed(1)}%</strong></span>
-                    <span>•</span>
-                    <span className="text-blue-600 dark:text-blue-400">
-                      Trọng số hiệu dụng (Re-weighted): <strong>{((factor.effectiveWeight ?? 0) * 100).toFixed(1)}%</strong>
-                    </span>
-                  </div>
-                )}
-
-                {factor.explanation && <p className="text-slate-600 dark:text-slate-300">{factor.explanation}</p>}
-                {factor.evidence && (
-                  <div className="text-[11px] text-slate-800 dark:text-slate-200 font-sans bg-white dark:bg-[var(--surface)] p-2.5 rounded-xl border border-slate-200 dark:border-[var(--border)] flex items-start gap-2">
-                    <FileCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <span><strong>Minh chứng đã lưu:</strong> {factor.evidence}</span>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Evidence Audit Map: Grounded Evidence from PostgreSQL evidences table */}
-      <div id="evidence-audit-map" className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-6 sm:p-7 shadow-xs space-y-5 transition-colors">
-        <div className="border-b border-slate-100 dark:border-[var(--border)] pb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base font-bold font-editorial text-slate-900 dark:text-white flex items-center gap-2">
-              <FileCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              <span>
-                {locale === 'vi'
-                  ? 'Bản Đồ Minh Chứng Đã Lưu Bền Vững (Persistent Evidence Map)'
-                  : 'Persistent Grounded Evidence Map'}
-              </span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {locale === 'vi'
-                ? 'Trích xuất trực tiếp từ bảng cơ sở dữ liệu evidences. Bằng chứng được lưu tại thời điểm tính điểm và bảo toàn sau mỗi lần tải lại trang.'
-                : 'Directly loaded from the PostgreSQL evidences table. Evidences are stored at scoring time and persist across reloads.'}
-            </p>
+              );
+            })}
           </div>
-          <span className="font-sans text-[11px] font-bold px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-            ✓ {data.evidences?.length || 0} {locale === 'vi' ? 'Minh chứng đã lưu' : 'Persisted Evidences'}
+        </div>
+      </details>
+
+      {/* Evidence Audit Map */}
+      <section id="evidence-audit-map" className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-soft)] pb-3">
+          <h2 className="flex items-center gap-2 text-base font-bold text-[var(--heading)]">
+            <FileCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>{vi ? 'Minh chứng đối sánh' : 'Grounded evidences'}</span>
+          </h2>
+          <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+            {evidences.length} {vi ? 'mục đã lưu' : 'saved items'}
           </span>
         </div>
 
-        {data.evidences && data.evidences.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {data.evidences.map((ev, idx) => {
+        {evidences.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {evidences.map((ev, idx) => {
               const source = evidencePresentation(ev, locale);
               return (
-              <div
-                key={ev.id || idx}
-                className="p-4 rounded-xl bg-slate-50/80 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] space-y-2.5 text-xs transition-colors"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-sans font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 border border-blue-300 dark:border-blue-700">
-                      {source.source}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-sans font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {ev.section}
-                    </span>
-                    {ev.requirementText && (
-                      <span className="font-semibold text-slate-900 dark:text-white font-sans text-[11px]">
-                        {ev.requirementText}
+                <div
+                  key={ev.id || idx}
+                  id={`evidence-${ev.id || idx}`}
+                  className="rounded-lg border border-[var(--border-soft)] bg-[var(--surface-secondary)] p-3.5 space-y-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                        {source.source}
                       </span>
-                    )}
+                      {ev.section && (
+                        <span className="rounded bg-[var(--surface)] px-2 py-0.5 font-medium text-[var(--text-secondary)] border border-[var(--border-soft)]">
+                          {ev.section}
+                        </span>
+                      )}
+                      {ev.requirementText && (
+                        <span className="font-semibold text-[var(--heading)]">{ev.requirementText}</span>
+                      )}
+                    </div>
+                    <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      {ev.validationStatus
+                        ? statusLabel(ev.validationStatus, locale)
+                        : (vi ? 'Chưa rõ xác minh' : 'Unverified')}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-sans font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-800">
-                    {ev.validationStatus ? statusLabel(ev.validationStatus, locale) : (locale === 'vi' ? 'Chưa rõ trạng thái xác minh' : 'Verification status unavailable')}
-                  </span>
-                </div>
 
-                <div className="p-3 rounded-xl bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] space-y-1">
-                  <span className="text-[10px] uppercase font-sans text-slate-400 block font-semibold">
-                    {source.verbatim ? (locale === 'vi' ? 'Trích dẫn nguyên văn từ nguồn đã lưu' : 'Verbatim excerpt from the saved source') : (locale === 'vi' ? 'Chưa có trích dẫn nguyên văn' : 'Verbatim excerpt unavailable')}
-                  </span>
-                  <p className="text-slate-800 dark:text-slate-200 italic font-sans leading-relaxed">
-                    {source.verbatim ? `“${ev.snippet}”` : ev.snippet}
-                  </p>
-                </div>
-
-                {ev.normalizedValue !== undefined && (
-                  <div className="flex items-center justify-between text-[11px] font-sans text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-[var(--border)]">
-                    <span>Trạng thái: <strong className="text-emerald-600 dark:text-emerald-400">{ev.matchStatus ? statusLabel(ev.matchStatus, locale) : '—'}</strong></span>
-                    <span>{locale === 'vi' ? 'Giá trị đã lưu' : 'Recorded value'} · <strong>{ev.normalizedValue}%</strong></span>
+                  <div className="rounded-md border border-[var(--border-soft)] bg-[var(--surface)] p-2.5 space-y-1">
+                    <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
+                      {source.verbatim
+                        ? (vi ? 'Trích dẫn nguyên văn từ nguồn đã lưu' : 'Verbatim excerpt from saved source')
+                        : (vi ? 'Giá trị trích xuất / tự khai' : 'Extracted / self-declared value')}
+                    </span>
+                    <p className="text-[var(--heading)] leading-relaxed break-words">
+                      {source.verbatim ? `“${ev.snippet}”` : ev.snippet}
+                    </p>
                   </div>
-                )}
-              </div>
+
+                  {ev.normalizedValue !== undefined && (
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                      <span>{vi ? 'Trạng thái:' : 'Status:'} <strong className="text-[var(--heading)]">{ev.matchStatus ? statusLabel(ev.matchStatus, locale) : '—'}</strong></span>
+                      <span>{vi ? 'Giá trị:' : 'Value:'} <strong className="text-[var(--heading)]">{ev.normalizedValue}%</strong></span>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
         ) : (
-          <div className="p-6 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-dashed border-slate-300 dark:border-[var(--border)] text-center text-xs text-slate-500 space-y-1">
-            <p className="font-medium">
-              {locale === 'vi' ? 'Chưa có minh chứng được lưu cho kết quả này.' : 'No evidence has been saved for this result.'}
-            </p>
-            <p className="text-[11px] text-slate-400">
-              {locale === 'vi' ? 'Hệ thống đang sử dụng dữ liệu đối soát trực tiếp từ snapshot CV.' : 'System is using real-time grounding from CV snapshot.'}
-            </p>
-          </div>
+          <p className="text-xs text-[var(--text-secondary)]">
+            {vi ? 'Chưa có minh chứng chi tiết được lưu cho kết quả này.' : 'No detailed evidence saved for this result yet.'}
+          </p>
         )}
-      </div>
+      </section>
+
+      {/* Collapsible: Thông tin kỹ thuật */}
+      <details className="group rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 text-xs font-semibold text-[var(--text-secondary)]">
+          <span className="flex items-center gap-2">
+            <Code2 className="size-4 shrink-0" />
+            <span>{vi ? 'Thông tin kỹ thuật' : 'Technical metadata'}</span>
+          </span>
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-[var(--border-soft)] p-4 text-xs text-[var(--text-secondary)] space-y-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <p className="break-all"><strong>CV Version ID:</strong> {data.cvVersionId || 'N/A'}</p>
+            <p className="break-all"><strong>JD Version ID:</strong> {data.jdVersionId || 'N/A'}</p>
+            <p><strong>{vi ? 'Thuật toán:' : 'Algorithm:'}</strong> {data.algorithmVersion || 'N/A'}</p>
+            <p><strong>{vi ? 'Phương pháp ngữ nghĩa:' : 'Semantic method:'}</strong> {data.semanticMethod || 'N/A'}</p>
+            <p><strong>{vi ? 'Model embedding:' : 'Embedding model:'}</strong> {data.embeddingModel || 'N/A'}</p>
+            <p><strong>{vi ? 'Phiên bản chính sách:' : 'Policy version:'}</strong> {data.scoringPolicyVersion ?? 'N/A'}</p>
+          </div>
+          {data.matchFactors.length > 0 && (
+            <div className="pt-2 border-t border-[var(--border-soft)] space-y-1">
+              <strong className="block text-[var(--heading)]">{vi ? 'Trọng số & phương pháp từng tiêu chí:' : 'Factor weights & methods:'}</strong>
+              {data.matchFactors.map((f, i) => (
+                <p key={i} className="break-words">
+                  {f.factorName}: {vi ? 'chuẩn' : 'configured'} {((f.configuredWeight ?? 0) * 100).toFixed(1)}% ·{' '}
+                  {vi ? 'hiệu dụng' : 'effective'} {((f.effectiveWeight ?? 0) * 100).toFixed(1)}%
+                  {f.calculationMethod ? ` · ${f.calculationMethod}` : ''}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      </details>
     </div>
   );
 };
-

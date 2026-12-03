@@ -28,6 +28,7 @@ import { formatMatchScore, matchPhaseLabels, matchPresentation, shouldRefreshApp
 import { useApplicationMatchRefresh } from '@/lib/useApplicationMatchRefresh';
 import { useAuth } from '@/context/AuthContext';
 
+import { RescoreMatchButton } from '@/components/recruiter/RescoreMatchButton';
 import { SubmittedCvViewer } from '@/components/recruiter/SubmittedCvViewer';
 import { ScoreBreakdownCard } from '@/components/recruiter/ScoreBreakdownCard';
 import { GitHubAssessmentCard } from '@/components/recruiter/GitHubAssessmentCard';
@@ -42,7 +43,8 @@ import {
   Mail,
   Phone,
   ExternalLink,
-  History
+  History,
+  MoreHorizontal
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -403,10 +405,13 @@ function CandidateMatchInspection({ id }: { id: string }) {
   const matchedSkillsCount = requiredSkills.filter(skill => skill.status === 'MATCH').length;
   const hasDetailedScore = data && detailAccess && score !== null;
 
+  const isScoringInProgress = watchingMatch || Boolean(application?.aiProcessingStatus?.startsWith('AI_'));
+  const showPriorScoreBadge = isScoringInProgress && score !== null;
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[var(--surface)] text-slate-800 dark:text-slate-100 flex flex-col font-sans transition-colors pb-20 w-full min-w-0">
       <main className="flex-1 w-full max-w-6xl min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-        <div className="space-y-5 border-b border-[var(--border-soft)] pb-5">
+        <div className="space-y-4 border-b border-[var(--border-soft)] pb-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               href={application?.job?.id ? rankingReturnPath(searchParams.get('returnTo'), application.job.id) ?? `/recruiter/jobs/${application.job.id}/applications` : '/recruiter/jobs'}
@@ -418,33 +423,60 @@ function CandidateMatchInspection({ id }: { id: string }) {
             <span className="text-xs text-[var(--text-secondary)]">{vi ? 'Hồ sơ' : 'Application'} #{id.slice(0, 8)}</span>
           </div>
 
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
             <div className="flex min-w-0 items-center gap-3">
               <AccountAvatar name={candidateDisplayName} avatarId={application?.candidateAvatarId} className="size-12 text-base sm:size-14" />
               <div className="min-w-0 space-y-1">
-              <h1 className="break-words text-2xl font-bold text-[var(--heading)] sm:text-3xl">{candidateDisplayName}</h1>
-              <p className="break-words text-sm text-[var(--text-secondary)] sm:text-base">
-                {application?.submittedJobTitle || data?.jobTitle || application?.job?.title || (vi ? 'Vị trí tuyển dụng' : 'Job opening')}
-              </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="break-words text-2xl font-bold text-[var(--heading)] sm:text-3xl">{candidateDisplayName}</h1>
+                  <span role="status" className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}>
+                    {statusLabel(currentStatus)}
+                  </span>
+                </div>
+                <p className="break-words text-sm text-[var(--text-secondary)] sm:text-base">
+                  {application?.submittedJobTitle || data?.jobTitle || application?.job?.title || (vi ? 'Vị trí tuyển dụng' : 'Job opening')}
+                  {hasDetailedScore && requiredSkills.length > 0 && (
+                    <> · <strong className="text-[var(--heading)]">{matchedSkillsCount}/{requiredSkills.length}</strong> {vi ? 'kỹ năng bắt buộc đạt' : 'required skills met'}</>
+                  )}
+                </p>
               </div>
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-2 print:hidden">
-              {application?.snapshot && <a href="#submitted-cv" className="inline-flex min-h-10 items-center gap-2 px-2 text-sm font-semibold text-[var(--primary)] hover:underline">
-                <FileText className="size-4 shrink-0" /> {vi ? 'Xem CV' : 'View CV'}
-              </a>}
-              <button type="button" onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(window.location.href);
-                  setCopyState('copied');
-                } catch {
-                  setCopyState('failed');
-                }
-              }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-sm font-semibold text-[var(--heading)]">
-                <Copy className="size-4 shrink-0" /> {vi ? 'Sao chép liên kết' : 'Copy link'}
-              </button>
-              <button type="button" onClick={() => window.print()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] px-3 text-sm font-semibold text-[var(--heading)]">
-                <Printer className="size-4 shrink-0" /> {vi ? 'In hồ sơ' : 'Print application'}
-              </button>
+            <div className="flex min-w-0 flex-wrap items-start gap-2 print:hidden">
+              {application?.snapshot && (
+                <a href="#submitted-cv" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--primary)] hover:bg-[var(--surface-secondary)]">
+                  <FileText className="size-4 shrink-0" /> {vi ? 'Xem CV' : 'View CV'}
+                </a>
+              )}
+              {application?.job.id && application.aiAnalysisConsent === true && !aiNotEligible
+                && application.aiProcessingStatus !== 'AI_CANCELLED' && inspectionError !== 403 && (
+                  <RescoreMatchButton
+                    jobId={application.job.id}
+                    applicationId={id}
+                    settled={!isScoringInProgress && !inspectionRetrying}
+                    onQueued={reloadInspection}
+                  />
+                )}
+              <details className="relative">
+                <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--heading)] hover:bg-[var(--surface-secondary)]">
+                  <MoreHorizontal className="size-4 shrink-0" />
+                  <span>{vi ? 'Thao tác khác' : 'More'}</span>
+                </summary>
+                <div className="absolute right-0 z-20 mt-1.5 w-48 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-lg space-y-1">
+                  <button type="button" onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(window.location.href);
+                      setCopyState('copied');
+                    } catch {
+                      setCopyState('failed');
+                    }
+                  }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-[var(--heading)] hover:bg-[var(--surface-secondary)]">
+                    <Copy className="size-4 shrink-0" /> {vi ? 'Sao chép liên kết' : 'Copy link'}
+                  </button>
+                  <button type="button" onClick={() => window.print()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-[var(--heading)] hover:bg-[var(--surface-secondary)]">
+                    <Printer className="size-4 shrink-0" /> {vi ? 'In hồ sơ' : 'Print application'}
+                  </button>
+                </div>
+              </details>
             </div>
           </div>
           {copyState && <p role="status" className="text-sm text-[var(--text-secondary)] print:hidden">
@@ -456,16 +488,23 @@ function CandidateMatchInspection({ id }: { id: string }) {
 
         <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <section className="min-w-0 space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-            <h2 className="text-sm font-semibold text-[var(--text-secondary)]">{vi ? 'Đối sánh với vị trí' : 'Job match'}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-secondary)]">{vi ? 'Đối sánh với vị trí' : 'Job match'}</h2>
+              {showPriorScoreBadge && (
+                <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                  {vi ? 'Kết quả lần chấm trước' : 'Previous score'}
+                </span>
+              )}
+            </div>
             <p className="break-words text-xl font-bold text-[var(--heading)] sm:text-2xl">{matchTitle}</p>
             {reportFailed && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{inspectionMessage} {inspectionError !== 403 && <button type="button" disabled={inspectionRetrying} className="underline disabled:opacity-50" onClick={reloadInspection}>{inspectionRetrying ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Thử lại' : 'Retry')}</button>}</p>}
             {!reportFailed && !aiNotEligible && matchNote && <p className="text-sm text-[var(--text-secondary)]">{matchNote}</p>}
-            {!reportFailed && !aiNotEligible && application?.aiProcessingStatus?.startsWith('AI_') && <p className="text-sm text-[var(--text-secondary)]" role="status">{aiStateLabel(application.aiProcessingStatus, locale)} <button type="button" className="underline" disabled={inspectionRetrying} onClick={reloadInspection}>{vi ? 'Cập nhật báo cáo' : 'Refresh report'}</button></p>}
+            {!reportFailed && !aiNotEligible && application?.aiProcessingStatus?.startsWith('AI_') && <p className="text-sm text-[var(--text-secondary)]" role="status">{aiStateLabel(application.aiProcessingStatus, locale)} <button type="button" className="underline" disabled={inspectionRetrying} onClick={reloadInspection}>{vi ? 'Tải lại báo cáo' : 'Reload report'}</button></p>}
             {!reportFailed && watchingMatch && <p className="text-sm text-[var(--text-secondary)]">
               {refresh.exhausted
                 ? (vi ? 'Đã dừng tự cập nhật. Bạn có thể tải lại báo cáo.' : 'Automatic refresh paused. You can reload the report.')
                 : (vi ? 'Báo cáo tự cập nhật khi có kết quả mới.' : 'This report refreshes automatically while processing.')}
-              {!application?.aiProcessingStatus?.startsWith('AI_') && <button type="button" className="ml-2 underline" disabled={inspectionRetrying} onClick={reloadInspection}>{vi ? 'Cập nhật báo cáo' : 'Refresh report'}</button>}
+              {!application?.aiProcessingStatus?.startsWith('AI_') && <button type="button" className="ml-2 underline" disabled={inspectionRetrying} onClick={reloadInspection}>{vi ? 'Tải lại báo cáo' : 'Reload report'}</button>}
             </p>}
             {hasDetailedScore && score !== null && (
               <meter className="block h-2 w-full accent-[var(--primary)]" min={0} max={100}
@@ -752,7 +791,12 @@ function CandidateMatchInspection({ id }: { id: string }) {
         </div>
 
         {application?.snapshot && (
-          <SubmittedCvViewer applicationId={id} snapshot={application.snapshot} locale={locale} />
+          <SubmittedCvViewer
+            applicationId={id}
+            snapshot={application.snapshot}
+            locale={locale}
+            versionId={application.appliedCvVersionId}
+          />
         )}
       </main>
     </div>

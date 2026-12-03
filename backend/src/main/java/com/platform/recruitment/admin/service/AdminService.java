@@ -572,7 +572,22 @@ public class AdminService {
     // ==========================================
     @Transactional(readOnly = true)
     public Page<AdminAuditLogDto> listAuditLogs(Pageable pageable) {
-        return adminAuditLogRepository.findAllByOrderByCreatedAtDesc(pageable)
+        return listAuditLogs(null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AdminAuditLogDto> listAuditLogs(String targetType, Pageable pageable) {
+        if (targetType == null || targetType.isBlank() || "ALL".equalsIgnoreCase(targetType.trim())) {
+            return adminAuditLogRepository.findAllByOrderByCreatedAtDesc(pageable)
+                    .map(this::mapToAuditLogDto);
+        }
+        String normalized = targetType.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("TAXONOMY".equals(normalized)) {
+            return adminAuditLogRepository
+                    .findByTargetTypeInOrderByCreatedAtDesc(java.util.List.of("TAXONOMY", "TAXONOMY_SKILL"), pageable)
+                    .map(this::mapToAuditLogDto);
+        }
+        return adminAuditLogRepository.findByTargetTypeOrderByCreatedAtDesc(normalized, pageable)
                 .map(this::mapToAuditLogDto);
     }
 

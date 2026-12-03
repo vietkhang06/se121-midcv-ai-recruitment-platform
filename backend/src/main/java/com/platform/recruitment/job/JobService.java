@@ -23,6 +23,9 @@ public class JobService {
 
     private com.platform.recruitment.communication.InboxService inbox;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.platform.recruitment.product.HrDemoAiService hrDemoAi;
+
     @Autowired
     public void setInbox(com.platform.recruitment.communication.InboxService inbox) {
         this.inbox = inbox;
@@ -178,6 +181,9 @@ public class JobService {
         job.setStatus(JobStatus.PUBLISHED);
         Job publishedJob = jobRepository.save(job);
         jobRepository.flush();
+        if (hrDemoAi != null) {
+            hrDemoAi.grantDemoPackageOnPublish(publishedJob, recruiterUser);
+        }
         if (vectorLifecycle != null) vectorLifecycle.prepareJob(publishedJob);
 
         if (inbox != null) {

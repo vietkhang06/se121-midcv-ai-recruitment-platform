@@ -1,6 +1,7 @@
 package com.platform.recruitment.matching;
 
 import com.platform.recruitment.application.Application;
+import com.platform.recruitment.application.ApplicationAiDispatch;
 import com.platform.recruitment.application.ApplicationRepository;
 import com.platform.recruitment.common.CustomException;
 import com.platform.recruitment.common.ErrorCode;
@@ -43,6 +44,9 @@ public class JobMatchingPolicyService {
     private MatchResultRepository resultRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.platform.recruitment.worker.JobQueue jobQueue;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private ApplicationAiDispatch applicationAiDispatch;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -150,6 +154,24 @@ public class JobMatchingPolicyService {
 
         log.info("Recalculated {} applications for job {}", recalculatedCount, jobId);
         return recalculatedCount;
+    }
+
+    @Transactional
+    public int queueRescore(User user, UUID jobId, UUID applicationId) {
+        if (suspensionGuard != null) {
+            suspensionGuard.checkRecruiterOperationAllowed(user);
+        }
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+        verifyJobOwnership(user, job);
+        if (applicationId != null) {
+            Application application = applicationRepository.findById(applicationId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Application", "id", applicationId));
+            if (!jobId.equals(application.getJob().getId())) {
+                throw new ResourceNotFoundException("Application", "id", applicationId);
+            }
+        }
+        return applicationAiDispatch.requestRescore(jobId, applicationId);
     }
 
     @Transactional
