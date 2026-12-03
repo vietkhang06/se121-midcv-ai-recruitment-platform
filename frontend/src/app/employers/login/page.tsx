@@ -1,4 +1,2 @@
-import Portal from "@/components/auth/LoginPortal";
-export default function Page() {
-  return <Portal audience="RECRUITER" />;
-}
+import LoginEntry from '@/components/auth/LoginEntry';
+export default function Page() { return <LoginEntry recruiter />; }

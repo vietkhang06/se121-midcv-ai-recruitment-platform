@@ -23,8 +23,12 @@ public class OAuthController {
 
     @GetMapping("/{provider}/start")
     public ResponseEntity<Void> start(@PathVariable String provider, @RequestParam(required = false) String next, jakarta.servlet.http.HttpServletRequest request) {
-        String url = oauthService.authorizationUrl(provider, next, null);
-        return ResponseEntity.status(302).header("Location", url).header("Set-Cookie", bindingCookie(provider,url,request.isSecure())).build();
+        try {
+            String url = oauthService.authorizationUrl(provider, next, null);
+            return ResponseEntity.status(302).header("Location", url).header("Set-Cookie", bindingCookie(provider,url,request.isSecure())).build();
+        } catch (OAuthFlowException exception) {
+            return ResponseEntity.status(302).header("Location", oauthService.errorRedirect(exception.getReason())).build();
+        }
     }
 
     @PostMapping("/{provider}/link")
@@ -62,8 +66,15 @@ public class OAuthController {
             response.sendRedirect(oauthService.errorRedirect("invalid_state")); return;
         }
         try { response.sendRedirect(oauthService.redirectFor(oauthService.callback(provider, state, code, error))); }
-        catch (OAuthFlowException ex) { response.sendRedirect(oauthService.errorRedirect(ex.getReason())); }
-        catch (Exception ex) { response.sendRedirect(oauthService.errorRedirect("provider_error")); }
+        catch (OAuthFlowException ex) {
+            System.err.printf("[OAuth] callback failed: %s%n", ex.getReason());
+            response.sendRedirect(oauthService.errorRedirect(ex.getReason()));
+        }
+        catch (Exception ex) {
+            System.err.printf("[OAuth] callback failed: %s (cause: %s)%n", ex.getClass().getSimpleName(),
+                    ex.getCause() == null ? "-" : ex.getCause().getClass().getSimpleName());
+            response.sendRedirect(oauthService.errorRedirect("provider_error"));
+        }
     }
 
     @PostMapping("/exchange")
@@ -73,8 +84,13 @@ public class OAuthController {
 
     @PostMapping("/complete")
     public ResponseEntity<ApiResponse<Map<String, String>>> complete(@Valid @RequestBody CompletionRequest request) {
-        oauthService.completeGithubRegistration(request.ticket(), request.email());
-        return ResponseEntity.ok(ApiResponse.success("Đăng ký đã tạo. Hãy xác minh email từ hộp thư trước khi đăng nhập.", Map.of("email", request.email(), "status", "EMAIL_VERIFICATION_REQUIRED")));
+        return ResponseEntity.ok(ApiResponse.success("Hoàn tất đăng ký.", oauthService.completeRegistration(request.ticket(), request.email(), request.fullName(), request.role(), request.companyName())));
+    }
+
+    @PostMapping("/registration-profile")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> registrationProfile(@Valid @RequestBody TicketRequest request) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(ApiResponse.success(oauthService.registrationProfile(request.ticket())));
     }
 
     @ExceptionHandler(OAuthFlowException.class)
@@ -92,5 +108,8 @@ public class OAuthController {
     }
 
     public record TicketRequest(@NotBlank String ticket) {}
-    public record CompletionRequest(@NotBlank String ticket, @NotBlank @Email String email) {}
+    public record CompletionRequest(@NotBlank String ticket, @NotBlank @Email @jakarta.validation.constraints.Size(max=255) String email,
+            @NotBlank @jakarta.validation.constraints.Size(max=255) String fullName,
+            @NotBlank @jakarta.validation.constraints.Pattern(regexp="CANDIDATE|HR") String role,
+            @jakarta.validation.constraints.Size(max=255) String companyName) {}
 }

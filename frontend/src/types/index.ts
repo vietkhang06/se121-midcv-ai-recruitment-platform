@@ -64,6 +64,7 @@ export interface JobRequirement {
 
 export interface Job {
   id: string;
+  aiScreeningAvailable?: boolean;
   applicationRevision?: string;
   title: string;
   companyName: string;

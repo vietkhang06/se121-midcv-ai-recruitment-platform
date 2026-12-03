@@ -37,9 +37,12 @@ class ApplicationAiLifecycleTest {
         order.verify(queue).enqueue(owner, "MATCH", app);
         order.verify(jdbc).update("UPDATE applications SET ai_dispatch_pending=false WHERE id=?", app);
     }
-    @Test void declinedOrIneligibleNeverEnqueuesMatching() {
+    @Test void employerEligibilityDispatchesEvenWhenLegacyConsentIsFalse() {
         pending(false, true);
         dispatcher.dispatchOne();
+        verify(queue).enqueue(owner, "MATCH", app);
+    }
+    @Test void ineligibleNeverEnqueuesMatching() {
         pending(true, false);
         dispatcher.dispatchOne();
         verifyNoInteractions(queue);
@@ -56,7 +59,7 @@ class ApplicationAiLifecycleTest {
         a.setAiScoringEligibleSnapshot(false);
         assertEquals("PACKAGE_NOT_ELIGIBLE", ApplicationAiState.resolve(a, null, jdbc));
         a.setAiAnalysisConsent(false);
-        assertEquals("CONSENT_NOT_GIVEN", ApplicationAiState.resolve(a, null, jdbc));
+        assertEquals("PACKAGE_NOT_ELIGIBLE", ApplicationAiState.resolve(a, null, jdbc));
     }
     @Test void policySnapshotRoundtripPreservesWeightsAndVersion() {
         var job = Job.builder().title("Java").build(); job.setId(UUID.randomUUID());
@@ -69,7 +72,7 @@ class ApplicationAiLifecycleTest {
         assertEquals(policy.getGithubWeight(), pinned.getGithubWeight());
         assertEquals(policy.getSkillRequiredWeight(), pinned.getSkillRequiredWeight());
     }
-    @Test void matchWorkerRechecksConsentAfterGithubObservation() {
+    @Test void matchWorkerRechecksWithdrawalAfterGithubObservation() {
         var manager = mock(org.springframework.transaction.PlatformTransactionManager.class);
         when(manager.getTransaction(any())).thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
         var worker = new com.platform.recruitment.worker.PipelineWorker(jdbc, null, queue, null,
@@ -82,7 +85,7 @@ class ApplicationAiLifecycleTest {
         when(jdbc.queryForList(eq("SELECT job_id,candidate_id,status,ai_analysis_consent,ai_scoring_eligible_snapshot FROM applications WHERE id=?"),eq(app)))
                 .thenReturn(List.of(Map.of("ai_analysis_consent",true,"ai_scoring_eligible_snapshot",true,"status","SUBMITTED")));
         when(jdbc.queryForList(eq("SELECT job_id,candidate_id,status,ai_analysis_consent,ai_scoring_eligible_snapshot FROM applications WHERE id=? FOR UPDATE"),eq(app)))
-                .thenReturn(List.of(Map.of("ai_analysis_consent",false,"ai_scoring_eligible_snapshot",true,"status","SUBMITTED")));
+                .thenReturn(List.of(Map.of("ai_analysis_consent",false,"ai_scoring_eligible_snapshot",true,"status","WITHDRAWN")));
         when(queue.ownsLease(eq(task),any(UUID.class))).thenReturn(true);
         org.springframework.test.util.ReflectionTestUtils.invokeMethod(worker,"processApplicationMatch",task,app);
         verify(github).capture(eq(app),eq(task),any(UUID.class));

@@ -26,7 +26,7 @@ class AiScreeningAccessPolicyTest {
   }
 
   @Test
-  void candidateConsentIsMandatoryEvenForAnEligibleProJob() {
+  void employerEligibilityDoesNotDependOnLegacyCandidateConsent() {
     var company = Company.builder()
         .name("Doanh nghiệp đã mua Pro")
         .recruiterPlan("PRO")
@@ -37,8 +37,8 @@ class AiScreeningAccessPolicyTest {
 
     var access = policy.evaluate(application);
 
-    assertFalse(access.available());
-    assertEquals("CONSENT_NOT_GIVEN", access.code());
+    assertTrue(access.available());
+    assertEquals("AVAILABLE", access.code());
     assertTrue(access.proDetail());
   }
 

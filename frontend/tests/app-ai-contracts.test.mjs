@@ -102,7 +102,7 @@ test('APP-AI-04 preview sends selected CV and JD revision and reads core-only co
   };
   const result = await api.previewQuickApply('job-a', 'cv-a', 'cv-v1', 'jd-v1');
   assert.ok(request.url.endsWith('/api/v1/candidate/applications/match-preview'));
-  assert.deepEqual(request.body, { jobId: 'job-a', cvId: 'cv-a', aiAnalysisConsent: true,
+  assert.deepEqual(request.body, { jobId: 'job-a', cvId: 'cv-a',
     expectedCvVersionId: 'cv-v1', expectedJobRevision: 'jd-v1' });
   assert.equal(result.previewScope, 'CORE_ONLY');
   assert.equal(result.coreScore, result.overallScore);
@@ -155,11 +155,11 @@ test('APP-AI-07 unavailable and processing states never fabricate a score', () =
   }
   assert.deepEqual(matchPresentation({ matchStatus: 'PGVECTOR_READY', matchScore: null }), { phase: 'UNAVAILABLE', score: null });
   assert.deepEqual(matchPresentation({ matchStatus: 'PGVECTOR_READY', matchScore: 0 }), { phase: 'FINAL', score: 0 });
-  assert.deepEqual(matchPresentation({ matchStatus: 'PGVECTOR_READY', matchScore: 90, aiAnalysisConsent: false }), { phase: 'DECLINED', score: null });
+  assert.deepEqual(matchPresentation({ matchStatus: 'PGVECTOR_READY', matchScore: 90, aiAnalysisConsent: false }), { phase: 'FINAL', score: 90 });
 });
 
 
-test('auto refresh follows only consented, active matching states', async () => {
+test('auto refresh follows active matching states independently of legacy consent', async () => {
   const { shouldRefreshApplicationMatch: watch } = await import(scoreUrl);
   for (const state of ['AI_WAITING_DISPATCH', 'AI_QUEUED', 'AI_RUNNING', 'AI_RETRYING']) {
     assert.equal(watch(true, state, null), true);
@@ -172,6 +172,6 @@ test('auto refresh follows only consented, active matching states', async () => 
   for (const terminal of ['PACKAGE_NOT_ELIGIBLE', 'AI_FAILED', 'AI_VECTOR_FAILED', 'AI_CANCELLED']) {
     assert.equal(watch(true, terminal, 'PENDING_VECTOR'), false);
   }
-  assert.equal(watch(false, 'AI_RUNNING', null), false);
-  assert.equal(watch(undefined, 'AI_RUNNING', null), false);
+  assert.equal(watch(false, 'AI_RUNNING', null), true);
+  assert.equal(watch(undefined, 'AI_RUNNING', null), true);
 });

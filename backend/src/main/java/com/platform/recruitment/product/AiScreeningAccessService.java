@@ -5,7 +5,6 @@ import com.platform.recruitment.common.CustomException;
 import com.platform.recruitment.common.ErrorCode;
 import com.platform.recruitment.company.Company;
 import com.platform.recruitment.job.Job;
-import com.platform.recruitment.job.JobStatus;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,8 +31,6 @@ public class AiScreeningAccessService {
 
   public Access evaluate(Application application) {
     if (application == null) return unavailable("APPLICATION_MISSING", "Không tìm thấy hồ sơ ứng tuyển.", false, null);
-    if (!Boolean.TRUE.equals(application.getAiAnalysisConsent()))
-      return evaluate(application.getJob(), false);
     var company = application.getJob() == null ? null : application.getJob().getCompany();
     if (Boolean.FALSE.equals(application.getAiScoringEligibleSnapshot()))
       return unavailable("PACKAGE_NOT_ELIGIBLE", "Đơn không đủ điều kiện AI tại thời điểm nộp.", hasActivePro(company), company);
@@ -45,34 +42,29 @@ public class AiScreeningAccessService {
     return evaluate(application.getJob(), true);
   }
 
-  public Access evaluate(Job job, boolean candidateConsent) {
+  // Legacy argument is retained for callers; only employer posting eligibility grants AI access.
+  public Access evaluate(Job job, boolean legacyCandidateConsent) {
     Company company = job == null ? null : job.getCompany();
     boolean pro = hasActivePro(company);
     String plan = pro ? "PRO" : "STANDARD";
-    if (!candidateConsent) {
-      return new Access(false, "CONSENT_NOT_GIVEN",
-          "Ứng viên chưa cho phép midCV dùng AI để phân tích hồ sơ.", pro, plan, false);
-    }
     if (job == null) return unavailable("JOB_MISSING", "Không tìm thấy tin tuyển dụng.", pro, company);
 
     // Null means a pre-V36 job. It is grandfathered so existing applications and
     // evaluation fixtures do not silently lose a capability they already had.
     if (job.getAiScreeningPolicyVersion() == null) {
-      if (job.getStatus() != null && job.getStatus() != JobStatus.PUBLISHED) {
+      if (!job.supportsAiScreening()) {
         return unavailable("JOB_NOT_ACTIVE", "Tin tuyển dụng không còn hoạt động.", pro, company);
       }
       return new Access(true, "AVAILABLE", "Đủ điều kiện chấm điểm AI.", pro, plan,
           isIt(job));
     }
 
-    if (job.getStatus() != JobStatus.PUBLISHED
-        || job.getAiScreeningPackageCode() == null
-        || job.getAiScreeningPackageCode().isBlank()) {
+    if (!job.supportsAiScreening()) {
       return unavailable("PACKAGE_NOT_ELIGIBLE",
           "Tin tuyển dụng chưa có gói đăng tin hỗ trợ chấm điểm AI.", pro, company);
     }
     // The semantic JD-CV pipeline is industry-agnostic. Occupation codes only
-    // control prioritisation (IT first), never whether a consenting candidate is
+    // control prioritisation (IT first), never whether an eligible application is
     // scored. This prevents valid non-IT applications from being stranded in a
     // misleading "unsupported specialisation" bucket.
     return new Access(true, "AVAILABLE", "Đủ điều kiện chấm điểm AI.", pro, plan,

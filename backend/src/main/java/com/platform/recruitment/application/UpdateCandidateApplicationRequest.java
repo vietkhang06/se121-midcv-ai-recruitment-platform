@@ -1,6 +1,5 @@
 package com.platform.recruitment.application;
 
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -8,7 +7,7 @@ import lombok.Data;
 @Data
 public class UpdateCandidateApplicationRequest {
 
-    @NotNull(message = "Vui lòng chọn có hoặc không cho phép phân tích CV bằng AI.")
+    /** Legacy input retained for compatibility; never controls employer matching. */
     private Boolean aiAnalysisConsent;
 
     @Size(max = 5000, message = "Thư ứng tuyển không được vượt quá 5.000 ký tự.")

@@ -2,6 +2,28 @@
 
 Configuration now uses the [LLM Provider](LLM_PROVIDER_SETUP.md). Historical test entries below retain their original scope.
 
+## Google/GitHub registration and linking (2026-12-03)
+
+Subsequent live defect: Google token/JWKS verification succeeded, but creating a Google pending registration failed because the original V24 database check allowed only GitHub. V51 extends the check to the existing Google/GitHub/LinkedIn providers without rewriting existing rows. Five PostgreSQL scenarios passed after upgrade V50→V51 (`scratch/oauth-google-provider-constraint.log`), including Google/GitHub completion and exchange. Provider identity responses in these tests remain fixtures.
+
+Owner requested removal of the old split login UI. `/login`, `/jobseekers/login` and `/employers/login` now share the existing AuthModal over the home screen through LoginEntry; the obsolete LoginPortal and duplicate login form were removed. OAuth error, safe destination, role routing, close-to-home and cancelled provider-link feedback are retained. Eight focused browser regressions passed (`scratch/login-final-browser.log`), covering all login paths, mobile, language/password controls, application intent and cancelled linking. TypeScript passed. External user sign-in after V51 still requires a fresh provider authorization.
+
+New OAuth identities complete registration with provider name/email and an explicit Candidate/HR choice. HR supplies company name and starts with company verification PENDING. Owner subsequently approved automatic Google/GitHub sign-in/linking for matching verified email on an active, verified local Candidate/HR account. Existing role/company/profile stay unchanged; ADMIN, unverified/disabled local accounts and conflicting provider identities cannot auto-link. Verified provider email is pinned server-side. No mailbox reading or invented profile fields.
+
+Evidence: 20 provider/state/browser-binding/OIDC unit tests passed (`scratch/oauth-provider-flow-final.log`); three HTTP scenarios passed on disposable PostgreSQL with migration V50 and real profile/company/account/session persistence (`scratch/oauth-roles-http.log`). Those HTTP scenarios seed provider identity fixtures; mail is MOCK, not external provider acceptance. Frontend contracts: 80 passed; TypeScript passed. Ten completion/callback/navigation browser cases and one HR linking case passed with API fixtures (`scratch/oauth-browser-completion.log`, `scratch/oauth-hr-link-browser.log`). Early UI runs clicked before React hydration; the test now verifies an interactive control before starting OAuth.
+
+After the verified-email rule change: 24 unit cases passed (`scratch/oauth-auto-link-tests.log`), including existing Candidate/HR auto-link, conflict/unverified/Admin rejection and OIDC key cache/safe retry/fail-closed behavior. Four disposable-PostgreSQL scenarios passed (`scratch/oauth-auto-link-http.log`), including local registration/verification, fixture-provider callback, persisted identity, HTTP exchange without another password, and unchanged profile/company. Live Google token exchange returned HTTP 200; a subsequent Google JWKS connection timeout was observed. Keys now have a five-minute cache and bounded safe GET retry; provider-unavailable errors remain errors and are surfaced clearly. Real user callback after this final change remains pending.
+
+Runtime configuration was reloaded; fresh Chrome contexts reached actual Google and GitHub sign-in pages (`scratch/oauth-provider-live.json`). This proves start/redirect only. Interactive provider authorization, token exchange using the real client secrets and final real-account linking/registration remain pending user authorization. No full external OAuth PASS is claimed. Main local DB was backed up before additive V50 migration; existing accounts, roles and profiles were not rewritten.
+
+## Employer-controlled AI dispatch (2026-12-02)
+
+Approved rule: Candidate preview is optional; legacy Candidate consent does not authorize or block employer scoring. JD/package eligibility, ownership, withdrawal, pinned versions and recruiter plan restrictions remain enforced. Historical eligibility snapshots are not rewritten.
+
+Verification on the working tree: 62 selected backend tests, 80 frontend contracts, TypeScript check, four Quick Apply browser cases and five recruiter-detail browser cases passed. Browser cases use API fixtures. Three HTTP acceptance tests passed against a fresh disposable PostgreSQL database; the real-embedding case used Ollama `bge-m3:latest` (1024 dimensions), persisted `PGVECTOR_READY`, and compared HR/Candidate scores with the stored result despite omitted/false legacy consent. Employer scoring did not require preview; optional preview returned the same core score.
+
+Evidence: `scratch/employer-ai-backend-rerun.log`, `scratch/employer-ai-contracts-final.log`, `scratch/employer-ai-browser.log`, `scratch/employer-ai-hr-browser.log`, `scratch/employer-ai-http-final.log`. The HTTP fixture explicitly drives dispatch/embedding/matching services with the background scheduler disabled and mail mocked. This does not accept the full upload-to-decision workflow, live LLM roadmap generation or scheduled worker recovery. No M05 scoring formula changed.
+
 ## ARCH-01 / ARCH-02 (13/11/2026)
 
 Đã bổ sung trạng thái phương pháp matching `PENDING_VECTOR`, `FALLBACK_USED`, `PGVECTOR_READY`, giao diện HR hiển thị điểm tạm tính và công cụ đối chiếu API/SQL thật. **ARCH-01 chưa nghiệm thu**, ARCH-02 chưa có bằng chứng chuyển trạng thái từ vector chờ sang Pgvector trên hệ thống đang chạy. Không nâng các phase `NOT_STARTED` chỉ từ sửa source. Quy trình và điều kiện đóng task: [ARCH_01_02_LIVE_ACCEPTANCE.md](ARCH_01_02_LIVE_ACCEPTANCE.md).

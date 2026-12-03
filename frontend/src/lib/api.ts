@@ -614,6 +614,7 @@ export function mapBackendJobToFrontend(value: unknown): Job {
   return {
     id: String(raw.id),
     applicationRevision: readString(raw.applicationRevision) || undefined,
+    aiScreeningAvailable: raw.aiScreeningAvailable === true,
     title: readString(raw.title),
     companyName: readString(raw.companyName, readString(company.name)),
     companyVerified: typeof raw.companyVerified === 'boolean' ? raw.companyVerified : company.verificationStatus === 'VERIFIED',
@@ -2143,7 +2144,7 @@ export async function previewQuickApply(jobId: string, cvId: string, expectedCvV
   const result = await apiRequest<ApiEnvelope<QuickApplyPreview>>('/api/v1/candidate/applications/match-preview', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ jobId, cvId, aiAnalysisConsent: true, expectedCvVersionId, expectedJobRevision })
+    body: JSON.stringify({ jobId, cvId, expectedCvVersionId, expectedJobRevision })
   });
   return result.data;
 }

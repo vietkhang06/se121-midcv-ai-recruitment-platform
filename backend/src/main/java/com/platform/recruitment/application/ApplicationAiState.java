@@ -7,7 +7,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class ApplicationAiState {
     private ApplicationAiState() {}
     public static String resolve(Application app, String calculation, JdbcTemplate jdbc) {
-        if (!Boolean.TRUE.equals(app.getAiAnalysisConsent())) return "CONSENT_NOT_GIVEN";
         if (Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())) return "PACKAGE_NOT_ELIGIBLE";
         if ("WITHDRAWN".equals(String.valueOf(app.getStatus()))) return "AI_CANCELLED";
         if (Boolean.TRUE.equals(app.getAiDispatchPending())) return "AI_WAITING_DISPATCH";

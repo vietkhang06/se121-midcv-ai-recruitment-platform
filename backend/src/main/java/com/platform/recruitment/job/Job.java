@@ -119,4 +119,12 @@ public class Job extends BaseEntity {
     @Builder.Default
     @OneToMany(mappedBy = "job", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<JobRequirement> requirements = new ArrayList<>();
+
+    public boolean supportsAiScreening() {
+        if (aiScreeningPolicyVersion == null) {
+            return status == null || status == JobStatus.PUBLISHED;
+        }
+        return status == JobStatus.PUBLISHED
+                && aiScreeningPackageCode != null && !aiScreeningPackageCode.isBlank();
+    }
 }

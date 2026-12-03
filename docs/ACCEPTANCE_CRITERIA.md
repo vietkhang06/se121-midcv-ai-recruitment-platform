@@ -1,5 +1,21 @@
 # MidCV Acceptance Criteria (Phase 0 – Phase 10)
 
+## Google/GitHub social registration and account linking (03/12/2026)
+
+- A new provider identity prefills only available provider name/email, then requires an explicit Candidate/HR choice; HR requires company name and PENDING company verification. ADMIN input is rejected.
+- Verified provider email cannot be replaced by request input. Missing/unverified email must complete MidCV verification before receiving a login session.
+- Existing linked accounts keep their role/company. Google/GitHub verified email matching an active, verified local Candidate/HR account automatically links and creates a session without another password. Unverified/disabled local accounts, ADMIN and different identities already linked for that provider must not auto-link. Authenticated linking cannot rebind another user's provider identity.
+- Browser-bound state, PKCE, Google signature/audience/nonce/expiry verification, single-use pending and exchange tickets, expiry and safe role navigation remain enforced.
+- Full acceptance requires actual Google and GitHub authorization and callback, persisted identity/profile/role, and successful repeat sign-in. Seeded provider fixtures and reaching provider login pages alone do not satisfy this gate.
+
+## Điều kiện đối sánh doanh nghiệp và xem điểm tự chọn (02/12/2026)
+
+- JD đủ quyền AI: nộp CV đã xác nhận với `aiAnalysisConsent` bị bỏ qua, false hoặc true đều lưu cùng điều kiện đối sánh và tạo durable dispatch; không phụ thuộc việc ứng viên có bấm xem trước.
+- JD không đủ quyền AI: vẫn nhận đơn, không gọi MATCH hoặc phát sinh điểm; không cho preview vượt quyền.
+- Worker tạo vector thật và kết quả cho đúng application/CV/JD snapshot; API HR có quyền xem điểm và Candidate owner trả cùng kết quả đã lưu. Thiếu vector hoặc lỗi phải có trạng thái thật, không bịa điểm.
+- Preview không tạo application, không thay CV, không cấp quyền gói. Gợi ý kỹ năng/lộ trình được yêu cầu riêng và không tự chèn vào CV.
+- Tài khoản khác, tenant khác, bản nháp chưa xác nhận, phiên bản stale, đơn rút hoặc lease hết hạn vẫn bị chặn theo hợp đồng hiện hành.
+
 Tài liệu này xác định các tiêu chí nghiệm thu (Acceptance Criteria - AC) có thể đo lường, kiểm chứng và bác bỏ (falsifiable) cho từng giai đoạn triển khai từ **Phase 0 đến Phase 10** của hệ thống **AI Recruitment Platform / MidCV**. Mọi tính năng chỉ được đánh dấu là hoàn thành khi vượt qua tất cả các tiêu chí trong tài liệu này bằng kiểm thử thực tế.
 
 ---
