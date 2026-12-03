@@ -162,6 +162,12 @@ class OpenAICompatibleClient:
         self.enabled = enabled
         self.provider = "openai_compatible"
 
+    @property
+    def is_configured(self) -> bool:
+        return self.enabled and bool(self.base_url.strip() and self.model.strip()) and (
+            bool(self.api_key.strip()) or not self.require_configuration
+        )
+
     def _validate_configuration(self) -> None:
         if not self.enabled or (self.require_configuration and not all(
             value.strip() for value in (self.api_key, self.base_url, self.model)
