@@ -19,6 +19,7 @@ public class JobResponse {
 
     private UUID id;
     private String applicationRevision;
+    private boolean aiScreeningAvailable;
     private UUID companyId;
     private String companyName;
     private String title;

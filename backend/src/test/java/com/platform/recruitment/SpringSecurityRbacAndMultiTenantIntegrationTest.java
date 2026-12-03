@@ -117,6 +117,9 @@ class SpringSecurityRbacAndMultiTenantIntegrationTest {
     private ApplicationService applicationService;
 
     @MockBean
+    private com.platform.recruitment.matching.JobMatchingPolicyService jobMatchingPolicyService;
+
+    @MockBean
     private CvOfficePreview officePreview;
 
     @MockBean

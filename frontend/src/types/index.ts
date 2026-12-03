@@ -64,6 +64,7 @@ export interface JobRequirement {
 
 export interface Job {
   id: string;
+  aiScreeningAvailable?: boolean;
   applicationRevision?: string;
   title: string;
   companyName: string;
@@ -205,6 +206,7 @@ export interface Application {
   snapshot?: {
     cvTitle?: string;
     rawTextSnapshot?: string;
+    structuredJsonSnapshot?: string;
     snapshotCreatedAt?: string;
   };
   candidateAnswers?: Record<string, string>;

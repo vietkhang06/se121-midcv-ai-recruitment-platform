@@ -34,7 +34,7 @@ public class RealGitHubPipelineLiveIntegrationTest {
     @Autowired private CandidateProfileRepository candidateProfileRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private JobQueue jobQueue;
-    @Autowired private PipelineWorker pipelineWorker;
+    @Autowired(required = false) private PipelineWorker pipelineWorker;
     @Autowired private GitHubProfileRepository gitHubProfileRepository;
     @Autowired private GitHubAssessmentRepository gitHubAssessmentRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -45,6 +45,8 @@ public class RealGitHubPipelineLiveIntegrationTest {
 
     @org.junit.jupiter.api.BeforeEach
     void setUp() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(pipelineWorker != null,
+                "PipelineWorker is disabled; live GitHub pipeline requires an enabled worker");
         org.junit.jupiter.api.Assumptions.assumeTrue(
                 isAiWorkerReachable(),
                 "FastAPI AI Worker (http://127.0.0.1:8000) is not reachable; skipping live GitHub pipeline test"

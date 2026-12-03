@@ -17,7 +17,7 @@ class RecruiterFeatureAccessTest {
       .recruiterPlan("STANDARD").build();
 
   @Test
-  void devFlagOpensOnlyMatchingDetailsAndStillRequiresCandidateConsent() throws Exception {
+  void devFlagOpensMatchingDetailsWithoutCandidateConsentGate() throws Exception {
     var environment = new MockEnvironment();
     environment.setActiveProfiles("dev");
     var access = new RecruiterFeatureAccess(environment, true);
@@ -28,8 +28,8 @@ class RecruiterFeatureAccessTest {
     var policy = new AiScreeningAccessService(new OccupationCatalog(new ObjectMapper()));
     policy.setFeatureAccess(access);
     var job = Job.builder().company(standard).status(JobStatus.PUBLISHED).build();
-    assertFalse(policy.evaluate(job, false).available());
-    assertEquals("CONSENT_NOT_GIVEN", policy.evaluate(job, false).code());
+    assertTrue(policy.evaluate(job, false).available());
+    assertEquals("AVAILABLE", policy.evaluate(job, false).code());
     assertTrue(policy.evaluate(job, true).proDetail());
   }
 
@@ -59,15 +59,15 @@ class RecruiterFeatureAccessTest {
   }
 
   @Test
-  void consentIsRequiredEvenWhenDevelopmentOverrideIsEnabled() throws Exception {
+  void legacyConsentDoesNotOverrideEmployerAiEligibility() throws Exception {
     var environment = new MockEnvironment();
     environment.setActiveProfiles("dev");
     var policy = new AiScreeningAccessService(new OccupationCatalog(new ObjectMapper()));
     policy.setFeatureAccess(new RecruiterFeatureAccess(environment, true));
     var application = Application.builder().job(Job.builder().company(standard).status(JobStatus.PUBLISHED).build())
         .aiAnalysisConsent(false).build();
-    assertFalse(policy.evaluate(application).available());
-    assertEquals("CONSENT_NOT_GIVEN", policy.evaluate(application).code());
+    assertTrue(policy.evaluate(application).available());
+    assertEquals("AVAILABLE", policy.evaluate(application).code());
   }
 
   @Test

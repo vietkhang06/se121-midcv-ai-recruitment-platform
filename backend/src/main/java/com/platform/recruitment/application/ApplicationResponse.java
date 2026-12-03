@@ -55,12 +55,6 @@ public class ApplicationResponse {
 
     public void redactMatchForStandardPlan() {
         proDetailAvailable = false;
-        if (Boolean.FALSE.equals(aiAnalysisConsent)) {
-            matchClassification = "CHUA_KHA_DUNG";
-            matchScore = null;
-            matchStatus = "CONSENT_NOT_GIVEN";
-            return;
-        }
         if ("CONSENT_NOT_GIVEN".equals(matchStatus)) {
             matchClassification = "CHUA_KHA_DUNG";
             matchScore = null;
@@ -79,6 +73,7 @@ public class ApplicationResponse {
     public static class SnapshotInfo {
         private String cvTitle;
         private String rawTextSnapshot;
+        private String structuredJsonSnapshot;
         private ZonedDateTime snapshotCreatedAt;
     }
 }

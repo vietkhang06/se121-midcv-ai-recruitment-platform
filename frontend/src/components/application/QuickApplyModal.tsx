@@ -31,7 +31,7 @@ export const QuickApplyModal: React.FC<QuickApplyModalProps> = (props) => {
   if (!props.isOpen || !props.job || authState === 'INITIALIZING') return null;
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <QuickApplySession key={JSON.stringify([user?.id, user?.role, props.job.id, props.job.applicationRevision])} {...props} />,
+    <QuickApplySession key={JSON.stringify([user?.id, user?.role, props.job.id, props.job.applicationRevision, props.job.aiScreeningAvailable])} {...props} />,
     document.body,
   );
 };
@@ -64,7 +64,6 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   const sessionCurrent = () => activeRef.current && getAuthUser()?.id === user?.id;
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [cvLoadError, setCvLoadError] = useState<string | null>(null);
-  const [aiAnalysisConsent, setAiAnalysisConsent] = useState(false);
   const [preview, setPreview] = useState<QuickApplyPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isPreviewing, setIsPreviewing] = useState(false);
@@ -176,7 +175,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   };
 
   const handlePreview = async () => {
-    if (!selectedCv || !aiAnalysisConsent || !sessionCurrent() || submittingRef.current || revisionConflict || isPreviewing) return;
+    if (!job.aiScreeningAvailable || !selectedCv || !sessionCurrent() || submittingRef.current || revisionConflict || isPreviewing) return;
     const requestId = ++previewRequestRef.current;
     setIsPreviewing(true);
     setPreview(null);
@@ -197,10 +196,14 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   };
 
   const showExistingApplication = (application: Application | null) => {
+    if (!sessionCurrent()) return;
     setOutcomeUnknown(false);
     setSubmitError(null);
     setSubmission({ kind: 'existing', application });
-    if (application) onApplySubmitted?.(application);
+    if (application) {
+      onApplySubmitted?.(application);
+      onSuccess?.();
+    }
   };
 
   const reconcileSubmission = async (confirmedDuplicate = false) => {
@@ -252,7 +255,6 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
         appliedCvVersion: selectedCv.confirmedVersionNumber ?? null,
         expectedCvVersionId: preview?.cvVersionId ?? selectedCv.confirmedVersionId ?? undefined,
         expectedJobRevision: preview?.jobRevision ?? job.applicationRevision,
-        aiAnalysisConsent,
         status: 'SUBMITTED',
         appliedDate: '',
       });
@@ -328,12 +330,16 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
               </h3>
               <p className="text-xs text-[var(--text-secondary)] dark:text-[var(--text-secondary)] max-w-md mx-auto">
                 {submission.kind === 'existing'
-                  ? (isVi ? 'Bạn có thể xem lại đơn trong mục Đơn ứng tuyển.' : 'You can review your application in your applications list.')
-                  : submission.application.aiAnalysisConsent === true
-                  ? (isVi ? 'Đã lưu đơn và CV đã chọn. Điểm đối sánh sẽ cập nhật khi vector sẵn sàng.' : 'Application and CV saved. The match may update when vectors become ready.')
-                  : submission.application.aiAnalysisConsent === false
-                    ? (isVi ? 'Đã lưu đơn và CV đã chọn; bạn chưa cho phép phân tích AI.' : 'Application and CV saved without AI analysis consent.')
-                    : (isVi ? 'Đã lưu đơn. Xem chi tiết để kiểm tra trạng thái phân tích.' : 'Application saved. Open the details to check analysis status.')}
+                  ? (submission.application
+                    ? (isVi ? 'Đơn đã có trên hệ thống được giữ nguyên cùng CV đã nộp. Xem chi tiết để kiểm tra phiên bản CV.' : 'The existing application and its submitted CV are unchanged. Open the details to check the CV version.')
+                    : (isVi ? 'Bạn có thể xem lại đơn trong mục Đơn ứng tuyển.' : 'You can review your application in your applications list.'))
+                  : job.aiScreeningAvailable !== true
+                    ? (isVi ? 'Đã lưu đơn và CV đã chọn. Nhà tuyển dụng sẽ xem xét hồ sơ.' : 'Application and CV saved for recruiter review.')
+                    : submission.application.aiAnalysisConsent === true
+                      ? (isVi ? 'Đã lưu đơn và CV đã chọn. Điểm đối sánh sẽ cập nhật khi vector sẵn sàng.' : 'Application and CV saved. The match may update when vectors become ready.')
+                      : submission.application.aiAnalysisConsent === false
+                        ? (isVi ? 'Đã lưu đơn và CV đã chọn; bạn chưa cho phép phân tích AI.' : 'Application and CV saved without AI analysis consent.')
+                        : (isVi ? 'Đã lưu đơn. Xem chi tiết để kiểm tra trạng thái phân tích.' : 'Application saved. Open the details to check analysis status.')}
               </p>
               <Link href={submission.application
                 ? `/candidate/applications/${encodeURIComponent(submission.application.id)}`
@@ -391,19 +397,12 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
                 {candidateCVs?.length === 0 && !cvLoadError && <Link href={cvLibraryPath(`/jobs/${job.id}`)} onClick={closeModal} className="mt-2 inline-flex text-xs font-semibold text-blue-700 underline dark:text-blue-300">{isVi ? 'Tải lên, tạo hoặc xác nhận CV' : 'Upload, create or confirm a CV'}</Link>}
               </div>
 
-              <div className="rounded-xl border border-slate-200 dark:border-[var(--border)] p-4 space-y-3 text-xs">
-                <label className="flex items-start gap-2 cursor-pointer">
-                  <input type="checkbox" disabled={isSubmitting || outcomeUnknown} checked={aiAnalysisConsent} onChange={(e) => {
-                    previewRequestRef.current += 1; setIsPreviewing(false); setAiAnalysisConsent(e.target.checked); setPreview(null); setPreviewError(null);
-                  }} className="mt-0.5" />
-                  <span>{isVi
-                    ? 'Tôi đồng ý cho midCV phân tích CV đã chọn và JD này bằng AI để tạo báo cáo đối sánh. Tôi vẫn có thể nộp đơn nếu không đồng ý.'
-                    : 'I agree to AI analysis of this CV against this job. I can still apply without consent.'}</span>
-                </label>
-                {aiAnalysisConsent && selectedCv && (
+              {job.aiScreeningAvailable === true && <div className="rounded-xl border border-slate-200 dark:border-[var(--border)] p-4 space-y-3 text-xs">
+                <p>{isVi ? 'Doanh nghiệp sử dụng đối sánh AI để hỗ trợ xem xét hồ sơ. Bạn có thể xem độ phù hợp trước khi nộp hoặc nộp ngay.' : 'The employer uses AI matching to support application review. You can optionally preview your fit or apply now.'}</p>
+                {selectedCv && (
                   <button type="button" disabled={isPreviewing || isSubmitting || outcomeUnknown || revisionConflict} onClick={handlePreview}
                     className="rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-700 disabled:opacity-50">
-                    {isPreviewing ? (isVi ? 'Đang đối sánh...' : 'Matching...') : (isVi ? 'Xem đối sánh tạm trước khi nộp' : 'Preview match before applying')}
+                    {isPreviewing ? (isVi ? 'Đang đối sánh...' : 'Matching...') : (isVi ? 'Xem độ phù hợp với JD' : 'View my fit for this job')}
                   </button>
                 )}
                 {previewError && <p role="alert" className="text-rose-700">{previewError}</p>}
@@ -415,8 +414,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
                   {preview.scoringPolicyVersion != null && <p>{isVi ? 'Phiên bản chính sách: ' : 'Policy version: '}{preview.scoringPolicyVersion}</p>}
                   <p>{isVi ? 'Không tạo đơn và không chấm GitHub. Điểm tổng chính thức có thể khác do vector, GitHub và chính sách chấm điểm.' : 'No application or GitHub assessment is created. The final overall score may differ because of vectors, GitHub and scoring policy.'}</p>
                 </div>}
-              </div>
-
+              </div>}
               {submitError && (
                 <div role="alert" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />

@@ -1,10 +1,9 @@
 type ScoreInput = { matchScore?: number | null; matchStatus?: string | null; aiAnalysisConsent?: boolean | null };
-type MatchPhase = 'FINAL' | 'PROVISIONAL' | 'PENDING' | 'DECLINED' | 'UNAVAILABLE';
+type MatchPhase = 'FINAL' | 'PROVISIONAL' | 'PENDING' | 'UNAVAILABLE';
 
 export function matchPresentation(input: ScoreInput): { phase: MatchPhase; score: number | null } {
-  const { matchStatus: status, matchScore, aiAnalysisConsent } = input;
+  const { matchStatus: status, matchScore } = input;
   const score = typeof matchScore === 'number' && Number.isFinite(matchScore) && matchScore >= 0 && matchScore <= 100 ? matchScore : null;
-  if (aiAnalysisConsent === false || status === 'CONSENT_NOT_GIVEN') return { phase: 'DECLINED', score: null };
   if (status === 'PGVECTOR_READY') return { phase: score === null ? 'UNAVAILABLE' : 'FINAL', score };
   if (status === 'FALLBACK_USED' || (status === 'PENDING_VECTOR' && score !== null))
     return { phase: 'PROVISIONAL', score };
@@ -18,11 +17,11 @@ const TERMINAL_AI_STATES = new Set([
 ]);
 
 export function shouldRefreshApplicationMatch(
-  consent: boolean | null | undefined,
+  _legacyConsent: boolean | null | undefined,
   processing: string | null | undefined,
   calculation: string | null | undefined,
 ): boolean {
-  if (consent !== true || TERMINAL_AI_STATES.has(processing ?? '')) return false;
+  if (TERMINAL_AI_STATES.has(processing ?? '')) return false;
   return ACTIVE_AI_STATES.has(processing ?? '')
     || calculation === 'PENDING_VECTOR' || calculation === 'STALE_POLICY';
 }
@@ -31,7 +30,6 @@ export const matchPhaseLabels: Record<MatchPhase, readonly [string, string]> = {
   FINAL: ['Đã chấm', 'Scored'],
   PROVISIONAL: ['Điểm tạm', 'Provisional score'],
   PENDING: ['Đang chờ chấm', 'Awaiting score'],
-  DECLINED: ['Ứng viên không chọn phân tích AI', 'Candidate opted out of AI analysis'],
   UNAVAILABLE: ['Chưa có kết quả khả dụng', 'Result unavailable'],
 };
 
@@ -44,7 +42,7 @@ export function formatMatchScore(score: number | null, locale: 'vi' | 'en'): str
 export function compareMatchScores(a: ScoreInput, b: ScoreInput): number {
   const left = matchPresentation(a);
   const right = matchPresentation(b);
-  const group = (entry: typeof left) => entry.phase === 'FINAL' && entry.score !== null ? 0 : entry.phase === 'PROVISIONAL' && entry.score !== null ? 1 : entry.phase === 'PENDING' ? 2 : entry.phase === 'DECLINED' ? 4 : 3;
+  const group = (entry: typeof left) => entry.phase === 'FINAL' && entry.score !== null ? 0 : entry.phase === 'PROVISIONAL' && entry.score !== null ? 1 : entry.phase === 'PENDING' ? 2 : 3;
   const groupOrder = group(left) - group(right);
   if (groupOrder !== 0) return groupOrder;
   return left.score !== null && right.score !== null ? right.score - left.score : 0;

@@ -110,6 +110,7 @@ interface BackendApplicationDto {
   snapshot?: {
     cvTitle?: string | null;
     rawTextSnapshot?: string | null;
+    structuredJsonSnapshot?: string | null;
     snapshotCreatedAt?: string | null;
   } | null;
 }
@@ -624,6 +625,7 @@ export function mapBackendJobToFrontend(value: unknown): Job {
   return {
     id: String(raw.id),
     applicationRevision: readString(raw.applicationRevision) || undefined,
+    aiScreeningAvailable: raw.aiScreeningAvailable === true,
     title: readString(raw.title),
     companyName: readString(raw.companyName, readString(company.name)),
     companyVerified: typeof raw.companyVerified === 'boolean' ? raw.companyVerified : company.verificationStatus === 'VERIFIED',
@@ -722,6 +724,8 @@ export interface RegisterRecruiterPayload {
   fullName: string;
   companyName: string;
   companyTaxCode?: string;
+  phone?: string;
+  companyAddress?: string;
   companyIndustry?: Industry;
   companyWebsite?: string;
 }
@@ -1466,6 +1470,7 @@ export class RealApiClient implements ApiClient {
       snapshot: app.snapshot ? {
         cvTitle: app.snapshot.cvTitle ?? undefined,
         rawTextSnapshot: app.snapshot.rawTextSnapshot ?? undefined,
+        structuredJsonSnapshot: app.snapshot.structuredJsonSnapshot ?? undefined,
         snapshotCreatedAt: app.snapshot.snapshotCreatedAt ? String(app.snapshot.snapshotCreatedAt) : undefined
       } : undefined
     }));
@@ -1517,6 +1522,7 @@ export class RealApiClient implements ApiClient {
       snapshot: app.snapshot ? {
         cvTitle: app.snapshot.cvTitle ?? undefined,
         rawTextSnapshot: app.snapshot.rawTextSnapshot ?? undefined,
+        structuredJsonSnapshot: app.snapshot.structuredJsonSnapshot ?? undefined,
         snapshotCreatedAt: app.snapshot.snapshotCreatedAt ? String(app.snapshot.snapshotCreatedAt) : undefined
       } : undefined
     };
@@ -1565,6 +1571,7 @@ export class RealApiClient implements ApiClient {
       snapshot: app.snapshot ? {
         cvTitle: app.snapshot.cvTitle ?? undefined,
         rawTextSnapshot: app.snapshot.rawTextSnapshot ?? undefined,
+        structuredJsonSnapshot: app.snapshot.structuredJsonSnapshot ?? undefined,
         snapshotCreatedAt: app.snapshot.snapshotCreatedAt ? String(app.snapshot.snapshotCreatedAt) : undefined
       } : undefined
     };
@@ -2148,7 +2155,7 @@ export async function previewQuickApply(jobId: string, cvId: string, expectedCvV
   const result = await apiRequest<ApiEnvelope<QuickApplyPreview>>('/api/v1/candidate/applications/match-preview', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ jobId, cvId, aiAnalysisConsent: true, expectedCvVersionId, expectedJobRevision })
+    body: JSON.stringify({ jobId, cvId, expectedCvVersionId, expectedJobRevision })
   });
   return result.data;
 }

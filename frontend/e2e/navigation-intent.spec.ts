@@ -182,7 +182,7 @@ test('NAV-07 cancelled linking returns to profile and preserves the signed-in ac
   });
   await page.goto('/login?oauth_error=cancelled');
   await expect(page).toHaveURL(/\/candidate\/profile$/);
-  await expect(page.getByText(/Liên kết đã bị hủy hoặc không hoàn tất/)).toBeVisible();
+  await expect(page.getByText(/Bạn đã hủy quá trình liên kết/)).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('auth_user') ?? '{}').id)).toBe('nav-user');
   expect(await page.evaluate(() => sessionStorage.getItem('midcv:pending-profile-link'))).toBeNull();
 });

@@ -99,7 +99,21 @@ export const AuthModal: React.FC = () => {
     // The global auth trigger is the source of truth whenever a new modal session opens.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveTab(authModalMode);
-    setLoginError(null);
+    const query = new URLSearchParams(window.location.search);
+    const vi = localStorage.getItem('midcv_lang') !== 'en';
+    const oauthErrors: Record<string, string> = {
+      cancelled: vi ? 'Bạn đã hủy đăng nhập.' : 'Sign-in was cancelled.',
+      invalid_state: vi ? 'Phiên đăng nhập đã hết hạn. Vui lòng bắt đầu lại.' : 'Sign-in expired. Please start again.',
+      provider_not_configured: vi ? 'Nhà cung cấp đăng nhập chưa được cấu hình.' : 'The sign-in provider is not configured.',
+      provider_unavailable: vi ? 'Không kết nối được nhà cung cấp đăng nhập. Vui lòng thử lại.' : 'Could not reach the sign-in provider. Please try again.',
+      invalid_identity: vi ? 'Không xác minh được phản hồi đăng nhập. Vui lòng thử lại.' : 'Could not verify the sign-in response. Please try again.',
+      account_conflict: vi ? 'Danh tính này không thể tự liên kết. Hãy dùng phương thức hiện có để kiểm tra tài khoản.' : 'This identity cannot be linked automatically. Use your existing method to check the account.',
+      account_disabled: vi ? 'Tài khoản hiện không thể đăng nhập.' : 'This account cannot sign in.',
+      email_unverified: vi ? 'Hãy xác minh email MidCV trước khi đăng nhập.' : 'Verify your MidCV email before signing in.',
+    };
+    const reason = query.get('oauth_error');
+    setLoginError(reason ? oauthErrors[reason] || (vi ? 'Không thể hoàn tất đăng nhập. Vui lòng thử lại.' : 'Could not complete sign-in. Please try again.') : null);
+    if (window.location.pathname.startsWith('/employers/') || ['hr', 'recruiter'].includes(query.get('role') || '')) setRegisterRole('RECRUITER');
     setRegisterError(null);
     setOauthNotice(null);
     setIsEmailUnverified(false);
@@ -253,7 +267,8 @@ export const AuthModal: React.FC = () => {
     setLoginError(null);
     setRegisterError(null);
     const currentPath = `${window.location.pathname}${window.location.search}`;
-    const safeNext = internalPath(intendedAction?.target ?? currentPath) ?? '/candidate';
+    const safeNext = activeTab === 'REGISTER' && registerRole === 'RECRUITER'
+      ? '/recruiter' : internalPath(intendedAction?.target ?? currentPath) ?? '/candidate';
     window.location.replace(`${BASE_URL}/api/v1/auth/oauth/${provider}/start?next=${encodeURIComponent(safeNext)}`);
   };
 

@@ -65,9 +65,10 @@ class AuditRemediationRegressionTest {
         assertEquals(r.getCoreScore(), r.getOverallScore());
         MatchScoreResponse dto=MatchScoreResponse.fromEntity(r);assertNull(dto.getApplicationId());assertEquals(job.getId(),dto.getJobId());
     }
-    @Test void explicitDeclineCannotBeRecalculatedByAnyEntryPoint() {
+    @Test void ineligiblePackageCannotBeRecalculatedByAnyEntryPoint() {
         application.setAiConsentVersion("quick-apply-v1");
         application.setAiAnalysisConsent(false);
+        application.setAiScoringEligibleSnapshot(false);
         assertThrows(CustomException.class, () -> engine.calculateAndPersistMatchResult(job.getId(), candidate.getId()));
         when(applications.findById(application.getId())).thenReturn(Optional.of(application));
         assertThrows(CustomException.class, () -> engine.getMatchInspection(application.getId()));

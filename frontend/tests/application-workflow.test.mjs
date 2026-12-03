@@ -65,12 +65,12 @@ test('provisional and missing scores are separate from completed zero scores', (
 
   assert.deepEqual(
     [fallback, pending, declined, zero].sort(match.compareMatchScores),
-    [zero, fallback, pending, declined]
+    [declined, zero, fallback, pending]
   );
 
   assert.equal(
     match.matchPresentation(declined).phase,
-    'DECLINED'
+    'FINAL'
   );
 
   assert.deepEqual(
@@ -81,9 +81,9 @@ test('provisional and missing scores are separate from completed zero scores', (
       zero,
     ]),
     {
-      count: 1,
-      average: 0,
-      highCount: 0,
+      count: 2,
+      average: 43.5,
+      highCount: 1,
     }
   );
 });

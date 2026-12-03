@@ -107,14 +107,6 @@ public class MatchingEngineService {
     private void requireEligibleApplication(Application application) {
         if ("WITHDRAWN".equals(String.valueOf(application.getStatus())))
             throw new com.platform.recruitment.common.CustomException(com.platform.recruitment.common.ErrorCode.ACCESS_DENIED, "Application withdrawn");
-        // Applications created with the explicit Quick Apply consent contract must never be
-        // scored by a manual recalculation, worker retry or policy update after consent was declined.
-        if ("quick-apply-v1".equals(application.getAiConsentVersion())
-                && !Boolean.TRUE.equals(application.getAiAnalysisConsent())) {
-            throw new com.platform.recruitment.common.CustomException(
-                    com.platform.recruitment.common.ErrorCode.ACCESS_DENIED,
-                    "Ứng viên chưa đồng ý phân tích CV bằng AI cho đơn này.");
-        }
         if (Boolean.FALSE.equals(application.getAiScoringEligibleSnapshot())) {
             throw new com.platform.recruitment.common.CustomException(com.platform.recruitment.common.ErrorCode.ACCESS_DENIED,
                     "Đơn ứng tuyển không đủ điều kiện phân tích AI tại thời điểm nộp.");
@@ -601,12 +593,6 @@ public class MatchingEngineService {
     public MatchInspectionResponse getMatchInspection(UUID applicationId) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Application", "id", applicationId));
-        if ("quick-apply-v1".equals(application.getAiConsentVersion())
-                && !Boolean.TRUE.equals(application.getAiAnalysisConsent())) {
-            throw new com.platform.recruitment.common.CustomException(
-                    com.platform.recruitment.common.ErrorCode.ACCESS_DENIED,
-                    "Ứng viên chưa đồng ý phân tích CV bằng AI cho đơn này.");
-        }
 
         UUID jobId = application.getJob().getId();
         UUID candidateId = application.getCandidate().getId();
@@ -614,7 +600,7 @@ public class MatchingEngineService {
         if (Boolean.FALSE.equals(application.getAiScoringEligibleSnapshot()))
             throw new com.platform.recruitment.common.CustomException(com.platform.recruitment.common.ErrorCode.ACCESS_DENIED, "Application is not eligible for AI");
         var storedResult = matchResultRepository.findByApplicationId(applicationId);
-        if ("quick-apply-v1".equals(application.getAiConsentVersion())
+        if (application.getAiPolicySnapshot() != null
                 && (storedResult.isEmpty() || "STALE_POLICY".equals(storedResult.get().getStatus()))) {
             return MatchInspectionResponse.builder().applicationId(applicationId)
                     .jobTitle(scoringJd(application).title()).candidateName(application.getCandidate().getFullName())

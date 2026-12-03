@@ -113,8 +113,6 @@ public class JobMatchingPolicyService {
         if (jobQueue != null) {
             for (Application application : affected) {
                 if (Boolean.FALSE.equals(application.getAiScoringEligibleSnapshot())) continue;
-                if ("quick-apply-v1".equals(application.getAiConsentVersion())
-                        && !Boolean.TRUE.equals(application.getAiAnalysisConsent())) continue;
                 if (application.getCandidate() == null || application.getCandidate().getUser() == null) {
                     throw new IllegalStateException("Application owner missing during policy invalidation");
                 }
@@ -149,8 +147,6 @@ public class JobMatchingPolicyService {
         for (Application app : applications) {
             if ("WITHDRAWN".equals(String.valueOf(app.getStatus()))) continue;
             if (Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())) continue;
-            if ("quick-apply-v1".equals(app.getAiConsentVersion())
-                    && !Boolean.TRUE.equals(app.getAiAnalysisConsent())) continue;
             // Same synchronous/atomic failure policy as submit; never return a partial success count.
             matchingEngineService.calculateAndPersistMatchResult(jobId, app.getCandidate().getId());
             recalculatedCount++;
@@ -194,10 +190,6 @@ public class JobMatchingPolicyService {
         }
         if (Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())) {
             throw new CustomException(ErrorCode.ACCESS_DENIED, "Tin tuyển dụng không đủ điều kiện phân tích AI.");
-        }
-        if ("quick-apply-v1".equals(app.getAiConsentVersion())
-                && !Boolean.TRUE.equals(app.getAiAnalysisConsent())) {
-            throw new CustomException(ErrorCode.ACCESS_DENIED, "Ứng viên chưa đồng ý phân tích CV bằng AI cho đơn này.");
         }
 
         if (applicationGithub != null) {

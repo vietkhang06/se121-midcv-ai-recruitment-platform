@@ -70,7 +70,7 @@ public class ApplicationGithubEvidenceService {
             """, applicationId);
         if (rows.isEmpty()) return;
         var row = rows.getFirst();
-        if (!CONTRACT.equals(row.get("github_snapshot_contract")) || !Boolean.TRUE.equals(row.get("ai_analysis_consent"))
+        if (!CONTRACT.equals(row.get("github_snapshot_contract"))
                 || Boolean.FALSE.equals(row.get("ai_scoring_eligible_snapshot")) || "WITHDRAWN".equals(row.get("status"))) return;
         JsonNode old = parse((String) row.get("github_scan_snapshot"));
         if ("AVAILABLE".equals(old.path("status").asText()) && "OWNED".equals(old.path("ownership_status").asText()) && !old.path("language_partial").asBoolean()) return;
@@ -142,14 +142,14 @@ public class ApplicationGithubEvidenceService {
             }
         }
         // CAS: do not overwrite a concurrent worker's snapshot or a withdrawn application.
-        String cas = "UPDATE applications SET github_scan_snapshot=? WHERE id=? AND ai_analysis_consent=true "
+        String cas = "UPDATE applications SET github_scan_snapshot=? WHERE id=? "
                 + "AND ai_scoring_eligible_snapshot IS DISTINCT FROM false AND status<>'WITHDRAWN' "
                 + "AND github_scan_snapshot IS NOT DISTINCT FROM ?";
         if (processingJob == null) {
             jdbc.update(cas, snapshot.toString(), applicationId, row.get("github_scan_snapshot"));
         } else {
             // Lock application before lease, consistent with the dispatcher and MATCH persistence.
-            jdbc.update("WITH app_guard AS MATERIALIZED (SELECT id FROM applications WHERE id=? AND ai_analysis_consent=true "
+            jdbc.update("WITH app_guard AS MATERIALIZED (SELECT id FROM applications WHERE id=? "
                     + "AND ai_scoring_eligible_snapshot IS DISTINCT FROM false AND status<>'WITHDRAWN' FOR UPDATE), "
                     + "lease AS (SELECT p.id FROM processing_jobs p CROSS JOIN app_guard WHERE p.id=? AND p.locked_by=? "
                     + "AND p.state='RUNNING' AND p.lease_until>clock_timestamp() FOR UPDATE OF p) " + cas
@@ -161,7 +161,7 @@ public class ApplicationGithubEvidenceService {
     public record Evaluation(BigDecimal score, MatchInspectionResponse.GitHubAssessmentInfo assessment) {}
 
     public Evaluation evaluate(Application app, String industry, String description, List<String> requirements, boolean enabled) {
-        if (Boolean.FALSE.equals(app.getAiAnalysisConsent()) || Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())) return new Evaluation(null,
+        if (Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())) return new Evaluation(null,
                 MatchInspectionResponse.GitHubAssessmentInfo.builder().status("NOT_APPLICABLE").scoringEligible(false).build());
         if (!CONTRACT.equals(app.getGithubSnapshotContract())) return new Evaluation(null,
                 MatchInspectionResponse.GitHubAssessmentInfo.builder().status("LEGACY_MISSING_DATA").build());

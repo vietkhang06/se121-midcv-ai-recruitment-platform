@@ -127,12 +127,50 @@ class CVOwnershipTest {
     @Test
     void testRetryCVExtraction_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException() {
         when(candidateProfileRepository.findByUserId(candidateUserA.getId())).thenReturn(Optional.of(profileA));
-        when(cvRepository.findById(cvOfCandidateB.getId())).thenReturn(Optional.of(cvOfCandidateB));
+        when(cvRepository.findByIdForUpdate(cvOfCandidateB.getId())).thenReturn(Optional.of(cvOfCandidateB));
 
         UnauthorizedAccessException ex = assertThrows(UnauthorizedAccessException.class, () -> {
             cvService.retryCVExtraction(candidateUserA, cvOfCandidateB.getId());
         });
 
         assertTrue(ex.getMessage().contains("Candidate does not own this CV"));
+    }
+
+    @Test
+    void retryCannotRewriteConfirmedCandidateVersion() {
+        var cv=CV.builder().candidate(profileA).status("CONFIRMED").build();
+        cv.setId(UUID.randomUUID());
+        when(candidateProfileRepository.findByUserId(candidateUserA.getId())).thenReturn(Optional.of(profileA));
+        when(cvRepository.findByIdForUpdate(cv.getId())).thenReturn(Optional.of(cv));
+        var error=assertThrows(com.platform.recruitment.common.CustomException.class,
+            ()->cvService.retryCVExtraction(candidateUserA,cv.getId()));
+        assertEquals(com.platform.recruitment.common.ErrorCode.INVALID_STATE_TRANSITION,error.getErrorCode());
+        verify(cvRepository,never()).save(any());
+        verify(cvVersionRepository,never()).save(any());
+        verifyNoInteractions(textReader);
+    }
+
+    @Test
+    void reviewKeepsCanonicalVersionOcrMetadataAndActiveProcessingState() {
+        var cv=CV.builder().candidate(profileA).status("DRAFT").build();cv.setId(UUID.randomUUID());
+        var version=CVVersion.builder().cv(cv).status("DRAFT").versionNumber(2)
+            .structuredJsonContent("{\"summary\":{\"content\":\"Edited by candidate\"}}")
+            .rawStructuredContent("{\"ocr_corrections\":{\"status\":\"APPLIED\",\"applied_count\":1,\"human_review_required\":true,\"suggestions\":[{\"original\":\"Javo\",\"corrected\":\"Java\"}]}}")
+            .build();version.setId(UUID.randomUUID());
+        when(candidateProfileRepository.findByUserId(candidateUserA.getId())).thenReturn(Optional.of(profileA));
+        when(cvRepository.findById(cv.getId())).thenReturn(Optional.of(cv));
+        when(cvVersionRepository.findByCvIdOrderByVersionNumberDesc(cv.getId())).thenReturn(java.util.List.of(version));
+        for(String state:java.util.List.of("DRAFT","CONFIRMED","PROCESSING","FAILED")) {
+            cv.setStatus(state);version.setStatus(state.equals("CONFIRMED")?"CONFIRMED":"DRAFT");
+            var review=cvService.getCVReview(candidateUserA,cv.getId());
+            assertEquals(state.equals("DRAFT")?"READY":state,review.getStatus());
+            assertEquals(version.getId(),review.getVersionId());
+            assertEquals(java.util.Map.of("content","Edited by candidate"),review.getStructured().get("summary"));
+            assertEquals("APPLIED",review.getOcrCorrectionStatus());
+            assertEquals(1,review.getOcrAppliedCount());
+            assertTrue(review.getOcrHumanReviewRequired());
+            assertEquals("Java",review.getOcrCorrections().getFirst().get("corrected"));
+        }
+        verify(cvVersionRepository,times(4)).findByCvIdOrderByVersionNumberDesc(cv.getId());
     }
 }

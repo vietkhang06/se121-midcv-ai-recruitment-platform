@@ -24,7 +24,6 @@ public interface MatchResultRepository extends JpaRepository<MatchResult, UUID> 
             WHERE a.job.id = :jobId
               AND (m.status IS NULL OR m.status NOT IN ('STALE_POLICY', 'INSUFFICIENT_DATA'))
               AND (a.aiScoringEligibleSnapshot IS NULL OR a.aiScoringEligibleSnapshot = true)
-              AND (a.aiConsentVersion IS NULL OR a.aiConsentVersion <> 'quick-apply-v1' OR a.aiAnalysisConsent = true)
               AND (:minScore IS NULL OR m.overallScore >= :minScore)
             """;
 

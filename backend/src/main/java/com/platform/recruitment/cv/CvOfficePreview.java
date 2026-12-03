@@ -57,7 +57,8 @@ public class CvOfficePreview {
                     "--outdir", temporary.toString(), input.toString())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            if (!process.waitFor(30, TimeUnit.SECONDS) || process.exitValue() != 0
+            // Fresh LibreOffice profiles can take over a minute on Windows.
+            if (!process.waitFor(120, TimeUnit.SECONDS) || process.exitValue() != 0
                     || !Files.isRegularFile(pdf) || Files.size(pdf) == 0 || Files.size(pdf) > MAX_PDF_BYTES)
                 throw previewUnavailable();
             return new DownloadResult(Files.readAllBytes(pdf), "cv-preview.pdf", "application/pdf");

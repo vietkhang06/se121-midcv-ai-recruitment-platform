@@ -54,6 +54,9 @@ class ApplicationAiHttpAcceptanceTest {
     @Autowired SystemReportRepository reports;
     @Autowired Documents documents;
     @Autowired ApplicationAiDispatch dispatcher;
+    @Autowired com.platform.recruitment.embedding.VersionedEmbeddingLifecycle embeddings;
+    @Autowired MatchingEngineService matching;
+    @Autowired CandidateApplicationService candidateDetails;
     User user; CandidateProfile candidate;
     final String password="Task-Fixture#2026";
     @BeforeEach void fixture() {
@@ -99,8 +102,8 @@ class ApplicationAiHttpAcceptanceTest {
     @Test void previewGuardsRevisionsAndDurableDispatchSurvivesQueueFailure() throws Exception {
         Hiring h=hiring("CONFIRMED"); String token=access();
         UUID jobId=h.job().getId();
-        var declinedPreview=call(HttpMethod.POST,APPLY+"/match-preview",selected(h,false),token);
-        assertEquals(400,declinedPreview.getStatusCode().value());
+        var optionalPreview=call(HttpMethod.POST,APPLY+"/match-preview",selected(h,false),token);
+        assertEquals(200,optionalPreview.getStatusCode().value());
         User otherActor=actor(Role.CANDIDATE);
         candidates.saveAndFlush(CandidateProfile.builder().user(otherActor).fullName("Other candidate").build());
         String other=login(otherActor).path("accessToken").asText();
@@ -146,18 +149,65 @@ class ApplicationAiHttpAcceptanceTest {
         System.out.println("APP_AI_ACCEPTANCE application="+id+" cv="+h.version().getId()+" jd="+jd+" queue fault rolled back; application retained");
     }
 
-    @Test void explicitDeclineAndPackageIneligibleStillCommitWithoutMatching() throws Exception {
+    @Test
+    @EnabledIfEnvironmentVariable(named="MIDCV_REAL_EMBEDDING",matches="true")
+    void employerScoringWithRealOllamaIsVisibleToHrAndCandidateWithoutConsentOrPreview() throws Exception {
+        Hiring h=hiring("CONFIRMED");
+        h.company().setRecruiterPlan("PRO");
+        h.company().setRecruiterProUntil(java.time.ZonedDateTime.now().plusDays(1));
+        companies.saveAndFlush(h.company());
+        h.job().setAiScreeningPolicyVersion(1);
+        h.job().setAiScreeningPackageCode("ISOLATED_TEST_PACKAGE");
+        h.job().getRequirements().add(JobRequirement.builder().job(h.job()).skillName("Java")
+                .requirementType(RequirementType.REQUIRED).minYearsExp(0).build());
+        jobs.saveAndFlush(h.job());
+        String candidateToken=access();
+        var request=new HashMap<String,Object>(selected(h,false));
+        request.remove("aiAnalysisConsent");
+        var submitted=call(HttpMethod.POST,APPLY,request,candidateToken);
+        assertEquals(201,submitted.getStatusCode().value(),submitted.getBody());
+        UUID id=UUID.fromString(data(submitted).path("id").asText());
+        assertEquals(1L,count("SELECT count(*) FROM applications WHERE id=? AND ai_scoring_eligible_snapshot=true AND ai_analysis_consent=false AND ai_dispatch_pending",id));
+        dispatcher.dispatchOne();
+        UUID jd=db.queryForObject("SELECT applied_jd_version_id FROM applications WHERE id=?",UUID.class,id);
+        assertEquals(1L,count("SELECT count(*) FROM processing_jobs WHERE kind='MATCH' AND entity_id=?",id));
+        embeddings.generate(h.version().getId());
+        embeddings.generate(jd);
+        assertEquals(2L,count("SELECT count(*) FROM document_versions WHERE id IN (?,?) AND vector_dims(embedding)=1024 AND embedding_model='bge-m3:latest'",h.version().getId(),jd));
+        var result=matching.calculateQueuedMatch(id);
+        assertEquals("PGVECTOR_READY",result.getStatus());
+        assertNotNull(result.getOverallScore());
+        assertTrue(result.getOverallScore().signum()>=0 && result.getOverallScore().compareTo(new BigDecimal("100"))<=0);
+        var hr=data(call(HttpMethod.GET,"/api/v1/recruiter/applications/"+id,null,login(h.hr()).path("accessToken").asText()));
+        var owner=data(call(HttpMethod.GET,APPLY+"/"+id,null,candidateToken));
+        assertEquals(0,result.getOverallScore().compareTo(hr.path("matchScore").decimalValue()));
+        assertEquals(0,result.getOverallScore().compareTo(owner.path("matchScore").decimalValue()));
+        var preview=call(HttpMethod.POST,APPLY+"/match-preview",request,candidateToken);
+        assertEquals(200,preview.getStatusCode().value(),preview.getBody());
+        assertEquals(0,result.getCoreScore().compareTo(data(preview).path("coreScore").decimalValue()));
+        assertEquals(1L,count("SELECT count(*) FROM applications WHERE job_id=?",h.job().getId()));
+        var gap=candidateDetails.skillGapRequest(user,id);
+        assertEquals(List.of("Java"),gap.get("candidate_skills"));
+        assertEquals(List.of("Java"),gap.get("jd_required_skills"));
+        assertEquals(1L,count("SELECT count(*) FROM applications WHERE id=? AND ai_analysis_consent=false",id));
+        System.out.println("EMPLOYER_AI_REAL application="+id+" cv="+h.version().getId()+" jd="+jd+" status="+result.getStatus()+" score="+result.getOverallScore()+" model=bge-m3:latest; consent unchanged; HR/Candidate score equal");
+    }
+
+    @Test void legacyFalseConsentStillDispatchesButIneligiblePackageDoesNot() throws Exception {
         Hiring h=hiring("CONFIRMED");String token=access();
         var optOut=call(HttpMethod.POST,APPLY,selected(h,false),token);assertEquals(201,optOut.getStatusCode().value());
         UUID first=UUID.fromString(data(optOut).path("id").asText());
-        assertEquals("CONSENT_NOT_GIVEN",data(optOut).path("aiProcessingStatus").asText());
+        assertEquals("AI_WAITING_DISPATCH",data(optOut).path("aiProcessingStatus").asText());
+        assertEquals(1L,count("SELECT count(*) FROM applications WHERE id=? AND ai_dispatch_pending AND ai_scoring_eligible_snapshot=true AND ai_analysis_consent=false",first));
+        dispatcher.dispatchOne();
+        assertEquals(1L,count("SELECT count(*) FROM processing_jobs WHERE kind='MATCH' AND entity_id=?",first));
         Hiring denied=hiring("CONFIRMED");
         db.update("UPDATE jobs SET ai_screening_policy_version=1,ai_screening_package_code=NULL WHERE id=?",denied.job().getId());
         assertEquals(403,call(HttpMethod.POST,APPLY+"/match-preview",selected(denied,true),token).getStatusCode().value());
         var second=call(HttpMethod.POST,APPLY,selected(denied,true),token);assertEquals(201,second.getStatusCode().value(),second.getBody());
         UUID secondId=UUID.fromString(data(second).path("id").asText());
         assertEquals("PACKAGE_NOT_ELIGIBLE",data(second).path("aiProcessingStatus").asText());
-        assertEquals(2L,count("SELECT count(*) FROM applications WHERE id IN (?,?) AND NOT ai_dispatch_pending AND ai_scoring_eligible_snapshot=false",first,secondId));
-        assertEquals(0L,count("SELECT count(*) FROM processing_jobs WHERE kind='MATCH' AND entity_id IN (?,?)",first,secondId));
+        assertEquals(1L,count("SELECT count(*) FROM applications WHERE id=? AND NOT ai_dispatch_pending AND ai_scoring_eligible_snapshot=false",secondId));
+        assertEquals(0L,count("SELECT count(*) FROM processing_jobs WHERE kind='MATCH' AND entity_id=?",secondId));
     }
 }

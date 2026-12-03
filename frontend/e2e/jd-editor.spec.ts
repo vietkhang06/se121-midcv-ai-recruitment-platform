@@ -156,7 +156,7 @@ test('draft keeps buttons below its long title and confirms publish and close', 
   await expect(page.getByText('Closed', { exact: true })).toBeVisible();
 });
 
-test('public job detail shows an expired deadline and no apply action', async ({ page }) => {
+test('public job detail shows an expired deadline and disables applying', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
     localStorage.setItem('midcv_lang', 'vi');
@@ -170,6 +170,7 @@ test('public job detail shows an expired deadline and no apply action', async ({
   await page.goto(`/jobs/${id}`);
   await expect(page.getByRole('heading', { name: initialJob.title })).toBeVisible();
   await expect(page.getByText('Hết hạn', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ứng tuyển', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ứng tuyển', exact: true })).toBeDisabled();
+  await expect(page.getByText('Tin tuyển dụng đã hết hạn nộp hồ sơ.', { exact: true })).toBeVisible();
   await expect(page.getByText('01/01/2000', { exact: true })).toBeVisible();
 });

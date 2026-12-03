@@ -20,6 +20,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JobPublicAccessTest {
+    @Test
+    void publicJobReportsTheSameAiEligibilityAsTheScreeningPolicy() {
+        Job published = job(JobStatus.PUBLISHED, company("Employer"));
+        published.setAiScreeningPolicyVersion(1);
+        org.junit.jupiter.api.Assertions.assertFalse(service.mapToResponse(published).isAiScreeningAvailable());
+        published.setAiScreeningPackageCode("STANDARD_POSTING");
+        org.junit.jupiter.api.Assertions.assertTrue(service.mapToResponse(published).isAiScreeningAvailable());
+        published.setStatus(JobStatus.CLOSED);
+        org.junit.jupiter.api.Assertions.assertFalse(service.mapToResponse(published).isAiScreeningAvailable());
+        published.setStatus(JobStatus.PUBLISHED);
+        published.setAiScreeningPackageCode(" ");
+        org.junit.jupiter.api.Assertions.assertFalse(service.mapToResponse(published).isAiScreeningAvailable());
+        published.setAiScreeningPolicyVersion(null);
+        org.junit.jupiter.api.Assertions.assertTrue(service.mapToResponse(published).isAiScreeningAvailable());
+    }
     private final Map<UUID, Job> jobData = new HashMap<>();
     private final Map<UUID, RecruiterProfile> recruiterData = new HashMap<>();
     private final JobRepository jobs = repository(JobRepository.class, jobData);

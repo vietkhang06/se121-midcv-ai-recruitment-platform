@@ -769,10 +769,18 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
     setSaveStatus('saving');
     setSaveError(null);
     try {
-      await updateCVDraft(cvId, submittedSnapshot);
+      const saved = await updateCVDraft(cvId, submittedSnapshot);
+      const hasNewerEdits = JSON.stringify(currentDraftRef.current) !== JSON.stringify(submittedSnapshot);
+      submittedSnapshot.status = saved.status;
+      submittedSnapshot.version_id = saved.version_id;
+      submittedSnapshot.version_number = saved.version_number;
+      submittedSnapshot.confirmed_at = saved.confirmed_at;
       setInitialDraftSnapshot(submittedSnapshot);
       savedDraftRef.current = submittedSnapshot;
-      const hasNewerEdits = JSON.stringify(currentDraftRef.current) !== JSON.stringify(submittedSnapshot);
+      if (!hasNewerEdits) {
+        setDraft(submittedSnapshot);
+        currentDraftRef.current = submittedSnapshot;
+      }
       setHasUnsavedChanges(hasNewerEdits);
       setSaveStatus(hasNewerEdits ? 'dirty' : 'saved');
       setShowSaveToast(true);
@@ -951,6 +959,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
 
             {!isEditing ? (
               <button
+                disabled={isLoading || isRetrying || isProcessingStatus(data?.status)}
                 onClick={() => {
                   setIsEditing(true);
                   setActiveTab('overview');
@@ -981,7 +990,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
                 </button>
                 <button
                   onClick={handleOpenConfirmDialog}
-                  disabled={isSavingDraft || isConfirming}
+                  disabled={isSavingDraft || isConfirming || isRetrying || isProcessingStatus(data?.status)}
                   aria-label={isVi ? 'Xác nhận hồ sơ' : 'Confirm CV'}
                   className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
                 >
@@ -1053,7 +1062,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50 dark:bg-[var(--surface)]/50" inert={isConfirming}>
+        <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50 dark:bg-[var(--surface)]/50" inert={isConfirming || isRetrying}>
           {isLoading ? (
             <AnimatedStatus stateKey="loading" isBusy className="h-full flex flex-col items-center justify-center space-y-3 py-16">
               <RefreshCw className="w-8 h-8 text-blue-600 animate-spin motion-reduce:animate-none" />
@@ -1171,7 +1180,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
                             onChange={(e) => {
                               markDraftDirty({
                                 ...draft!,
-                                personal_info: { ...personalInfo, fullName: e.target.value }
+                                personal_info: { ...personalInfo, fullName: e.target.value, full_name: e.target.value }
                               });
                             }}
                             placeholder="Nhập họ và tên đầy đủ"
@@ -1226,7 +1235,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
                             onChange={(e) => {
                               markDraftDirty({
                                 ...draft!,
-                                personal_info: { ...personalInfo, address: e.target.value }
+                                personal_info: { ...personalInfo, address: e.target.value, location: e.target.value }
                               });
                             }}
                             placeholder="Thành phố Hồ Chí Minh, Việt Nam"
@@ -1244,7 +1253,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
                             onChange={(e) => {
                               markDraftDirty({
                                 ...draft!,
-                                personal_info: { ...personalInfo, linkedinUrl: e.target.value }
+                                personal_info: { ...personalInfo, linkedinUrl: e.target.value, linkedin_url: e.target.value }
                               });
                             }}
                             placeholder="https://linkedin.com/in/..."
@@ -1262,7 +1271,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
                             onChange={(e) => {
                               markDraftDirty({
                                 ...draft!,
-                                personal_info: { ...personalInfo, githubUrl: e.target.value }
+                                personal_info: { ...personalInfo, githubUrl: e.target.value, github_url: e.target.value }
                               });
                             }}
                             placeholder="https://github.com/..."

@@ -249,3 +249,18 @@ def test_cv_ex_10_no_mock_in_production():
     assert "USE_MOCK" not in doc_source
     assert "mock_data" not in doc_source.lower()
     assert "fake_text" not in doc_source.lower()
+
+def test_doc_conversion_timeout_is_bounded_and_reported(extractor, monkeypatch):
+    import subprocess
+    import time
+    monkeypatch.setattr(extractor, '_find_libreoffice', lambda: 'soffice')
+    def timeout(command, **options):
+        assert options['timeout'] == 120
+        raise subprocess.TimeoutExpired(command, options['timeout'])
+    monkeypatch.setattr('app.services.document_extractor.subprocess.run', timeout)
+    data = bytearray(512)
+    data[30:32] = (9).to_bytes(2, 'little')
+    result = extractor._extract_doc_via_libreoffice(bytes(data), 'timeout-fixture', 'cv.doc', time.time())
+    assert result.status == 'FAILED'
+    assert result.error_code == 'DOC_CONVERSION_TIMEOUT'
+    assert '120 seconds' in result.error_message

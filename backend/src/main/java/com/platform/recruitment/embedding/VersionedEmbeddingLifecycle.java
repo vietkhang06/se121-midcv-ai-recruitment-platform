@@ -232,7 +232,7 @@ public class VersionedEmbeddingLifecycle {
                 "SELECT DISTINCT a.id AS id,cp.user_id AS owner FROM applications a "
                 + "JOIN candidate_profiles cp ON cp.id=a.candidate_id "
                 + "WHERE (a.applied_cv_version_id=? OR a.applied_jd_version_id=?) AND a.status<>'WITHDRAWN' "
-                + "AND a.ai_analysis_consent=true AND a.ai_scoring_eligible_snapshot IS DISTINCT FROM false AND a.ai_dispatch_pending=false",
+                + "AND a.ai_scoring_eligible_snapshot IS DISTINCT FROM false AND a.ai_dispatch_pending=false",
                 versionId, versionId);
         for (Map<String, Object> app : apps) {
             queue.enqueue((UUID) app.get("owner"), "MATCH", (UUID) app.get("id"));

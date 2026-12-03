@@ -28,7 +28,7 @@ async function applicationFixture(page: Page, status: 'SUBMITTED' | 'REJECTED', 
     const send = (data: unknown, status = 200) => route.fulfill({ status, json: { success: status === 200, data } });
     if (path.endsWith('/applications/demo')) return send({
       ...application,
-      aiAnalysisConsent: fixture.aiProcessingStatus ? true : undefined,
+      aiAnalysisConsent: false, // Legacy field must not hide employer scores or stop refresh.
       aiProcessingStatus: fixture.aiProcessingStatus,
     });
     if (path.endsWith('/inspection')) {

@@ -62,6 +62,8 @@ public class OAuthService {
         return switch (provider) { case "google" -> googleClientSecret; case "github" -> githubClientSecret; default -> linkedinClientSecret; };
     }
     private volatile HttpClient http;
+    private final Map<String, CachedJwks> jwksCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private record CachedJwks(JsonNode keys, Instant expiresAt) {}
     private static final Base64.Encoder B64URL = Base64.getUrlEncoder().withoutPadding();
 
     @Transactional
@@ -140,35 +142,84 @@ public class OAuthService {
             if (user.isDeactivated() || user.isSuspended()) throw failure("account_disabled", "Tài khoản MidCV hiện không thể đăng nhập.");
             if (!Boolean.TRUE.equals(user.getEmailVerified())) throw failure("email_unverified", "Hãy xác minh email đã đăng ký rồi quay lại đăng nhập.");
         } else {
-            if (blank(identity.email())) {
-                String pendingTicket = randomToken(32);
-                OAuthPendingRegistration pending = new OAuthPendingRegistration(); pending.setTicketHash(sha256(pendingTicket)); pending.setProvider(provider); pending.setProviderSubject(identity.subject()); pending.setProviderLogin(identity.login()); pending.setDisplayName(nonBlank(identity.name(), identity.login())); pending.setExpiresAt(now.plusSeconds(600)); pendingRegistrations.save(pending);
-                return new CallbackResult("/candidate", pendingTicket, false, true, provider, null);
+            Optional<User> existing = blank(identity.email()) ? Optional.empty()
+                    : users.findByEmail(identity.email().trim().toLowerCase(Locale.ROOT));
+            if (existing.isPresent()) {
+                user = existing.get();
+                if (!(provider.equals("google") || provider.equals("github")) || !identity.emailVerified()
+                        || !Boolean.TRUE.equals(user.getEmailVerified())
+                        || (user.getRole() != Role.CANDIDATE && user.getRole() != Role.HR))
+                    throw failure("account_conflict", "Không đủ điều kiện tự liên kết. Hãy dùng phương thức đăng nhập hiện có.");
+                if (user.isDeactivated() || user.isSuspended())
+                    throw failure("account_disabled", "Tài khoản MidCV hiện không thể đăng nhập.");
+                if (accounts.existsByProviderAndUserId(provider, user.getId()))
+                    throw failure("account_conflict", "Tài khoản đã liên kết với danh tính khác của nhà cung cấp này.");
+                OAuthAccount account = new OAuthAccount(); account.setProvider(provider); account.setProviderSubject(identity.subject());
+                account.setProviderEmail(identity.email()); account.setProviderLogin(identity.login()); account.setUser(user); accounts.save(account);
+            } else {
+            String pendingTicket = randomToken(32);
+            OAuthPendingRegistration pending = new OAuthPendingRegistration();
+            pending.setTicketHash(sha256(pendingTicket)); pending.setProvider(provider);
+            pending.setProviderSubject(identity.subject()); pending.setProviderLogin(identity.login());
+            pending.setDisplayName(nonBlank(identity.name(), identity.login()));
+            pending.setProviderEmail(identity.email()); pending.setEmailVerified(identity.emailVerified());
+            pending.setExpiresAt(now.plusSeconds(600)); pendingRegistrations.save(pending);
+            return new CallbackResult(row.getReturnTo(), pendingTicket, false, true, provider, null);
             }
-            String email = identity.email().trim().toLowerCase(Locale.ROOT);
-            if (users.existsByEmail(email)) throw failure("account_conflict", "Email này đã có tài khoản MidCV. Hãy đăng nhập bằng phương thức hiện có rồi liên kết nhà cung cấp trong hồ sơ tài khoản.");
-            user = User.builder().email(email).passwordHash(passwordEncoder.encode(UUID.randomUUID().toString())).role(Role.CANDIDATE).isActive(true).emailVerified(identity.emailVerified()).build();
-            user = users.saveAndFlush(user);
-            profiles.save(CandidateProfile.builder().user(user).fullName(nonBlank(identity.name(), identity.login(), email)).build());
-            OAuthAccount account = new OAuthAccount(); account.setProvider(provider); account.setProviderSubject(identity.subject()); account.setProviderEmail(email); account.setProviderLogin(identity.login()); account.setUser(user); accounts.save(account);
         }
         String ticket = randomToken(32);
         OAuthLoginTicket loginTicket = new OAuthLoginTicket(); loginTicket.setTicketHash(sha256(ticket)); loginTicket.setUser(user); loginTicket.setExpiresAt(now.plusSeconds(60)); tickets.save(loginTicket);
         return new CallbackResult(row.getReturnTo(), ticket, false, false, provider, null);
     }
 
+    @Transactional(readOnly = true)
+    public Map<String, Object> registrationProfile(String rawTicket) {
+        OAuthPendingRegistration pending = pendingRegistration(rawTicket);
+        return Map.of("email", nonNull(pending.getProviderEmail()), "fullName", nonNull(pending.getDisplayName()),
+                "emailVerified", pending.isEmailVerified(), "provider", pending.getProvider());
+    }
+
+    private OAuthPendingRegistration pendingRegistration(String rawTicket) {
+        if (blank(rawTicket)) throw failure("completion_expired", "Yêu cầu đăng ký đã hết hạn.");
+        OAuthPendingRegistration pending = pendingRegistrations.findById(sha256(rawTicket))
+                .orElseThrow(() -> failure("completion_expired", "Yêu cầu đăng ký đã hết hạn. Hãy thử lại."));
+        if (pending.getConsumedAt() != null || !pending.getExpiresAt().isAfter(Instant.now()))
+            throw failure("completion_expired", "Yêu cầu đăng ký đã hết hạn hoặc đã được dùng.");
+        return pending;
+    }
+
+    private static String nonNull(String value) { return value == null ? "" : value; }
+
     @Transactional
-    public void completeGithubRegistration(String rawTicket, String emailValue) {
-        if (blank(rawTicket) || blank(emailValue)) throw failure("completion_invalid", "Nhập email hợp lệ để hoàn tất đăng ký.");
+    public Map<String, String> completeRegistration(String rawTicket, String emailValue, String fullName, String roleValue, String companyName) {
+        OAuthPendingRegistration pending = pendingRegistration(rawTicket);
+        if (!"CANDIDATE".equals(roleValue) && !"HR".equals(roleValue))
+            throw failure("completion_invalid", "Chọn vai trò Ứng viên hoặc Nhà tuyển dụng.");
+        if (blank(fullName) || fullName.length() > 255 || ("HR".equals(roleValue) && (blank(companyName) || companyName.length() > 255)))
+            throw failure("completion_invalid", "Nhập họ tên và tên doanh nghiệp khi đăng ký Nhà tuyển dụng.");
+        String email = pending.isEmailVerified() ? pending.getProviderEmail() : emailValue;
+        if (blank(email)) throw failure("completion_invalid", "Nhập email hợp lệ để hoàn tất đăng ký.");
+        email = email.trim().toLowerCase(Locale.ROOT);
         String hash = sha256(rawTicket); Instant now = Instant.now();
-        OAuthPendingRegistration pending = pendingRegistrations.findById(hash).orElseThrow(() -> failure("completion_expired", "Yêu cầu đăng ký đã hết hạn. Hãy thử đăng nhập với nhà cung cấp lại."));
         if (pendingRegistrations.consume(hash, now) != 1) throw failure("completion_expired", "Yêu cầu đăng ký đã hết hạn hoặc đã được dùng.");
-        String email = emailValue.trim().toLowerCase(Locale.ROOT);
         if (users.existsByEmail(email)) throw failure("account_conflict", "Email này đã có tài khoản MidCV. Hãy đăng nhập bằng tài khoản hiện có và liên kết nhà cung cấp trong hồ sơ.");
-        RegisterCandidateRequest request = new RegisterCandidateRequest(); request.setEmail(email); request.setFullName(nonBlank(pending.getDisplayName(), pending.getProviderLogin())); request.setPassword(randomToken(48));
-        authService.registerCandidate(request);
+        if (accounts.findByProviderAndProviderSubject(pending.getProvider(), pending.getProviderSubject()).isPresent())
+            throw failure("account_conflict", "Danh tính nhà cung cấp đã được liên kết. Hãy đăng nhập lại.");
+        if ("HR".equals(roleValue)) {
+            RegisterRecruiterRequest request = new RegisterRecruiterRequest();
+            request.setEmail(email); request.setFullName(fullName.trim()); request.setPassword(randomToken(48)); request.setCompanyName(companyName.trim());
+            authService.registerRecruiter(request, pending.isEmailVerified());
+        } else {
+            RegisterCandidateRequest request = new RegisterCandidateRequest();
+            request.setEmail(email); request.setFullName(fullName.trim()); request.setPassword(randomToken(48));
+            authService.registerCandidate(request, pending.isEmailVerified());
+        }
         User user = users.findByEmail(email).orElseThrow(() -> failure("provider_error", "Không thể tạo tài khoản. Vui lòng thử lại."));
-        OAuthAccount account = new OAuthAccount(); account.setProvider(pending.getProvider()); account.setProviderSubject(pending.getProviderSubject()); account.setProviderLogin(pending.getProviderLogin()); account.setUser(user); accounts.save(account);
+        OAuthAccount account = new OAuthAccount(); account.setProvider(pending.getProvider()); account.setProviderSubject(pending.getProviderSubject()); account.setProviderEmail(pending.getProviderEmail()); account.setProviderLogin(pending.getProviderLogin()); account.setUser(user); accounts.save(account);
+        if (!pending.isEmailVerified()) return Map.of("email", email, "status", "EMAIL_VERIFICATION_REQUIRED");
+        String ticket = randomToken(32);
+        OAuthLoginTicket loginTicket = new OAuthLoginTicket(); loginTicket.setTicketHash(sha256(ticket)); loginTicket.setUser(user); loginTicket.setExpiresAt(now.plusSeconds(60)); tickets.save(loginTicket);
+        return Map.of("email", email, "status", "READY", "ticket", ticket);
     }
 
     @Transactional
@@ -226,7 +277,7 @@ public class OAuthService {
             JsonNode header = mapper.readTree(Base64.getUrlDecoder().decode(parts[0]));
             JsonNode claims = mapper.readTree(Base64.getUrlDecoder().decode(parts[1]));
             if (!"RS256".equals(header.path("alg").asText())) throw new IllegalArgumentException();
-            JsonNode keys = getJson(jwksUrl, null).path("keys");
+            JsonNode keys = verificationKeys(jwksUrl, header.path("kid").asText());
             JsonNode jwk = null; for (JsonNode candidate : keys) if (candidate.path("kid").asText().equals(header.path("kid").asText())) { jwk = candidate; break; }
             if (jwk == null) throw new IllegalArgumentException();
             BigInteger modulus = new BigInteger(1, Base64.getUrlDecoder().decode(jwk.path("n").asText()));
@@ -241,7 +292,28 @@ public class OAuthService {
             if (claims.has("azp") && !audience.equals(claims.path("azp").asText())) throw new IllegalArgumentException();
             if (claims.path("aud").isArray() && claims.path("aud").size() > 1 && !audience.equals(claims.path("azp").asText())) throw new IllegalArgumentException();
             return claims;
-        } catch (Exception e) { throw failure("invalid_identity", "Không thể xác minh phản hồi đăng nhập từ nhà cung cấp. Vui lòng thử lại."); }
+        } catch (OAuthFlowException e) { throw e; }
+        catch (Exception e) { throw failure("invalid_identity", "Không thể xác minh phản hồi đăng nhập từ nhà cung cấp. Vui lòng thử lại."); }
+    }
+
+    private JsonNode verificationKeys(String url, String kid) {
+        CachedJwks cached = jwksCache.get(url);
+        if (cached != null && cached.expiresAt().isAfter(Instant.now())) {
+            for (JsonNode key : cached.keys()) if (kid.equals(key.path("kid").asText())) return cached.keys();
+        }
+        OAuthFlowException last = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                JsonNode keys = getJson(url, null).path("keys");
+                if (!keys.isArray() || keys.isEmpty()) throw failure("invalid_identity", "Nhà cung cấp không trả khóa xác minh hợp lệ.");
+                jwksCache.put(url, new CachedJwks(keys, Instant.now().plusSeconds(300)));
+                return keys;
+            } catch (OAuthFlowException e) {
+                if (!"provider_unavailable".equals(e.getReason())) throw e;
+                last = e;
+            }
+        }
+        throw last;
     }
 
     private JsonNode postForm(String url, Map<String, String> form) {
@@ -306,7 +378,7 @@ public class OAuthService {
     private static byte[] sha256Bytes(byte[] value) { try { return MessageDigest.getInstance("SHA-256").digest(value); } catch (Exception e) { throw new IllegalStateException(e); } }
     private static String enc(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
     private static boolean blank(String value) { return value == null || value.isBlank(); }
-    private static String nonBlank(String... values) { for (String value : values) if (!blank(value)) return value; return "Ứng viên"; }
+    private static String nonBlank(String... values) { for (String value : values) if (!blank(value)) return value; return ""; }
     private static OAuthFlowException failure(String code, String message) { return new OAuthFlowException(code, message); }
     public String errorRedirect(String reason) { Set<String> allowed = Set.of("cancelled", "invalid_callback", "invalid_state", "provider_not_configured", "provider_error", "provider_unavailable", "invalid_identity", "email_unverified", "email_required", "account_conflict", "account_disabled", "unsupported_provider", "invalid_ticket", "completion_invalid", "completion_expired"); return frontendUrl.replaceAll("/+$", "") + "/login?oauth_error=" + (allowed.contains(reason) ? reason : "provider_error"); }
     public boolean isGithubOwned(UUID userId, String username) { if (blank(username)) return false; return accounts.findByProviderAndUserId("github", userId).map(a -> a.getProviderLogin() != null && a.getProviderLogin().equalsIgnoreCase(username)).orElse(false); }

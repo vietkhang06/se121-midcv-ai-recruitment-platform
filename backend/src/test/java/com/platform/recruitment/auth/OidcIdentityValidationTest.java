@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.net.http.*;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.interfaces.RSAPublicKey;
@@ -23,6 +24,8 @@ class OidcIdentityValidationTest {
     private OAuthService service;
     private KeyPair key;
     private Map<String,Object> claims;
+    private HttpClient client;
+    private HttpResponse<String> keyResponse;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -35,8 +38,11 @@ class OidcIdentityValidationTest {
         var generator = KeyPairGenerator.getInstance("RSA"); generator.initialize(2048);
         key = generator.generateKeyPair();
         RSAPublicKey pub = (RSAPublicKey) key.getPublic();
-        var client = mock(HttpClient.class);
+        client = mock(HttpClient.class);
         HttpResponse<String> response = mock(HttpResponse.class);
+        keyResponse = response;
+        when(response.uri()).thenReturn(URI.create("https://www.linkedin.com/oauth/openid/jwks"));
+        when(response.headers()).thenReturn(HttpHeaders.of(Map.of("Content-Type", List.of("application/json")), (name, value) -> true));
         when(response.statusCode()).thenReturn(200);
         when(response.uri()).thenReturn(java.net.URI.create("https://www.linkedin.com/oauth/openid/jwks"));
         when(response.headers()).thenReturn(HttpHeaders.of(
@@ -63,6 +69,23 @@ class OidcIdentityValidationTest {
                 "https://www.linkedin.com/oauth/openid/jwks", Set.of("https://www.linkedin.com"));
     }
     @Test void validSignedIdentityAccepted() throws Exception { assertNotNull(validate(signed())); }
+    @Test void validCachedKeysAvoidAnotherProviderConnection() throws Exception {
+        assertNotNull(validate(signed()));assertNotNull(validate(signed()));
+        verify(client,times(1)).send(any(HttpRequest.class),any(HttpResponse.BodyHandler.class));
+    }
+    @Test void transientKeyConnectionFailureRetriesOnlyTheSafeKeyRequest() throws Exception {
+        when(client.send(any(HttpRequest.class),any(HttpResponse.BodyHandler.class)))
+                .thenThrow(new java.net.http.HttpConnectTimeoutException("fixture timeout")).thenReturn(keyResponse);
+        assertNotNull(validate(signed()));
+        verify(client,times(2)).send(any(HttpRequest.class),any(HttpResponse.BodyHandler.class));
+    }
+    @Test void unavailableKeysCannotCreateAnAuthenticatedIdentity() throws Exception {
+        when(client.send(any(HttpRequest.class),any(HttpResponse.BodyHandler.class)))
+                .thenThrow(new java.net.http.HttpConnectTimeoutException("fixture timeout"));
+        String token=signed();
+        assertEquals("provider_unavailable",assertThrows(OAuthFlowException.class,()->validate(token)).getReason());
+        verify(client,times(2)).send(any(HttpRequest.class),any(HttpResponse.BodyHandler.class));
+    }
     @Test void wrongAudienceRejected() throws Exception {
         claims.put("aud", "other-client"); String token = signed();
         assertThrows(OAuthFlowException.class, () -> validate(token));

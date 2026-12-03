@@ -116,7 +116,7 @@ public class MatchingController {
         if (currentUser.getRole() == Role.HR) {
             Application application = applicationRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Application", "id", id));
-            if (!Boolean.TRUE.equals(application.getAiAnalysisConsent())) {
+            if (Boolean.FALSE.equals(application.getAiScoringEligibleSnapshot())) {
                 response.redactForNoConsent();
             } else if (application.getJob() == null || application.getJob().getCompany() == null
                     || !hasProFeatures(application.getJob().getCompany())) {

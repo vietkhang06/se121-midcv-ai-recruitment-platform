@@ -17,6 +17,8 @@ class RequiredPipelineDependenciesTest {
                 .map(type -> mock(type)).toArray();
         Object service = constructor.newInstance(dependencies);
         try (var context = new AnnotationConfigApplicationContext()) {
+            context.registerBean("entityManagerFactory",jakarta.persistence.EntityManagerFactory.class,
+                    () -> mock(jakarta.persistence.EntityManagerFactory.class));
             context.refresh();
             var error = assertThrows(UnsatisfiedDependencyException.class,
                     () -> context.getAutowireCapableBeanFactory().autowireBean(service));

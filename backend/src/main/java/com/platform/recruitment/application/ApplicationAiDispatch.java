@@ -53,8 +53,7 @@ public class ApplicationAiDispatch {
         if (rows.isEmpty()) return;
         var row = rows.getFirst();
         UUID id = (UUID) row.get("id");
-        if (Boolean.TRUE.equals(row.get("ai_analysis_consent"))
-                && Boolean.TRUE.equals(row.get("ai_scoring_eligible_snapshot"))
+        if (Boolean.TRUE.equals(row.get("ai_scoring_eligible_snapshot"))
                 && !"WITHDRAWN".equals(row.get("status"))) {
             UUID owner = (UUID) row.get("user_id");
             // Generate checks current model/hash and returns without provider calls for a valid vector.
@@ -80,7 +79,7 @@ public class ApplicationAiDispatch {
               JOIN document_versions jd ON jd.id=a.applied_jd_version_id
               JOIN LATERAL (SELECT p.state,p.created_at FROM processing_jobs p
                             WHERE p.kind='MATCH' AND p.entity_id=a.id ORDER BY p.created_at DESC,p.id DESC LIMIT 1) last_match ON true
-             WHERE a.ai_analysis_consent=true AND a.ai_scoring_eligible_snapshot IS DISTINCT FROM false
+             WHERE a.ai_scoring_eligible_snapshot IS DISTINCT FROM false
                AND a.status<>'WITHDRAWN' AND a.ai_dispatch_pending=false AND m.status='PENDING_VECTOR'
                AND cv.state='READY' AND jd.state='READY' AND cv.embedding IS NOT NULL AND jd.embedding IS NOT NULL
                AND last_match.state='SUCCEEDED'

@@ -3,6 +3,8 @@ import { test, expect } from '@playwright/test';
 test.describe('CV Upload Error Mapping & Accurate Messaging', () => {
 
   test.beforeEach(async ({ page }) => {
+    await page.route('**/api/v1/suspensions/my-active', route => route.fulfill({ json: { success: true, data: null } }));
+    await page.route('**/api/v1/inbox/unread', route => route.fulfill({ json: { success: true, data: { notifications: 0, messages: 0 } } }));
     await page.addInitScript(() => {
       window.sessionStorage.setItem('e2e_seed_benchmark', 'true');
       window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
@@ -16,8 +18,12 @@ test.describe('CV Upload Error Mapping & Accurate Messaging', () => {
         targetIndustry: 'Technology',
         emailVerified: true
       }));
-      window.localStorage.setItem('auth_token', 'jwt-test-token-cand');
+      window.localStorage.setItem('auth_token', 'eyJhbGciOiJub25lIn0.eyJleHAiOjQxMDI0NDQ4MDB9.');
     });
+
+    await page.route('**/api/v1/account/avatar', route => route.fulfill({
+      json: { code: 'SUCCESS', message: 'OK', data: { fullName: 'Nguyễn Văn Java', emailVerified: true } },
+    }));
 
     // Mock GET CVs list
     await page.route('**/api/v1/candidate/cvs', async (route) => {

@@ -52,3 +52,23 @@ Owner authorizes LinkedIn OIDC alongside existing Google/GitHub, production conf
 ## 2026-11-27 LLM Provider runtime
 
 Chuyển chat và embedding sang provider tương thích OpenAI theo yêu cầu dự án. Giữ vector 1024 chiều và checksum Flyway cũ. V47 cập nhật schema cấu hình. Xem [cấu hình provider](docs/LLM_PROVIDER_SETUP.md).
+
+## 2026-12-02 — PR #66 integration with master
+
+Theo yêu cầu trực tiếp của chủ dự án, tích hợp `master` vào nhánh M06–M10 và kiểm thử các luồng giao nhau để giữ chức năng của cả hai nhánh. Giữ kiến trúc provider API đã chốt ngày 27/11, API settings mới và migration mới từ master; không khôi phục fallback chat Ollama đã loại bỏ. Giữ các sửa lỗi review/retry CV, snapshot CV đã nộp, tiêu đề JD tại thời điểm nộp, audit target UUID và kiểm tra cache health. Kết quả kiểm thử sau tích hợp được ghi riêng, không dùng báo cáo trước merge để khẳng định bản tích hợp đã nghiệm thu.
+
+## 2026-12-02 — Embedding local qua API Ollama
+
+Chủ dự án xác nhận dùng Ollama cho embedding, giữ chat qua LLM provider/9Router. Cấu hình riêng backend và AI Worker dùng `http://127.0.0.1:11434/v1`, model `bge-m3:latest`, vector 1024 chiều qua API tương thích OpenAI hiện có. Giá trị key `ollama` chỉ là placeholder cục bộ để đáp ứng kiểm tra cấu hình, không phải secret. Không khôi phục chat fallback hoặc thay thuật toán chấm điểm. Không trộn vector khác model; dữ liệu cũ cần được tái tạo embedding trước khi nghiệm thu đối sánh mới.
+
+## 2026-12-02 — Doanh nghiệp điều khiển đối sánh; ứng viên tùy chọn xem kết quả
+
+Chủ dự án xác nhận bỏ consent của Candidate khỏi điều kiện chấm điểm/xếp hạng. JD được doanh nghiệp bật AI và CV đã xác nhận là đầu vào cho pipeline khi nộp đơn; ứng viên không bấm xem điểm vẫn được doanh nghiệp đối sánh. Nút xem độ phù hợp và gợi ý cải thiện là thao tác xem tự chọn của ứng viên, không điều khiển việc HR phân tích hồ sơ. Giữ quyền gói JD, giới hạn PRO, ownership/tenant, snapshot CV/JD, lease/retry và công thức M05. Các trường consent cũ được giữ để tương thích/audit, không tự đổi thành true hoặc dùng làm quyền chấm điểm. Không tự mua gói, thu credit hay sửa snapshot quyền của các đơn cũ. Gợi ý chỉ dựa trên dữ liệu có nguồn và không tự thêm nội dung vào CV.
+
+## 2026-12-03 — Google/GitHub registration supports Candidate and HR
+
+Owner explicitly requests both roles through social login/registration, superseding the earlier Candidate-only registration decision. Existing linked accounts keep their role. New identities complete a form using provider-verified email and display name; user chooses CANDIDATE or HR, HR supplies company name and starts with PENDING company verification. No ADMIN self-registration, automatic same-email linking, mailbox reading, invented personal/company data or overwrite of existing profiles. Missing/unverified provider email uses MidCV email verification. Real provider acceptance requires owner-configured OAuth apps and interactive authorization; mocks are regression evidence only.
+
+## 2026-12-03 — Approved verified-email social sign-in for existing accounts
+
+Owner explicitly confirms automatic Google/GitHub linking when provider-verified email matches an existing verified, active MidCV Candidate/HR account. This supersedes the earlier prohibition on email-based linking for this case. Preserve role, company and profile; never auto-register ADMIN or replace an existing different identity for the same provider. Missing/unverified email, disabled/unverified local account and provider identity conflicts must fail closed. New identities still complete role/company onboarding once. Successful provider authentication creates the normal session and navigates directly without a second MidCV password prompt.

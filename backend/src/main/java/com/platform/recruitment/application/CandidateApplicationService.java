@@ -48,7 +48,7 @@ public class CandidateApplicationService {
         var app = ownedApplication(user, id);
         var cv = submittedCv(app);
         var jd = pinnedJd(app);
-        var match = Boolean.TRUE.equals(app.getAiAnalysisConsent()) && !Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())
+        var match = !Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())
                 ? matches.findByApplicationId(id).orElse(null) : null;
         String processing = ApplicationAiState.resolve(app, match == null ? null : match.getStatus(), jdbc);
         return new Detail(id, ApplicationJobSummary.from(app.getJob()), app.getAppliedAt(), app.getStatus(),
@@ -70,9 +70,6 @@ public class CandidateApplicationService {
     @Transactional(readOnly = true)
     public Map<String, Object> skillGapRequest(User user, UUID id) {
         var app = ownedApplication(user, id);
-        if (!Boolean.TRUE.equals(app.getAiAnalysisConsent())) {
-            throw new CustomException(ErrorCode.VALIDATION_ERROR, "AI analysis consent is required");
-        }
         var cv = submittedCv(app);
         var jd = pinnedJd(app);
         if (!eligible(app, cv, jd)) {
@@ -142,7 +139,7 @@ public class CandidateApplicationService {
     }
 
     private static boolean eligible(Application app, SubmittedCv cv, PinnedJd jd) {
-        return Boolean.TRUE.equals(app.getAiAnalysisConsent()) && !Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())
+        return !Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot())
                 && !"WITHDRAWN".equals(String.valueOf(app.getStatus())) && cv != null && cv.skillListAvailable()
                 && jd != null && !jd.requirements().isEmpty();
     }

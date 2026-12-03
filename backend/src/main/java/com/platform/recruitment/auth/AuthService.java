@@ -61,6 +61,10 @@ public class AuthService {
     public RegisterResponse registerCandidate(
             RegisterCandidateRequest request
     ) {
+        return registerCandidate(request, false);
+    }
+
+    RegisterResponse registerCandidate(RegisterCandidateRequest request, boolean providerVerified) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new CustomException(
                     ErrorCode.EMAIL_ALREADY_EXISTS,
@@ -75,7 +79,7 @@ public class AuthService {
                 )
                 .role(Role.CANDIDATE)
                 .isActive(true)
-                .emailVerified(false)
+                .emailVerified(providerVerified)
                 .build();
 
         User savedUser = userRepository.save(user);
@@ -130,7 +134,7 @@ public class AuthService {
         }
 
         String token =
-                generateAndScheduleVerificationEmail(savedUser);
+                providerVerified ? null : generateAndScheduleVerificationEmail(savedUser);
 
         return RegisterResponse.builder()
                 .message(
@@ -138,7 +142,7 @@ public class AuthService {
                                 + "Please verify your email before logging in."
                 )
                 .email(savedUser.getEmail())
-                .emailVerified(false)
+                .emailVerified(providerVerified)
                 .devVerificationToken(emailService instanceof com.platform.recruitment.email.MockEmailService ? token : null)
                 .build();
     }
@@ -147,6 +151,10 @@ public class AuthService {
     public RegisterResponse registerRecruiter(
             RegisterRecruiterRequest request
     ) {
+        return registerRecruiter(request, false);
+    }
+
+    RegisterResponse registerRecruiter(RegisterRecruiterRequest request, boolean providerVerified) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new CustomException(
                     ErrorCode.EMAIL_ALREADY_EXISTS,
@@ -161,7 +169,7 @@ public class AuthService {
                 )
                 .role(Role.HR)
                 .isActive(true)
-                .emailVerified(false)
+                .emailVerified(providerVerified)
                 .build();
 
         User savedUser = userRepository.save(user);
@@ -169,6 +177,8 @@ public class AuthService {
         Company company = Company.builder()
                 .name(request.getCompanyName())
                 .taxCode(request.getCompanyTaxCode())
+                .contactPhone(request.getPhone())
+                .address(request.getCompanyAddress())
                 .website(request.getCompanyWebsite())
                 .industry(request.getCompanyIndustry())
                 .verificationStatus(CompanyVerification.PENDING)
@@ -193,7 +203,7 @@ public class AuthService {
         recruiterProfileRepository.save(recruiterProfile);
 
         String token =
-                generateAndScheduleVerificationEmail(savedUser);
+                providerVerified ? null : generateAndScheduleVerificationEmail(savedUser);
 
         return RegisterResponse.builder()
                 .message(
@@ -201,7 +211,7 @@ public class AuthService {
                                 + "Please verify your email before logging in."
                 )
                 .email(savedUser.getEmail())
-                .emailVerified(false)
+                .emailVerified(providerVerified)
                 .devVerificationToken(emailService instanceof com.platform.recruitment.email.MockEmailService ? token : null)
                 .build();
     }

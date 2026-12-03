@@ -45,4 +45,25 @@ class AuditScreeningPipelineRegressionTest {
     }
     @Test void newScreeningHasVectorBeforeReady() throws Exception {extract(true);}
     @Test void candidateDraftIsReviewReadyWithoutPrematureEmbedding() throws Exception {extract(false);}
+
+    @Test void workerExtractionFailureKeepsItsCauseInsteadOfTryingUnsupportedFallback() throws Exception {
+        var manager=mock(PlatformTransactionManager.class);
+        when(manager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        var docs=mock(Documents.class);var reader=mock(TextReader.class);var worker=mock(AiWorkerClient.class);
+        java.nio.file.Path file=java.nio.file.Files.createTempFile("midcv-converter-", ".doc");
+        try {
+            java.nio.file.Files.write(file,new byte[]{1});
+            when(docs.path("fixture")).thenReturn(file);
+            when(worker.extractDocument(any(),eq("fixture.doc"),eq("DOC"),isNull()))
+                .thenReturn(Map.of("status","FAILED","error_code","DOC_CONVERTER_UNAVAILABLE",
+                    "error_message","LibreOffice is required."));
+            var pipeline=new PipelineWorker(mock(JdbcTemplate.class),new ObjectMapper(),mock(JobQueue.class),
+                mock(Events.class),docs,reader,mock(AiClient.class),mock(GithubClient.class),new Scoring(),manager,worker,null,null,null);
+            var error=assertThrows(com.platform.recruitment.common.CustomException.class,()->
+                ReflectionTestUtils.invokeMethod(pipeline,"extractCvWithAiWorker",UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),
+                    new HashMap<>(Map.of("state","QUEUED","doc_id",UUID.randomUUID(),"storage_key","fixture","filename","fixture.doc"))));
+            assertTrue(error.getMessage().contains("DOC_CONVERTER_UNAVAILABLE"));
+            verifyNoInteractions(reader);
+        } finally {java.nio.file.Files.deleteIfExists(file);}
+    }
 }

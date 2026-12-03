@@ -310,6 +310,11 @@ public class PipelineWorker {
       try {
         Map<String, Object> extractRes = aiWorkerClient.extractDocument(fileBytes, filename, ext.toUpperCase(Locale.ROOT), null);
         if (extractRes != null) {
+          if ("FAILED".equalsIgnoreCase(Objects.toString(extractRes.get("status"), ""))) {
+            throw new CustomException(ErrorCode.CV_TEXT_EXTRACTION_FAILED,
+                Objects.toString(extractRes.get("error_code"), "EXTRACTION_FAILED") + ": "
+                    + Objects.toString(extractRes.get("error_message"), "CV text extraction failed."));
+          }
           if (extractRes.get("rawText") != null && !extractRes.get("rawText").toString().isBlank()) {
             raw = extractRes.get("rawText").toString();
           } else if (extractRes.get("raw_source_text") != null && !extractRes.get("raw_source_text").toString().isBlank()) {
@@ -321,6 +326,8 @@ public class PipelineWorker {
             method = extractRes.get("extractionMethod").toString();
           }
         }
+      } catch (CustomException ex) {
+        throw ex;
       } catch (Exception ex) {
         log.warn("aiWorkerClient.extractDocument failed: {}", ex.getMessage());
       }
@@ -607,8 +614,7 @@ public class PipelineWorker {
   }
 
   private static boolean matchEligible(Map<String, Object> app) {
-    return Boolean.TRUE.equals(app.get("ai_analysis_consent"))
-        && !Boolean.FALSE.equals(app.get("ai_scoring_eligible_snapshot"))
+    return !Boolean.FALSE.equals(app.get("ai_scoring_eligible_snapshot"))
         && !"WITHDRAWN".equals(app.get("status"));
   }
 
@@ -778,7 +784,7 @@ public class PipelineWorker {
       processingLifecycleService.processCandidateGithub(candidateProfileId);
       if (applicationGithub != null) {
         var pending = jdbc.queryForList("""
-                SELECT a.id FROM applications a WHERE a.candidate_id=? AND a.ai_analysis_consent=true
+                SELECT a.id FROM applications a WHERE a.candidate_id=?
                   AND a.ai_scoring_eligible_snapshot=true AND a.ai_dispatch_pending=false AND a.status<>'WITHDRAWN'
                   AND a.github_username_snapshot IS NOT NULL
                   AND (a.github_scan_snapshot IS NULL OR (a.github_scan_snapshot::jsonb->>'status') IS DISTINCT FROM 'AVAILABLE'

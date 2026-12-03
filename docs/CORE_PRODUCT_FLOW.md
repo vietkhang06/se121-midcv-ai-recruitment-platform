@@ -126,6 +126,7 @@ Tài liệu này là **Nguồn sự thật duy nhất (Single Source of Truth - 
   - Phân cấp cha–con (Domain $\rightarrow$ Sub-domain $\rightarrow$ Skill) và quan hệ kỹ năng tương đương.
 
 ### Bước 9: Chọn Job Description (JD) Đích
+- Theo quyết định 02/12/2026: doanh nghiệp bật AI cho JD; khi nộp hồ sơ đủ điều kiện, hệ thống tự xếp hàng đối sánh. Ứng viên có thể chủ động xem độ phù hợp trước khi nộp hoặc xem kết quả/gợi ý sau khi nộp. Không xem trước không chặn HR chấm điểm; không có checkbox consent riêng để điều khiển pipeline.
 - Ứng viên chọn một công việc cụ thể muốn nộp đơn hoặc tự đánh giá độ phù hợp.
 - Toàn bộ quá trình phân tích khoảng cách kỹ năng và gợi ý sau đó được neo trực tiếp theo yêu cầu cụ thể của JD này (Required Skills, Preferred Skills, Domain Context).
 

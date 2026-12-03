@@ -171,7 +171,7 @@ function CandidateMatchInspection({ id }: { id: string }) {
   const refresh = useApplicationMatchRefresh(watchingMatch, inspectionRetrying || isSubmittingDecision, refreshInspection);
   const reloadInspection = async () => {
     refresh.reset();
-    if (application?.aiAnalysisConsent) {
+    if (application && application.aiProcessingStatus !== 'PACKAGE_NOT_ELIGIBLE') {
       try {
         await recalculateApplicationMatch(id);
       } catch {
@@ -386,7 +386,7 @@ function CandidateMatchInspection({ id }: { id: string }) {
     matchStatus: data?.calculationStatus ?? application?.matchStatus,
     aiAnalysisConsent: application?.aiAnalysisConsent,
   });
-  const aiNotEligible = application?.aiAnalysisConsent === false || application?.aiProcessingStatus === 'PACKAGE_NOT_ELIGIBLE';
+  const aiNotEligible = application?.aiProcessingStatus === 'PACKAGE_NOT_ELIGIBLE';
   const inspectionFailed = inspectionError !== null && !aiNotEligible;
   const reportFailed = inspectionFailed;
   const inspectionMessage = inspectionError === 403
@@ -394,7 +394,7 @@ function CandidateMatchInspection({ id }: { id: string }) {
     : inspectionError === 404
       ? (vi ? 'Chưa tìm thấy báo cáo AI cho đơn này.' : 'The AI report was not found for this application.')
       : (vi ? 'Không tải được báo cáo AI. Bạn có thể thử lại.' : 'The AI report could not be loaded. Try again.');
-  const matchTitle = aiNotEligible ? (application?.aiAnalysisConsent === false ? (vi ? 'Không đồng ý AI' : 'AI consent declined') : (vi ? 'Không đủ điều kiện AI' : 'AI not eligible')) : reportFailed ? (vi ? 'Chưa tải được báo cáo AI' : 'AI report could not be loaded') : score !== null ? formatMatchScore(score, locale)
+  const matchTitle = aiNotEligible ? (vi ? 'Chưa bật đối sánh AI' : 'AI matching not enabled') : reportFailed ? (vi ? 'Chưa tải được báo cáo AI' : 'AI report could not be loaded') : score !== null ? formatMatchScore(score, locale)
     : classificationOnly && classification ? (classificationLabels[classification] ?? classification)
     : matchPhaseLabels[phase][language];
   const matchNote = score !== null ? matchPhaseLabels[phase][language]

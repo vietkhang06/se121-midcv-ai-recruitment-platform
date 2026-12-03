@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 const rawText = 'Kỹ năng: Java\nKinh nghiệm: PostgreSQL.';
 const fixtures = '../test-fixtures/synthetic';
 
-async function applicationFixture(page: Page, format: 'pdf' | 'word' | 'images' | 'missing') {
+async function applicationFixture(page: Page, format: 'pdf' | 'word' | 'images' | 'missing' | 'builder') {
   const token = `fixture.${Buffer.from(JSON.stringify({ exp: 4_102_444_800 })).toString('base64url')}.fixture`;
   await page.addInitScript(token => {
     localStorage.setItem('auth_token', token);
@@ -19,12 +19,22 @@ async function applicationFixture(page: Page, format: 'pdf' | 'word' | 'images' 
     const path = new URL(route.request().url()).pathname;
     const json = (data: unknown, status = 200) => route.fulfill({ status, json: { success: status === 200, data } });
     const document = async (name: string, filename: string, type: string) => route.fulfill({
-      contentType: type, headers: { 'content-disposition': `attachment; filename="${filename}"` },
+      contentType: type, headers: {
+        'content-disposition': `attachment; filename="${filename}"`,
+        'access-control-expose-headers': 'Content-Disposition',
+      },
       body: await readFile(`${fixtures}/${name}`),
     });
     if (path.endsWith('/applications/demo')) return json({
       id: 'demo', jobId: 'backend', jobTitle: 'Lập trình viên', status: 'SUBMITTED',
-      appliedCvFullName: 'Nguyễn Minh An', snapshot: { cvTitle: 'CV Java', rawTextSnapshot: rawText },
+      submittedJobTitle: format === 'builder' ? 'JD đã nộp v1' : undefined,
+      appliedCvFullName: 'Nguyễn Minh An', snapshot: {
+        cvTitle: 'CV Java', rawTextSnapshot: rawText,
+        structuredJsonSnapshot: format === 'builder' ? JSON.stringify({
+          personal_info: { full_name: 'Nguyễn Minh An' },
+          projects: [{ name: 'Dự án trong CV đã nộp v1', description: 'Java và PostgreSQL.' }],
+        }) : undefined,
+      },
     });
     if (path.endsWith('/cv-original')) {
       if (format === 'pdf') return document('01_single_column_tech_cv.pdf', 'cv-nop.pdf', 'application/pdf');
@@ -82,4 +92,13 @@ test('legacy snapshot keeps extracted text after a missing original', async ({ p
   await expect(panel.getByText('Hồ sơ này không có tệp CV gốc để xem.')).toBeVisible();
   await panel.getByText('Văn bản trích xuất từ CV', { exact: true }).click();
   await expect(panel.locator('pre')).toHaveText(rawText);
+});
+
+test('builder snapshot and submitted JD title survive together without an original file', async ({ page }) => {
+  const panel = await applicationFixture(page, 'builder');
+  await expect(page.getByText('JD đã nộp v1', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Dự án trong CV đã nộp v1', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Hồ sơ này không có tệp CV gốc để xem.')).toHaveCount(0);
+  await page.reload();
+  await expect(panel.getByText('Dự án trong CV đã nộp v1', { exact: true })).toBeVisible();
 });

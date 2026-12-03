@@ -14,7 +14,7 @@ public class SubmitApplicationRequest {
     @NotNull(message = "CV ID is required")
     private UUID cvId;
 
-    /** Missing means no consent. The frontend requires an explicit choice. */
+    /** Legacy input retained for audit/compatibility; never gates employer matching. */
     private Boolean aiAnalysisConsent;
     // Optional for older API clients. The new UI echoes the server-issued selection revisions.
     private UUID expectedCvVersionId;

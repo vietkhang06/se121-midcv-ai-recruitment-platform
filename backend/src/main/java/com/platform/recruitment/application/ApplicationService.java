@@ -177,11 +177,11 @@ public class ApplicationService {
         requireSelectionRevision(request, job, appliedVersion);
         // Only deterministic, mandatory snapshot writes are allowed before commit.
         boolean aiConsent = Boolean.TRUE.equals(request.getAiAnalysisConsent());
-        boolean scoringEligible = aiConsent
-                && (aiScreeningAccess == null || aiScreeningAccess.evaluate(job, true).available());
+        boolean scoringEligible = aiScreeningAccess == null
+                ? job.supportsAiScreening() : aiScreeningAccess.evaluate(job, true).available();
         if (scoringEligible && vectorLifecycle != null) vectorLifecycle.prepareConfirmedCv(appliedVersion, candidateUser.getId(), false);
 
-        // Pin the exact JD even for opt-out, without a provider/model/queue call.
+        // Pin the exact JD regardless of package eligibility, without provider/queue calls.
         UUID appliedJdVersionId = vectorLifecycle == null ? null : vectorLifecycle.prepareJob(job, false);
         if (vectorLifecycle != null && appliedJdVersionId == null)
             throw new IllegalStateException("JD version was not pinned");
@@ -212,7 +212,7 @@ public class ApplicationService {
                 .appliedJdVersionId(appliedJdVersionId)
                 .aiAnalysisConsent(aiConsent)
                 .aiConsentAt(aiConsent ? java.time.ZonedDateTime.now() : null)
-                .aiConsentVersion("quick-apply-v1")
+                .aiConsentVersion("employer-ai-v1")
                 .aiScoringEligibleSnapshot(scoringEligible)
                 .aiDispatchPending(scoringEligible && vectorLifecycle != null)
                 .aiPolicySnapshot(policySnapshot)
@@ -250,9 +250,6 @@ public class ApplicationService {
     /** Read-only preview for the selected confirmed CV; does not create an application. */
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public MatchScoreResponse previewApplication(User candidateUser, SubmitApplicationRequest request) {
-        if (!Boolean.TRUE.equals(request.getAiAnalysisConsent())) {
-            throw new CustomException(ErrorCode.VALIDATION_ERROR, "Cần đồng ý phân tích CV trước khi xem đối sánh.");
-        }
         if (suspensionGuard != null) suspensionGuard.checkCandidateOperationAllowed(candidateUser);
         CandidateProfile candidate = candidateProfileRepository.findByUserId(candidateUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("CandidateProfile", "userId", candidateUser.getId()));
@@ -590,6 +587,9 @@ public class ApplicationService {
         if (entitlements != null) entitlements.view(recruiterUser, applicationId);
         if(inbox!=null) inbox.view(application,recruiterUser);
         ApplicationResponse response = recruiterResponse(recruiterUser, application, snap);
+        if (snap != null && response.getSnapshot() != null) {
+            response.getSnapshot().setStructuredJsonSnapshot(snap.getStructuredJsonSnapshot());
+        }
         if (jdbcTemplate != null && application.getAppliedJdVersionId() != null) {
             var titles = jdbcTemplate.query("SELECT normalized->>'title' FROM document_versions WHERE id=? AND document_id=?",
                     (rs, n) -> rs.getString(1), application.getAppliedJdVersionId(), application.getJob().getId());
@@ -651,11 +651,11 @@ public class ApplicationService {
         boolean proAccess = hasProFeatures(company);
         var access = aiScreeningAccess == null ? null : aiScreeningAccess.evaluate(application);
         boolean scoringAvailable = access == null
-                ? Boolean.TRUE.equals(application.getAiAnalysisConsent())
+                ? !Boolean.FALSE.equals(application.getAiScoringEligibleSnapshot())
                 : access.available();
         response.setAiScoringAvailable(scoringAvailable);
         response.setAiScoringReasonCode(access == null
-                ? (scoringAvailable ? "AVAILABLE" : "CONSENT_NOT_GIVEN") : access.code());
+                ? (scoringAvailable ? "AVAILABLE" : "PACKAGE_NOT_ELIGIBLE") : access.code());
         response.setAiScoringReason(access == null ? null : access.message());
         response.setMatchClassification(com.platform.recruitment.product.AiScreeningAccessService
                 .classifyScore(scoringAvailable && "PGVECTOR_READY".equals(response.getMatchCalculationStatus()) ? response.getMatchScore() : null));
@@ -683,13 +683,12 @@ public class ApplicationService {
         }
 
         BigDecimal matchScore = null;
-        String matchStatus = Boolean.FALSE.equals(app.getAiAnalysisConsent()) ? "CONSENT_NOT_GIVEN"
-                : Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot()) ? "PACKAGE_NOT_ELIGIBLE" : null;
+        String matchStatus = Boolean.FALSE.equals(app.getAiScoringEligibleSnapshot()) ? "PACKAGE_NOT_ELIGIBLE" : null;
         if (matchResultRepository != null && matchStatus == null) {
             var matchOpt = matchResultRepository.findByApplicationId(app.getId());
             if (matchOpt.isPresent()) {
                 matchStatus = matchOpt.get().getStatus();
-                if (!"INSUFFICIENT_DATA".equals(matchStatus) && !"STALE_POLICY".equals(matchStatus)) {
+                if ("PGVECTOR_READY".equals(matchStatus)) {
                     matchScore = matchOpt.get().getOverallScore();
                 }
             }

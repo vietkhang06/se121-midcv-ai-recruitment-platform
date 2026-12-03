@@ -1,0 +1,2547 @@
+{
+  "created_at": "2026-12-02T09:15:12.068866+00:00",
+  "git_sha": "2474ed83506fd316263328552d9ba6ed3c0d1314",
+  "started_at": "2026-12-02T16:03:13.2846557+07:00",
+  "scope": "Main workflows M06–M10. Automated mock/unit/contract regression, not live acceptance.",
+  "environment": {
+    "backend": "JDK 21.0.12.1, Maven, Mockito/MockMvc, test-owned H2 where used",
+    "worker": "cached Python 3.11 venv, pytest, mocked providers and local document fixtures",
+    "frontend": "Next.js on localhost:3000, installed Playwright, Chrome, routed fixture APIs"
+  },
+  "latest_per_case": {
+    "backend": {
+      "total": 168,
+      "PASS": 168
+    },
+    "worker": {
+      "total": 79,
+      "PASS": 79
+    },
+    "frontend_logic_contract": {
+      "total": 73,
+      "PASS": 73
+    },
+    "browser_mock": {
+      "total": 27,
+      "PASS": 27
+    }
+  },
+  "total_latest_unique_cases": {
+    "total": 347,
+    "PASS": 347
+  },
+  "run_history": {
+    "backend_initial": {
+      "total": 168,
+      "PASS": 167,
+      "FAIL": 1
+    },
+    "backend_focused_rerun": {
+      "total": 8,
+      "PASS": 8
+    },
+    "browser_initial": {
+      "total": 27,
+      "PASS": 15,
+      "FAIL": 12
+    },
+    "browser_cv_rerun": {
+      "total": 10,
+      "FAIL": 2,
+      "PASS": 8
+    },
+    "browser_viewer_rerun": {
+      "total": 4,
+      "PASS": 4
+    },
+    "browser_review_rerun": {
+      "total": 2,
+      "PASS": 2
+    },
+    "interrupted_attempt": "browser-fixture-rerun was stopped to reload corrected mock fixtures; excluded from final counts."
+  },
+  "coverage": [
+    {
+      "module": "M06",
+      "checked": "CV draft/edit/confirm, provenance, owner access, upload/filename/storage, quota, SSE/retry, version history, Builder save/reload, edits during an in-flight save."
+    },
+    {
+      "module": "M07",
+      "checked": "JD salary/deadline/publish/close, confirmed CV gate, duplicate application protection, consent rules, immutable application snapshots, asynchronous pipeline failure handling."
+    },
+    {
+      "module": "M08",
+      "checked": "Recruiter ownership and decision audit, stale status rejection, pipeline stage movement and failure recovery, CV viewers and byte comparison on download."
+    },
+    {
+      "module": "M09",
+      "checked": "Auth service, JWT/refresh/logout, role separation, company verification, AI settings and feature access."
+    },
+    {
+      "module": "M10",
+      "checked": "Email dispatch through mock mail sender, outbox transaction semantics and test-owned H2 configuration persistence. Compose/backup/restore not run."
+    }
+  ],
+  "test_fixture_corrections": [
+    "CandidateRankingAndRecruiterDecisionIntegrationTest: use PGVECTOR_READY for completed processing and assert PHU_HOP separately; numeric score assertions retained.",
+    "Candidate browser fixtures: valid token shape, mock account/avatar, suspension notice, unread counts and CV version lookups to prevent unintended real-backend 401/logout.",
+    "Submitted CV viewer fixture: expose Content-Disposition through CORS as configured by the real backend; filename and downloaded-byte assertions retained."
+  ],
+  "production_source_changed_in_this_run": false,
+  "remaining_limits": [
+    "Mock results do not close the 62 task live acceptance gates.",
+    "Live embedding/ranking dependency remains unresolved; mocked provider success does not unblock it.",
+    "No production security/load test, real SMTP delivery, external OAuth, clean Compose startup, or migration/backup/restore test was performed in this mock run."
+  ],
+  "commands": {
+    "backend_initial": "mvn -Dtest=AiScreeningAccessPolicyTest,AiSettingsPersistenceTest,ApplicationDuplicateProtectionTest,ApplicationPendingScoreTest,ApplicationSnapshotImmutableTest,ApplicationSnapshotVersionTest,ApplicationUnpublishedJobRuleTest,AsyncPipelineReliabilityTest,AuditScreeningPipelineRegressionTest,AuthServiceTest,AuthTokenLifecycleTest,CVOwnershipTest,CVProcessingSseTest,CandidateCvConfirmationIntegrationTest,CandidateCvDraftAndEvidenceIntegrationTest,CandidateCvDraftMapperAndProvenanceTest,CandidateCvProcessingRuntimeAuditTest,CandidateRankingAndRecruiterDecisionIntegrationTest,CompanyVerificationRuleTest,CompanyVerificationWorkflowTest,ConfirmedCvInputTest,CreateJobSalaryValidationTest,CvUploadFilenameValidationTest,FileStorageRobustnessTest,InboxEmailDeliverySemanticsTest,InboxOutboxTransactionTest,JobDeadlineTest,ProductEntityRulesTest,RecruiterFeatureAccessTest,RecruiterSecurityOwnershipTest,SmtpEmailServiceTest,StrictRoleSeparationSecurityTest,UnifiedCandidateCvIngestionTest test",
+    "backend_focused": "mvn -Dtest=CandidateRankingAndRecruiterDecisionIntegrationTest,ApplicationPendingScoreTest test",
+    "worker": "python -m pytest tests/test_document_extractor.py tests/test_document_extractor_advanced.py tests/test_fallback_orchestration.py tests/test_openai_compatible_client.py tests/test_provider_health.py tests/test_cv_parser_ocr_correction_integration.py tests/test_cv_structuring_ocr_correction.py tests/test_ocr_text_correction.py -q --junitxml=../scratch/mock-main-20261202/worker.xml",
+    "frontend_contracts": "npm run test:contracts",
+    "browser_initial": "npx --no-install playwright test e2e/application-workflow.spec.ts e2e/cv-card-metadata.spec.ts e2e/cv-upload-error-mapping.spec.ts e2e/cv-uploaded-review-save.spec.ts e2e/cv-versioning.spec.ts e2e/jd-editor.spec.ts e2e/recruiter-application-detail.spec.ts e2e/submitted-cv-viewer.spec.ts --reporter=list,json --output=../scratch/mock-main-20261202/browser-artifacts",
+    "browser_cv_rerun": "npx --no-install playwright test e2e/cv-card-metadata.spec.ts e2e/cv-upload-error-mapping.spec.ts e2e/cv-uploaded-review-save.spec.ts e2e/cv-versioning.spec.ts",
+    "browser_viewer_rerun": "npx --no-install playwright test e2e/submitted-cv-viewer.spec.ts",
+    "browser_review_rerun": "npx --no-install playwright test e2e/cv-card-metadata.spec.ts e2e/cv-uploaded-review-save.spec.ts"
+  },
+  "exit_codes": {
+    "backend-exit.txt": "1",
+    "backend-rerun-exit.txt": "0",
+    "browser-cv-final-exit.txt": "1",
+    "browser-exit.txt": "1",
+    "browser-review-final-exit.txt": "0",
+    "browser-viewer-final-exit.txt": "0",
+    "frontend-contracts-exit.txt": "0",
+    "worker-exit.txt": "0"
+  },
+  "cases": [
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ai.AiSettingsPersistenceTest",
+      "name": "uncommittedSettingsAreNotPublishedThroughSharedCache",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ai.AiSettingsPersistenceTest",
+      "name": "actualHttpRequestAfterRecreationUsesPersistedModelAndRecordsResolvedName",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ai.AiSettingsPersistenceTest",
+      "name": "changedModelPersistsAfterClientRecreation",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ai.AiSettingsPersistenceTest",
+      "name": "explicitPrivateOllamaEndpointInDatabaseIsPreserved",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ai.AiSettingsPersistenceTest",
+      "name": "legacyLoopbackSettingUsesExplicitRuntimeEndpointInsideContainer",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ai.AiSettingsPersistenceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationDuplicateProtectionTest",
+      "name": "testNormalApplication_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationDuplicateProtectionTest",
+      "name": "previewUsesOwnedConfirmedVersionWithoutCreatingAnApplication",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationDuplicateProtectionTest",
+      "name": "testCandidateAppliesToAnotherJob_Allowed",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationDuplicateProtectionTest",
+      "name": "testHireWhenVacancyFilled_RejectedUnderJobLock",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationDuplicateProtectionTest",
+      "name": "testVacancyFilled_RejectedBeforeCvMutation",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationDuplicateProtectionTest",
+      "name": "consentedQuickApplyQueuesMatchAndPersistsEvenIfMatchingIsUnavailable",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationDuplicateProtectionTest",
+      "name": "testDuplicateApplication_Rejection409",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationDuplicateProtectionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationPendingScoreTest",
+      "name": "onlyCompletedVectorMatchingExposesANumericScore",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.ApplicationPendingScoreTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationPendingScoreTest",
+      "name": "fullStructuredSnapshotIsReturnedOnlyAfterRecruiterOwnershipCheck",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.ApplicationPendingScoreTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationSnapshotImmutableTest",
+      "name": "testSubmitApplication_CreatesImmutableCVSnapshot",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationSnapshotImmutableTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationSnapshotVersionTest",
+      "name": "testApplicationSnapshot_PointsToVersion1_RemainsImmutableWhenVersion2Created",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationSnapshotVersionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.ApplicationUnpublishedJobRuleTest",
+      "name": "testSubmitApplication_DraftJob_ThrowsCustomException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.ApplicationUnpublishedJobRuleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testAtomicClaimSingleWorker",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testStaleWorkerFencing",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testCompleteClearsLeaseAndMarksSucceeded",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testPermanentFailureFailsImmediately",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testTransientFailureRetryScheduling",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testFailedJobRetryEnqueuesNewAttempt",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testHeartbeatExtensionDuringProgress",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testStaleJobLeaseExpiryFailsVersion",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AsyncPipelineReliabilityTest",
+      "name": "testIdempotentEnqueueActiveJob",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AsyncPipelineReliabilityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuditScreeningPipelineRegressionTest",
+      "name": "workerExtractionFailureKeepsItsCauseInsteadOfTryingUnsupportedFallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuditScreeningPipelineRegressionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuditScreeningPipelineRegressionTest",
+      "name": "newScreeningHasVectorBeforeReady",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuditScreeningPipelineRegressionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuditScreeningPipelineRegressionTest",
+      "name": "candidateDraftIsReviewReadyWithoutPrematureEmbedding",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuditScreeningPipelineRegressionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.AuthTokenLifecycleTest",
+      "name": "passwordInvalidationBlocksRefresh",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.AuthTokenLifecycleTest",
+      "name": "revokedAndExpiredSessionsCannotRefresh",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.AuthTokenLifecycleTest",
+      "name": "accessAndRefreshHaveDistinctPurposesAndUniqueIds",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.AuthTokenLifecycleTest",
+      "name": "replayRevokesSessionBeforeReturningFailure",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.AuthTokenLifecycleTest",
+      "name": "expiredAndTamperedTokensCannotAuthenticate",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.AuthTokenLifecycleTest",
+      "name": "refreshRejectsAccessTokenBeforeDatabaseAccess",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.AuthTokenLifecycleTest",
+      "name": "refreshRotatesAndReturnsConfiguredExpiry",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.AuthTokenLifecycleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.auth.SmtpEmailServiceTest",
+      "name": "verificationAndPasswordResetActuallyDispatchThroughMailSender",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.auth.SmtpEmailServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testRegisterCandidate_WithMultiIndustry_PersistsAllIndustries",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testLogin_VerifiedEmail_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testCheckEmail_AlreadyExists",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testRegisterCandidate_CreatesUnverifiedUserAndToken",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testLogin_UnverifiedEmail_ThrowsException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testVerifyEmail_ReusedToken_ThrowsException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testVerifyEmail_InvalidToken_ThrowsException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testResendVerification_RateLimited",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testVerifyEmail_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testVerifyEmail_ExpiredToken_ThrowsException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testResendVerification_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.AuthServiceTest",
+      "name": "testCheckEmail_Available",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.AuthServiceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testOwnershipSecurity_CandidateBCannotAccessCandidateACV",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testMatchingEnforcement_BlocksDraft_AllowsConfirmed",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testConfirmCV_InvalidatesEmbeddingAndPreservesHistoricalMatches",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testEditingConfirmedProfile_ForksNewVersion_PreservesArtifactImmutability",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testUpdateCVDraft_ModifiesCardsAndAssignsUserLineageTags",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testUpdateCVDraft_ValidatesEmailAndGpaBounds",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testConfirmCV_TransitionsDraftToConfirmed",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvConfirmationIntegrationTest",
+      "name": "testDraftProfileInitialization_ReturnsDraftWithLineageTags",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvConfirmationIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testEvidenceUploadValidatesMagicBytes(Path)",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testTaxonomySkillSearch",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testGpaValidation_NegativeValue",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testUpdateCVDraftAndImmutability",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testGpaValidation_ValueGreaterThanScale",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testConfirmCVDraft",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testGetCVDraft",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "failedEvidenceReplacementPersistencePreservesOldFile(Path)",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "failedAttachmentMetadataSyncPreservesOldFile(Path)",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testMatchingEngineUsesConfirmedProfile",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "testEvidenceAttachmentOwnership",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest",
+      "name": "evidenceReplacementDefersOldFileCleanupUntilCommit(Path)",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftAndEvidenceIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test3_existingDraftPreservationWhenUserDeletesAllExperiences",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test8_builderPresentationRoundTrip",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test1_hoangLeQuanFixtureMapper",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test7_attachmentOwnershipProtection",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test6_attachmentUploadWithUuidAndRejections(Path)",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test2_candidateProfileIsolation",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test5_nestedItemUuidStabilityAcrossGetsAndSaves",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest",
+      "name": "test4_fieldProvenanceAndClientSpoofingIgnored",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvDraftMapperAndProvenanceTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest",
+      "name": "testNonCandidateFlows_StillInvokeAiWorkerClient",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest",
+      "name": "testCandidateCvUpload_ZeroRuntimeCallsToAiWorkerClient",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest",
+      "name": "testCandidateOwnershipProtection_Enforced",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest",
+      "name": "testLegacyTriggerCvProcessing_ZeroCallsToAiWorkerClient",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest",
+      "name": "testCandidateCvApis_RemainFullyCompatible",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest",
+      "name": "testPdfAndDocxUpload_BothSucceedNatively",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CandidateCvProcessingRuntimeAuditTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest",
+      "name": "testGetApplicationAuditLogs",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest",
+      "name": "testUnauthorizedRecruiter_CannotManageApplication",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest",
+      "name": "standardRecruiterRankingDoesNotLeakScores",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest",
+      "name": "testRecruiterShortlistsCandidate_CreatesAuditLog",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest",
+      "name": "testGetRankedApplications_DeterministicOrder",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest",
+      "name": "testRecruiterRejectsCandidate_HumanActionRecorded",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-rerun-xml\\TEST-com.platform.recruitment.CandidateRankingAndRecruiterDecisionIntegrationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.communication.InboxEmailDeliverySemanticsTest",
+      "name": "smtpSuccessThenDatabaseFailureRollsBackAndRetryCarriesSameNotificationId",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.communication.InboxEmailDeliverySemanticsTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.communication.InboxOutboxTransactionTest",
+      "name": "dispatcherCannotSeeUncommittedOutboxThenDeliversAfterCommit",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.communication.InboxOutboxTransactionTest",
+      "name": "smtpFailureIsRetriedWithBackoffAndStopsAfterSuccess",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.communication.InboxOutboxTransactionTest",
+      "name": "rollbackDoesNotSendOrLeaveOutbox",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.communication.InboxOutboxTransactionTest",
+      "name": "suspendedRecipientIsNotSentMail",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.communication.InboxOutboxTransactionTest",
+      "name": "optingOutBeforeDispatchPreventsSending",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.communication.InboxOutboxTransactionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationRuleTest",
+      "name": "verifiedRecruiterCannotPublishWithoutOpeningsOrWithAnExpiredDeadline",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationRuleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationRuleTest",
+      "name": "testPublishJob_PendingCompany_ThrowsException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationRuleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationRuleTest",
+      "name": "testPublishJob_VerifiedCompany_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationRuleTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationWorkflowTest",
+      "name": "testSubmitVerification_ResubmitAfterChangesRequested",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationWorkflowTest",
+      "name": "testSubmitVerification_UnderReviewThrowsInvalidStateTransition",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationWorkflowTest",
+      "name": "testSubmitVerification_AlreadyVerifiedThrowsInvalidStateTransition",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationWorkflowTest",
+      "name": "testSubmitVerification_MissingTaxCodeThrowsValidationError",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CompanyVerificationWorkflowTest",
+      "name": "testSubmitVerification_MissingNameThrowsValidationError",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CompanyVerificationWorkflowTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.ConfirmedCvInputTest",
+      "name": "draftAndForeignCandidateVersionsCannotBeUsedForMatching",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.ConfirmedCvInputTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.ConfirmedCvInputTest",
+      "name": "matchingTextUsesReviewedProfessionalSectionsAndExcludesPiiAndProvenance",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.ConfirmedCvInputTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.ConfirmedCvInputTest",
+      "name": "malformedOrEmptyProfessionalContentIsRejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.ConfirmedCvInputTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CVProcessingSseTest",
+      "name": "testParseCursor",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CVProcessingSseTest",
+      "name": "testSubscribe_JobNotFound_ThrowsException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CVProcessingSseTest",
+      "name": "testSubscribe_OwnerSuccess_ReplaysPastEvents",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CVProcessingSseTest",
+      "name": "testCalculateProgress",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CVProcessingSseTest",
+      "name": "testSubscribe_UnauthorizedUser_ThrowsAccessDenied",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CVProcessingSseTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CvUploadFilenameValidationTest",
+      "name": "rejectsExtensionsThatTheCvPipelineCannotProcess",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CvUploadFilenameValidationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CvUploadFilenameValidationTest",
+      "name": "sanitizesWindowsPathBeforeResolvingTheExtension",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CvUploadFilenameValidationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.cv.CvUploadFilenameValidationTest",
+      "name": "acceptsOnlySupportedCvFormatsCaseInsensitively",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.cv.CvUploadFilenameValidationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CVOwnershipTest",
+      "name": "testDownloadCV_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CVOwnershipTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CVOwnershipTest",
+      "name": "testGetCVReview_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CVOwnershipTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CVOwnershipTest",
+      "name": "testRetryCVExtraction_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CVOwnershipTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CVOwnershipTest",
+      "name": "retryCannotRewriteConfirmedCandidateVersion",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CVOwnershipTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.CVOwnershipTest",
+      "name": "testGetCVById_CandidateAAccessingCandidateBCV_ThrowsUnauthorizedException",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.CVOwnershipTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testStoreValidPdf",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testStoreValidImage",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testStoreValidLegacyDoc",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testRejectOversizedFile",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testPreventPathTraversal",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testCanonicalStorageMetadataForSanitizedFilename",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testRuntimeDirectoryRecreation",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testRejectEmptyFile",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testFilenameSanitizationAndStorageKeyAreConsistent",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testCleanupFileOnDatabaseFailure",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testRejectUnsupportedFileType",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testStorageRootAutoCreation",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.FileStorageRobustnessTest",
+      "name": "testStoreValidDocx",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.FileStorageRobustnessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.job.CreateJobSalaryValidationTest",
+      "name": "rejectsNegativeAndInvertedRanges",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.job.CreateJobSalaryValidationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.job.CreateJobSalaryValidationTest",
+      "name": "acceptsVndRangeAndUnknown",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.job.CreateJobSalaryValidationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.job.CreateJobSalaryValidationTest",
+      "name": "negotiableMustNotCarryNumericAmounts",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.job.CreateJobSalaryValidationTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.job.JobDeadlineTest",
+      "name": "allowsLegacyJobsAndInclusiveVietnamDate",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.job.JobDeadlineTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.AiScreeningAccessPolicyTest",
+      "name": "consentedPositionsAcrossIndustriesAreScoredWhilePostingPackageRemainsRequired",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.AiScreeningAccessPolicyTest",
+      "name": "candidateConsentIsMandatoryEvenForAnEligibleProJob",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.AiScreeningAccessPolicyTest",
+      "name": "standardApiResponsesKeepClassificationButRemoveNumericDetails",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.AiScreeningAccessPolicyTest",
+      "name": "itPositionsReceivePriorityAndClassificationUsesPublishedThresholds",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.AiScreeningAccessPolicyTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.ProductEntityRulesTest",
+      "name": "aiScreeningConsentDefaultsToFalseForNewApplications",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.ProductEntityRulesTest",
+      "name": "declinedConsentIsNotPresentedAsAScoredClassification",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.ProductEntityRulesTest",
+      "name": "companyResponseExposesLicenseMetadataButNeverLicenseBytes",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.ProductEntityRulesTest",
+      "name": "standardRecruiterApplicationResponseContainsClassificationOnly",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.ProductEntityRulesTest",
+      "name": "recruiterProRequiresUnexpiredProPlan",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.ProductEntityRulesTest",
+      "name": "newJobDefaultsToEmptyOccupationCodesUntilRecruiterSelectsTaxonomy",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.ProductEntityRulesTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.RecruiterFeatureAccessTest",
+      "name": "consentIsRequiredEvenWhenDevelopmentOverrideIsEnabled",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.RecruiterFeatureAccessTest",
+      "name": "overrideIsOffByDefaultAndForbiddenInProdEvenIfFlagIsTrue",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.RecruiterFeatureAccessTest",
+      "name": "redactedInspectionSignalsNoDetailAndRemovesScoreEvidenceAndProvenance",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.RecruiterFeatureAccessTest",
+      "name": "devFlagOpensOnlyMatchingDetailsAndStillRequiresCandidateConsent",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.product.RecruiterFeatureAccessTest",
+      "name": "realProKeepsItsFeaturesWithoutDevelopmentFlag",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.product.RecruiterFeatureAccessTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.RecruiterSecurityOwnershipTest",
+      "name": "testRecruiterCrossCompanyAccess_Rejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.RecruiterSecurityOwnershipTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testDynamicBCryptPasswordEncoder",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testCandidateOwnInspection_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testCandidateAccessingHrRankingEndpoint_Rejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testCrossCompanyRankingAccess_Rejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testCandidateCrossInspection_Rejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testUnauthenticatedAccess_Rejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testAuthorizedCompanyRankingAccess_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testAdminAccessingAdminController_Success",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testHrCrossCompanyInspection_Rejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.StrictRoleSeparationSecurityTest",
+      "name": "testHrAccessingAdminController_Rejected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.StrictRoleSeparationSecurityTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.UnifiedCandidateCvIngestionTest",
+      "name": "testPipelineWorker_ExtractionFailurePersistsFailedState",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.UnifiedCandidateCvIngestionTest",
+      "name": "testUploadPdf_UsesNativeDocumentPipeline_NoAiWorker",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.UnifiedCandidateCvIngestionTest",
+      "name": "testInvalidFiles_RejectedProperly",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.UnifiedCandidateCvIngestionTest",
+      "name": "testOwnership_RejectsUnauthorizedAccess",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.UnifiedCandidateCvIngestionTest",
+      "name": "testPipelineWorker_ProcessesExtractJobSuccessfully",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml"
+    },
+    {
+      "layer": "Backend mock/unit/H2",
+      "suite": "com.platform.recruitment.UnifiedCandidateCvIngestionTest",
+      "name": "testUploadDocx_UsesNativePoiExtraction",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\backend-initial-xml\\TEST-com.platform.recruitment.UnifiedCandidateCvIngestionTest.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_01_valid_text_pdf",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_02_valid_docx",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_03_scanned_pdf_triggers_ocr",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_04_vietnamese_unicode_preserved",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_05_empty_file",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_06_corrupted_pdf",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_07_unsupported_file_type",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_08_ocr_failure_handling",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_09_large_file",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_cv_ex_10_no_mock_in_production",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor",
+      "name": "test_doc_conversion_timeout_is_bounded_and_reported",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_two_column_pdf_layout_handling",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_docx_ordered_paragraphs_and_tables",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_pdf_prompt_injection_is_extracted_as_document_text",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_docx_prompt_injection_is_extracted_without_execution",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_legacy_doc_fake_container_rejected_before_converter",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_structurally_plausible_legacy_doc_reports_missing_converter",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_image_decompression_bomb_prevention",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_document_extractor_advanced",
+      "name": "test_tesseract_missing_reports_clean_error",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_primary_success_ollama_not_called",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_primary_timeout_triggers_ollama_fallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_primary_429_triggers_ollama_fallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_primary_503_triggers_ollama_fallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_primary_401_auth_error_strictly_forbids_fallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_primary_403_forbidden_strictly_forbids_fallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_primary_404_model_not_found_strictly_forbids_fallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestFallbackLLMClient",
+      "name": "test_all_providers_fail_raises_composite_error",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestStructuredCVValidator",
+      "name": "test_valid_json_parses_and_validates",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestStructuredCVValidator",
+      "name": "test_valid_json_wrapped_in_code_fences",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestStructuredCVValidator",
+      "name": "test_malformed_json_syntax_detected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestStructuredCVValidator",
+      "name": "test_invalid_data_types_detected",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_structuring_service_successful_flow",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_repair_request_succeeds_on_initial_malformed_json",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_dev_structure_endpoint_disabled_by_default",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_dev_structure_endpoint_rejects_empty_raw_text",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_dual_alias_canonical_schema_compatibility",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_schema_type_mismatch_triggers_repair_and_succeeds",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_bounded_retry_exhaustion_returns_terminal_failure",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_sanitize_validation_error_redacts_sensitive_data",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_primary_model_not_found_strictly_blocks_fallback",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_fallback_orchestration.TestCVStructuringServiceAndDevEndpoint",
+      "name": "test_correlation_id_propagated_and_composite_error_safe",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_successful_request_and_response_parsing",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_zero_api_key_leakage_in_error_messages",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_http_401_fails_fast_without_retrying",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_http_403_fails_fast_without_retrying",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_http_404_fails_fast_without_retrying",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_http_400_bad_request_fails_fast",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_transient_http_503_retries_and_succeeds",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_transient_http_429_retries_bounded",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_network_connection_error_retries_bounded",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_timeout_error_retries_bounded",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_malformed_non_json_response_raises_invalid_response",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_missing_choices_raises_invalid_response",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestOpenAICompatibleClient",
+      "name": "test_empty_content_raises_invalid_response",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestCheckPrimaryLlmTool",
+      "name": "test_check_tool_success_flow",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestCheckPrimaryLlmTool",
+      "name": "test_check_tool_authentication_failure",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestUpstreamErrorClassification",
+      "name": "test_classify_direct_404",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestUpstreamErrorClassification",
+      "name": "test_classify_503_wrapping_upstream_404_not_found",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestUpstreamErrorClassification",
+      "name": "test_classify_503_with_model_not_found_code",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestUpstreamErrorClassification",
+      "name": "test_classify_ordinary_503_transient",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestUpstreamErrorClassification",
+      "name": "test_classify_503_malformed_json_does_not_crash",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_openai_compatible_client.TestUpstreamErrorClassification",
+      "name": "test_client_chat_sync_raises_model_not_found_on_wrapped_503",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_provider_health",
+      "name": "test_is_tcp_reachable_invalid_or_closed_port",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_provider_health",
+      "name": "test_provider_health_ttl_caching",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_provider_health",
+      "name": "test_check_primary_provider_model_resolution",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_provider_health",
+      "name": "test_check_ollama_provider_model_resolution",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_provider_health",
+      "name": "test_health_check_endpoint_contract_and_speed",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_provider_health",
+      "name": "test_nonexistent_endpoint_returns_404",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_cv_parser_ocr_correction_integration",
+      "name": "test_ocr_correction_is_used_for_llm_but_raw_text_remains_evidence_source",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_cv_structuring_ocr_correction",
+      "name": "test_actual_structuring_service_runs_ocr_correction_only_when_flagged",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_cv_structuring_ocr_correction",
+      "name": "test_actual_structuring_service_does_not_call_correction_for_native_text",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_cv_structuring_ocr_correction",
+      "name": "test_structuring_warns_when_ocr_post_processing_is_disabled",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_ocr_text_correction",
+      "name": "test_applies_only_high_confidence_common_word_correction_and_keeps_raw_text",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_ocr_text_correction",
+      "name": "test_technical_term_and_address_are_suggestions_not_auto_applied",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_ocr_text_correction",
+      "name": "test_rejects_unverified_or_unsafe_suggestions",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_ocr_text_correction",
+      "name": "test_duplicate_source_span_is_not_automatically_changed",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_ocr_text_correction",
+      "name": "test_provider_failure_falls_back_to_original_text",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_ocr_text_correction",
+      "name": "test_skips_oversized_input_without_calling_provider",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "Worker unit/mock/local fixtures",
+      "suite": "tests.test_ocr_text_correction",
+      "name": "test_diacritic_only_suggestions_are_review_only_without_ocr_corruption_marker",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\worker.xml"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recalculation accepts numeric count 0",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recalculation accepts numeric count 2",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recalculation rejects invalid count null",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recalculation rejects invalid count -1",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recalculation rejects invalid count 1.5",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recalculation rejects invalid count \"2\"",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recalculation rejects invalid count {}",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "application mapper preserves actual or unknown version 1",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "application mapper preserves actual or unknown version 2",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "application mapper preserves actual or unknown version 3",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "application mapper preserves actual or unknown version null",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "catalog filters receive every page rather than only the first twenty jobs",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "job mapper preserves moderation state and stored responsibilities",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "editing an existing job uses PUT and retains its published status",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "recruiter job list reads every advertised page",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "admin users use one server page and preserve deactivated status",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "application uses closed Marketing JD data and rejects legacy company status",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "inspection preserves application-bound GitHub evidence and ownership without fabricating a score",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "application submission accepts the real ID and consent returned by the server",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "invalid submission identity cannot become a success with a fabricated ID",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "provisional and missing scores are separate from completed zero scores",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "only anchored evidence can be presented as a verbatim excerpt",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "zero is a real score and unknown scores stay out of the average",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "both views use the same inclusive high-match threshold",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "one failed JD prevents totals and identifies the affected job",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "ten concurrent calls rotate a refresh token once",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "a rejected refresh clears access, refresh and user together",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "transient refresh failure preserves credentials for retry",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "an in-flight refresh cannot restore a logged-out session",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "/api/v1/auth/login remains available when an old session cannot refresh",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "/api/v1/auth/verify-email remains available when an old session cannot refresh",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "/api/v1/auth/resend-verification remains available when an old session cannot refresh",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "/api/v1/auth/check-email?email=fixture remains available when an old session cannot refresh",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "/api/v1/auth/forgot-password remains available when an old session cannot refresh",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "an authenticated request renews after 401 and retries once",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "public catalog skips refresh and ignores a stale Bearer token",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "public job detail does not depend on refresh token",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "two private calls share a single refresh and both use rotated token",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "revoked refresh rejects with HTTP 401 and clears old session",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "refresh HTTP 503 preserves stored credentials",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "late rejected refresh from old session cannot log out a newer login",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "public GET returning 401 does not clear unrelated stored auth",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "builder round-trip preserves ids, attachments, provenance and nested metadata",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "processing survives more than 60 polls and a disconnected SSE stream",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "closing the UI aborts in-flight polling and stops stream updates",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "server failure remains failure and auth errors stop waiting",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "abortable delay releases a waiting UI immediately",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "polling completes when SSE setup or cleanup throws",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "permanent polling failures stop after the configured bound while a success resets it",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "deadline includes the entire calendar day in Vietnam",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "expiry affects only published display state",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "localized whole VND inputs parse without scaling",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "empty, malformed, negative, fractional and unsafe values stay invalid",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "formatting preserves zero and treats empty as unknown",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "CANDIDATE → /candidate resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "CANDIDATE → /recruiter resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "CANDIDATE → /admin resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "RECRUITER → /candidate resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "RECRUITER → /recruiter resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "RECRUITER → /admin resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "ADMIN → /candidate resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "ADMIN → /recruiter resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "ADMIN → /admin resolves only its own portal",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "normalize HR wire role without inventing a role",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "external, encoded and ambiguous paths fail closed",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "CV library and builder return only to a valid job and explicitly resume selection",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "ranking return context is scoped to the actual JD and allowed filters",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "profile OAuth marker is user-bound, expiring and removable",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "confirmed CV choice is scoped to the account and job and consumed once",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "CRLF split between reads delivers one complete terminal event",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "disconnect reconnects with durable cursor and suppresses replay duplicates",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "unsubscribe aborts the active transport",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "FE logic/contract",
+      "suite": "frontend/tests",
+      "name": "forbidden stream reports an error without retrying",
+      "status": "PASS",
+      "evidence": "scratch/mock-main-20261202/frontend-contracts.log"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "application-workflow.spec.ts",
+      "name": "/recruiter identifies a failed JD and reloads data after recovery",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "application-workflow.spec.ts",
+      "name": "/recruiter/analytics identifies a failed JD and reloads data after recovery",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "application-workflow.spec.ts",
+      "name": "/recruiter/pipeline identifies a failed JD and reloads data after recovery",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "application-workflow.spec.ts",
+      "name": "pipeline preserves the old card after an optimistic concurrency rejection",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "application-workflow.spec.ts",
+      "name": "a pipeline card opens its application and moves to the selected stage",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "application-workflow.spec.ts",
+      "name": "decision history can fail and be retried while the application remains visible",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "application-workflow.spec.ts",
+      "name": "pipeline columns keep their width and scroll within the board on larger screens",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-card-metadata.spec.ts",
+      "name": "CV card edit changes only its display title instead of opening the CV builder",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-review-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-upload-error-mapping.spec.ts",
+      "name": "1. FILE_STORAGE_FAILED: Displays accurate storage error, not misleading format error",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-upload-error-mapping.spec.ts",
+      "name": "2. INVALID_FILE_TYPE: Displays accurate unsupported format message",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-upload-error-mapping.spec.ts",
+      "name": "3. CV_TEXT_EXTRACTION_FAILED: Displays extraction failed message",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-upload-error-mapping.spec.ts",
+      "name": "4. Success case: Upload succeeds and modal closes",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-upload-error-mapping.spec.ts",
+      "name": "5. CV_QUOTA_EXCEEDED: Displays accurate quota rejection error from server",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-upload-error-mapping.spec.ts",
+      "name": "6. Quota badge rendering & disabled state when quota is exhausted",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-uploaded-review-save.spec.ts",
+      "name": "uploaded CV review has one persistent save action and preserves edits made during a save",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-review-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-versioning.spec.ts",
+      "name": "library exposes the active immutable version and complete history",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "cv-versioning.spec.ts",
+      "name": "builder save persists edits and reload reads the saved draft",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-cv-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "jd-editor.spec.ts",
+      "name": "editor sends a fixed salary, openings, deadline, formatted text and selected skills",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "jd-editor.spec.ts",
+      "name": "draft keeps buttons below its long title and confirms publish and close",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "jd-editor.spec.ts",
+      "name": "public job detail shows an expired deadline and no apply action",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "recruiter-application-detail.spec.ts",
+      "name": "submitted application shows only valid next actions and keeps CV after saving",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "recruiter-application-detail.spec.ts",
+      "name": "reopening requires a reason and a stale status prompts a reload",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "recruiter-application-detail.spec.ts",
+      "name": "detailed score can be zero and renders once in the overview",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "submitted-cv-viewer.spec.ts",
+      "name": "submitted PDF previews and downloads at mobile width",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-viewer-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "submitted-cv-viewer.spec.ts",
+      "name": "submitted Word keeps the original when opening a preview",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-viewer-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "submitted-cv-viewer.spec.ts",
+      "name": "submitted images show available pages when one is missing",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-viewer-final.json"
+    },
+    {
+      "layer": "Browser mock",
+      "suite": "submitted-cv-viewer.spec.ts",
+      "name": "legacy snapshot keeps extracted text after a missing original",
+      "status": "PASS",
+      "evidence": "scratch\\mock-main-20261202\\browser-viewer-final.json"
+    }
+  ]
+}
