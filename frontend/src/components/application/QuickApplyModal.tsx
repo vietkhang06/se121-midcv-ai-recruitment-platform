@@ -335,11 +335,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
                     : (isVi ? 'Bạn có thể xem lại đơn trong mục Đơn ứng tuyển.' : 'You can review your application in your applications list.'))
                   : job.aiScreeningAvailable !== true
                     ? (isVi ? 'Đã lưu đơn và CV đã chọn. Nhà tuyển dụng sẽ xem xét hồ sơ.' : 'Application and CV saved for recruiter review.')
-                    : submission.application.aiAnalysisConsent === true
-                      ? (isVi ? 'Đã lưu đơn và CV đã chọn. Điểm đối sánh sẽ cập nhật khi vector sẵn sàng.' : 'Application and CV saved. The match may update when vectors become ready.')
-                      : submission.application.aiAnalysisConsent === false
-                        ? (isVi ? 'Đã lưu đơn và CV đã chọn; bạn chưa cho phép phân tích AI.' : 'Application and CV saved without AI analysis consent.')
-                        : (isVi ? 'Đã lưu đơn. Xem chi tiết để kiểm tra trạng thái phân tích.' : 'Application saved. Open the details to check analysis status.')}
+                    : (isVi ? 'Đã lưu đơn và CV đã chọn. Xem chi tiết đơn để theo dõi kết quả đối sánh AI của doanh nghiệp.' : 'Application and CV saved. Open the application details to follow the employer’s AI matching results.')}
               </p>
               <Link href={submission.application
                 ? `/candidate/applications/${encodeURIComponent(submission.application.id)}`
