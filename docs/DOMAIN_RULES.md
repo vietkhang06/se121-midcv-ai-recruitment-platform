@@ -1,10 +1,18 @@
 # DOMAIN RULES & SYSTEM INVARIANTS — MIDCV
 
+## Social registration — approved 03/12/2026
+
+Google/GitHub identify the user; provider data never assigns application roles. New users choose Candidate or HR during completion; HR supplies company details and must pass normal company verification. Owner approved automatic linking/sign-in for an existing active, verified Candidate/HR account when its email matches provider-verified email. Existing role/company/profile stay unchanged. Do not replace an existing different identity for that provider or auto-link ADMIN. Missing/unverified email requires MidCV verification or the existing authenticated-link workflow. Fill only provider-supplied name/email, never infer age, skills or company from an email address, read mailbox contents, or overwrite an existing profile automatically.
+
 Tài liệu này xác lập các **Quy tắc nghiệp vụ bất biến (Domain Invariants & Business Rules)** bắt buộc phải tuân thủ trong toàn bộ vòng đời phát triển phần mềm của hệ thống **MidCV**.
 
 ---
 
 ## 1. Phân định Trách nhiệm & Giới hạn của Từng Công nghệ
+
+### Quyền sử dụng đối sánh (quyết định 02/12/2026)
+
+Doanh nghiệp bật AI cho JD bằng gói dịch vụ; hồ sơ nộp vào JD đủ điều kiện được xếp hàng đối sánh tự động. Lựa chọn xem độ phù hợp của ứng viên không phải quyền cho phép/chặn doanh nghiệp phân tích. Không yêu cầu checkbox consent của ứng viên. Giữ giá trị consent lịch sử để audit, không ghi giả consent hoặc dùng nó làm điều kiện chấm điểm. Giữ snapshot CV/JD, kiểm tra quyền và rút đơn. Không tự chuyển quyền gói của đơn cũ hay mua gói. Gợi ý cải thiện theo JD là dữ liệu tham khảo có nguồn, không tự thêm vào CV.
 
 ### 1.1 Thư viện Xử lý Tài liệu Cục bộ (Local Document Processors)
 * **Thành phần:** `pdfplumber`, `python-docx`, `pypdfium2`, `pytesseract` (Tesseract 5).
