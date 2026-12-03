@@ -62,6 +62,8 @@ public class OAuthService {
         return switch (provider) { case "google" -> googleClientSecret; case "github" -> githubClientSecret; default -> linkedinClientSecret; };
     }
     private volatile HttpClient http;
+    private final Map<String, CachedJwks> jwksCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private record CachedJwks(JsonNode keys, Instant expiresAt) {}
     private static final Base64.Encoder B64URL = Base64.getUrlEncoder().withoutPadding();
 
     @Transactional
@@ -140,8 +142,21 @@ public class OAuthService {
             if (user.isDeactivated() || user.isSuspended()) throw failure("account_disabled", "Tài khoản MidCV hiện không thể đăng nhập.");
             if (!Boolean.TRUE.equals(user.getEmailVerified())) throw failure("email_unverified", "Hãy xác minh email đã đăng ký rồi quay lại đăng nhập.");
         } else {
-            if (!blank(identity.email()) && users.existsByEmail(identity.email().trim().toLowerCase(Locale.ROOT)))
-                throw failure("account_conflict", "Email đã có tài khoản MidCV. Hãy đăng nhập bằng phương thức hiện có rồi liên kết nhà cung cấp.");
+            Optional<User> existing = blank(identity.email()) ? Optional.empty()
+                    : users.findByEmail(identity.email().trim().toLowerCase(Locale.ROOT));
+            if (existing.isPresent()) {
+                user = existing.get();
+                if (!(provider.equals("google") || provider.equals("github")) || !identity.emailVerified()
+                        || !Boolean.TRUE.equals(user.getEmailVerified())
+                        || (user.getRole() != Role.CANDIDATE && user.getRole() != Role.HR))
+                    throw failure("account_conflict", "Không đủ điều kiện tự liên kết. Hãy dùng phương thức đăng nhập hiện có.");
+                if (user.isDeactivated() || user.isSuspended())
+                    throw failure("account_disabled", "Tài khoản MidCV hiện không thể đăng nhập.");
+                if (accounts.existsByProviderAndUserId(provider, user.getId()))
+                    throw failure("account_conflict", "Tài khoản đã liên kết với danh tính khác của nhà cung cấp này.");
+                OAuthAccount account = new OAuthAccount(); account.setProvider(provider); account.setProviderSubject(identity.subject());
+                account.setProviderEmail(identity.email()); account.setProviderLogin(identity.login()); account.setUser(user); accounts.save(account);
+            } else {
             String pendingTicket = randomToken(32);
             OAuthPendingRegistration pending = new OAuthPendingRegistration();
             pending.setTicketHash(sha256(pendingTicket)); pending.setProvider(provider);
@@ -150,6 +165,7 @@ public class OAuthService {
             pending.setProviderEmail(identity.email()); pending.setEmailVerified(identity.emailVerified());
             pending.setExpiresAt(now.plusSeconds(600)); pendingRegistrations.save(pending);
             return new CallbackResult(row.getReturnTo(), pendingTicket, false, true, provider, null);
+            }
         }
         String ticket = randomToken(32);
         OAuthLoginTicket loginTicket = new OAuthLoginTicket(); loginTicket.setTicketHash(sha256(ticket)); loginTicket.setUser(user); loginTicket.setExpiresAt(now.plusSeconds(60)); tickets.save(loginTicket);
@@ -261,7 +277,7 @@ public class OAuthService {
             JsonNode header = mapper.readTree(Base64.getUrlDecoder().decode(parts[0]));
             JsonNode claims = mapper.readTree(Base64.getUrlDecoder().decode(parts[1]));
             if (!"RS256".equals(header.path("alg").asText())) throw new IllegalArgumentException();
-            JsonNode keys = getJson(jwksUrl, null).path("keys");
+            JsonNode keys = verificationKeys(jwksUrl, header.path("kid").asText());
             JsonNode jwk = null; for (JsonNode candidate : keys) if (candidate.path("kid").asText().equals(header.path("kid").asText())) { jwk = candidate; break; }
             if (jwk == null) throw new IllegalArgumentException();
             BigInteger modulus = new BigInteger(1, Base64.getUrlDecoder().decode(jwk.path("n").asText()));
@@ -276,7 +292,28 @@ public class OAuthService {
             if (claims.has("azp") && !audience.equals(claims.path("azp").asText())) throw new IllegalArgumentException();
             if (claims.path("aud").isArray() && claims.path("aud").size() > 1 && !audience.equals(claims.path("azp").asText())) throw new IllegalArgumentException();
             return claims;
-        } catch (Exception e) { throw failure("invalid_identity", "Không thể xác minh phản hồi đăng nhập từ nhà cung cấp. Vui lòng thử lại."); }
+        } catch (OAuthFlowException e) { throw e; }
+        catch (Exception e) { throw failure("invalid_identity", "Không thể xác minh phản hồi đăng nhập từ nhà cung cấp. Vui lòng thử lại."); }
+    }
+
+    private JsonNode verificationKeys(String url, String kid) {
+        CachedJwks cached = jwksCache.get(url);
+        if (cached != null && cached.expiresAt().isAfter(Instant.now())) {
+            for (JsonNode key : cached.keys()) if (kid.equals(key.path("kid").asText())) return cached.keys();
+        }
+        OAuthFlowException last = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                JsonNode keys = getJson(url, null).path("keys");
+                if (!keys.isArray() || keys.isEmpty()) throw failure("invalid_identity", "Nhà cung cấp không trả khóa xác minh hợp lệ.");
+                jwksCache.put(url, new CachedJwks(keys, Instant.now().plusSeconds(300)));
+                return keys;
+            } catch (OAuthFlowException e) {
+                if (!"provider_unavailable".equals(e.getReason())) throw e;
+                last = e;
+            }
+        }
+        throw last;
     }
 
     private JsonNode postForm(String url, Map<String, String> form) {

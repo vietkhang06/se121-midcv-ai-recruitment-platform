@@ -116,4 +116,50 @@ class OAuthRegistrationHttpTest {
         assertEquals("HR",db.queryForObject("SELECT role FROM users WHERE email=?",String.class,body.get("email")));
     }
 
+    @Test @SuppressWarnings("unchecked")
+    void verifiedProviderCallbackSignsInExistingCandidateAndHrWithoutPasswordAgain() throws Exception {
+        Object original=org.springframework.test.util.ReflectionTestUtils.getField(service,"http");
+        try {
+            for(String role:List.of("CANDIDATE","HR")) {
+                String email="local-"+UUID.randomUUID()+"@example.invalid";
+                var registered=http.postForEntity("/api/v1/auth/register/"+(role.equals("HR")?"recruiter":"candidate"),
+                        Map.of("email",email,"password","Fixture-only#2026","fullName","Original Local Name","companyName","Original Company"),String.class);
+                assertEquals(201,registered.getStatusCode().value());
+                String verification=data(registered).path("devVerificationToken").asText();
+                assertFalse(verification.isBlank());
+                assertEquals(200,http.postForEntity("/api/v1/auth/verify-email",Map.of("token",verification),String.class).getStatusCode().value());
+                UUID user=db.queryForObject("SELECT id FROM users WHERE email=?",UUID.class,email);
+                UUID company=role.equals("HR")?db.queryForObject("SELECT company_id FROM recruiter_profiles WHERE user_id=?",UUID.class,user):null;
+                String subject=UUID.randomUUID().toString();
+                var client=org.mockito.Mockito.mock(java.net.http.HttpClient.class);
+                org.mockito.Mockito.when(client.send(org.mockito.ArgumentMatchers.any(java.net.http.HttpRequest.class),org.mockito.ArgumentMatchers.any(java.net.http.HttpResponse.BodyHandler.class))).thenAnswer(call->{
+                    java.net.http.HttpRequest request=call.getArgument(0);
+                    var response=org.mockito.Mockito.mock(java.net.http.HttpResponse.class);
+                    org.mockito.Mockito.when(response.uri()).thenReturn(request.uri());
+                    org.mockito.Mockito.when(response.statusCode()).thenReturn(200);
+                    org.mockito.Mockito.when(response.headers()).thenReturn(java.net.http.HttpHeaders.of(Map.of(),(a,b)->true));
+                    org.mockito.Mockito.when(response.body()).thenReturn(switch(request.uri().getPath()) {
+                        case "/login/oauth/access_token" -> "{\"access_token\":\"fixture-token\"}";
+                        case "/user" -> json.writeValueAsString(Map.of("id",subject,"name","Provider Name","login","provider-login"));
+                        case "/user/emails" -> json.writeValueAsString(List.of(Map.of("email",email,"primary",true,"verified",true)));
+                        default -> throw new AssertionError("Unexpected provider request");
+                    });return response;
+                });
+                org.springframework.test.util.ReflectionTestUtils.setField(service,"http",client);
+                String url=service.authorizationUrl("github","/candidate",null);
+                String state=org.springframework.web.util.UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst("state");
+                var callback=service.callback("github",state,"provider-fixture-code",null);
+                assertFalse(callback.completionRequired());
+                var login=post("exchange",Map.of("ticket",callback.ticket()));
+                assertEquals(200,login.getStatusCode().value());
+                assertEquals(role,data(login).path("role").asText());assertEquals(user.toString(),data(login).path("userId").asText());
+                assertEquals(1,db.queryForObject("SELECT count(*) FROM users WHERE email=?",Integer.class,email));
+                assertEquals(1,db.queryForObject("SELECT count(*) FROM user_oauth_accounts WHERE user_id=? AND provider_subject=?",Integer.class,user,subject));
+                String table=role.equals("HR")?"recruiter_profiles":"candidate_profiles";
+                assertEquals("Original Local Name",db.queryForObject("SELECT full_name FROM "+table+" WHERE user_id=?",String.class,user));
+                if(company!=null) assertEquals(company,db.queryForObject("SELECT company_id FROM recruiter_profiles WHERE user_id=?",UUID.class,user));
+                System.out.println("OAUTH_AUTO_LINK role="+role+" user="+user+" same account; profile/company retained; HTTP session created without another password");
+            }
+        } finally {org.springframework.test.util.ReflectionTestUtils.setField(service,"http",original);}
+    }
 }

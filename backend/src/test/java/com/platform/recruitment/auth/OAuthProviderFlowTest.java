@@ -64,4 +64,25 @@ class OAuthProviderFlowTest {
         assertFalse(result.completionRequired());assertEquals(Role.HR,user.getRole());
         verify(tickets).save(any());verifyNoInteractions(pending);verify(users,never()).save(any());
     }
+    @Test void verifiedEmailSignsInExistingCandidateAndHrWithoutChangingProfileOrRole() {
+        for (Role role : List.of(Role.CANDIDATE, Role.HR)) {
+            var user=User.builder().role(role).emailVerified(true).build();user.setId(UUID.randomUUID());
+            when(users.findByEmail("verified@example.invalid")).thenReturn(Optional.of(user));
+            var result=service.callback("github","state","code",null);
+            assertFalse(result.completionRequired());assertEquals(role,user.getRole());
+            assertNotNull(result.ticket());
+        }
+        verify(accounts,times(2)).save(any());verify(tickets,times(2)).save(any());
+        verify(users,never()).save(any());verifyNoInteractions(pending);
+    }
+    @Test void unverifiedAccountAdminAndDifferentLinkedIdentityCannotAutoLink() {
+        var user=User.builder().role(Role.CANDIDATE).emailVerified(false).build();user.setId(UUID.randomUUID());
+        when(users.findByEmail("verified@example.invalid")).thenReturn(Optional.of(user));
+        assertEquals("account_conflict",assertThrows(OAuthFlowException.class,()->service.callback("github","state","code",null)).getReason());
+        user.setEmailVerified(true);user.setRole(Role.ADMIN);
+        assertEquals("account_conflict",assertThrows(OAuthFlowException.class,()->service.callback("github","state","code",null)).getReason());
+        user.setRole(Role.HR);when(accounts.existsByProviderAndUserId("github",user.getId())).thenReturn(true);
+        assertEquals("account_conflict",assertThrows(OAuthFlowException.class,()->service.callback("github","state","code",null)).getReason());
+        verify(accounts,never()).save(any());verifyNoInteractions(pending,tickets);
+    }
 }
