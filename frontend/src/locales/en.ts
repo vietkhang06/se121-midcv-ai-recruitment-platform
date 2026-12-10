@@ -29,6 +29,7 @@ export const en = {
     analytics: "Recruitment Analytics",
     company: "Company Profile",
     profile: "HR Profile",
+    services: "Services & Credits",
     createJob: "Create Job Posting",
     candidatePortal: "Back to Candidate Portal",
     verifiedStatus: "Verified",

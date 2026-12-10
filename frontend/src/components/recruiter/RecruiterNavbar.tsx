@@ -10,6 +10,7 @@ import {
   GitBranch,
   BarChart3,
   Building2,
+  WalletCards,
   User,
   PlusCircle,
   Globe,
@@ -83,6 +84,12 @@ export const RecruiterNavbar: React.FC = () => {
       label: t('recruiterNav.company', 'Doanh nghiệp'),
       icon: Building2,
       active: isActive('/recruiter/company'),
+    },
+    {
+      href: '/recruiter/services',
+      label: t('recruiterNav.services', 'Dịch vụ & Credit'),
+      icon: WalletCards,
+      active: isActive('/recruiter/services'),
     },
     {
       href: '/recruiter/profile',
