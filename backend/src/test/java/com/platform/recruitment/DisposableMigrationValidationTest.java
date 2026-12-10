@@ -80,7 +80,7 @@ class DisposableMigrationValidationTest {
             assertNotNull(context.getBean(EntityManagerFactory.class));
         }
 
-        assertCurrentVersion(dataSource, "49");
+        assertCurrentVersion(dataSource, "51");
         if (before != null) {
             assertEquals(before, jdbc.queryForList(preservedQuery, userId),
                     "V20 business identities and CV content must survive the upgrade unchanged");

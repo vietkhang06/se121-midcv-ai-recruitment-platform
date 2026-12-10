@@ -115,4 +115,39 @@ class CandidateRankingTest {
         assertFalse(json.contains("\"application\""));
         verify(matchResultRepository).findRankedPage(jobId, null, PageRequest.of(0, 20));
     }
+
+    @Test
+    void getRankedCandidatesForJobExcludesQuickApplyNonConsentWhileKeepingLegacyAndEmployerAi() {
+        Job job = Job.builder().title("Backend Developer").build();
+        job.setId(jobId);
+
+        CandidateProfile legacyCand = CandidateProfile.builder().fullName("Legacy").build();
+        legacyCand.setId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+        CandidateProfile nonConsentCand = CandidateProfile.builder().fullName("QuickApply NonConsent").build();
+        nonConsentCand.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
+        CandidateProfile employerAiCand = CandidateProfile.builder().fullName("Employer AI").build();
+        employerAiCand.setId(UUID.fromString("00000000-0000-0000-0000-000000000003"));
+
+        Application legacyApp = Application.builder().job(job).candidate(legacyCand)
+                .aiConsentVersion(null).aiAnalysisConsent(false).aiScoringEligibleSnapshot(null).build();
+        Application nonConsentApp = Application.builder().job(job).candidate(nonConsentCand)
+                .aiConsentVersion("quick-apply-v1").aiAnalysisConsent(false).aiScoringEligibleSnapshot(true).build();
+        Application employerAiApp = Application.builder().job(job).candidate(employerAiCand)
+                .aiConsentVersion("employer-ai-v1").aiAnalysisConsent(false).aiScoringEligibleSnapshot(true).build();
+
+        MatchResult legacyMr = MatchResult.builder().application(legacyApp).requiredSkillsMissing(0)
+                .coreScore(BigDecimal.valueOf(70)).overallScore(BigDecimal.valueOf(70)).build();
+        MatchResult nonConsentMr = MatchResult.builder().application(nonConsentApp).requiredSkillsMissing(0)
+                .coreScore(BigDecimal.valueOf(100)).overallScore(BigDecimal.valueOf(100)).build();
+        MatchResult employerAiMr = MatchResult.builder().application(employerAiApp).requiredSkillsMissing(0)
+                .coreScore(BigDecimal.valueOf(85)).overallScore(BigDecimal.valueOf(85)).build();
+
+        when(matchResultRepository.findByApplicationJobIdWithCandidate(jobId))
+                .thenReturn(List.of(legacyMr, nonConsentMr, employerAiMr));
+
+        List<MatchResult> ranked = rankingService.getRankedCandidatesForJob(jobId, null);
+
+        assertEquals(List.of("Employer AI", "Legacy"),
+                ranked.stream().map(r -> r.getApplication().getCandidate().getFullName()).toList());
+    }
 }

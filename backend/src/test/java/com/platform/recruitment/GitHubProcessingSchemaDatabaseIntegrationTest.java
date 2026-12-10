@@ -2,72 +2,116 @@ package com.platform.recruitment;
 
 import com.platform.recruitment.event.Events;
 import com.platform.recruitment.worker.JobQueue;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+import java.net.URI;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Real database-backed integration test for processing_jobs schema and JobQueue persistence.
- * Verifies that migration V18 allows GITHUB_ANALYSIS and preserves one_active_job deduplication.
+ * Real disposable PostgreSQL-backed integration test for processing_jobs schema and JobQueue persistence.
+ * Fails closed unless MIDCV_RUN_DISPOSABLE_DB_TESTS=true and target DB is an explicit disposable/test DB.
  */
+@EnabledIfEnvironmentVariable(named = "MIDCV_RUN_DISPOSABLE_DB_TESTS", matches = "true")
 public class GitHubProcessingSchemaDatabaseIntegrationTest {
+
+    private static final Set<String> FORBIDDEN_DB_NAMES = Set.of(
+            "airecruit_db", "postgres", "prod", "production", "demo", "staging", "midcv", "midcv_prod"
+    );
 
     private static JdbcTemplate jdbcTemplate;
     private static DataSourceTransactionManager txManager;
-    private static boolean databaseAvailable = false;
 
     private JobQueue jobQueue;
     private Events events;
     private UUID testOwnerId;
     private final List<UUID> createdJobIds = new ArrayList<>();
+    private final List<UUID> createdUserIds = new ArrayList<>();
 
     @BeforeAll
     static void initDataSource() {
-        try {
-            DriverManagerDataSource ds = new DriverManagerDataSource();
-            ds.setDriverClassName("org.postgresql.Driver");
-            ds.setUrl("jdbc:postgresql://localhost:5432/airecruit_db");
-            ds.setUsername("postgres");
-            ds.setPassword("postgres_secure_pass");
+        String url = requireEnv("MIDCV_DISPOSABLE_DB_URL");
+        String user = requireEnv("MIDCV_DISPOSABLE_DB_USER");
+        String password = requireEnv("MIDCV_DISPOSABLE_DB_PASSWORD");
 
-            jdbcTemplate = new JdbcTemplate(ds);
-            jdbcTemplate.queryForObject("SELECT 1", Integer.class);
-            txManager = new DataSourceTransactionManager(ds);
-            databaseAvailable = true;
-        } catch (Exception ex) {
-            databaseAvailable = false;
+        assertSafeDisposableDbName(extractDbName(url), "JDBC URL");
+
+        DriverManagerDataSource ds = new DriverManagerDataSource();
+        ds.setDriverClassName("org.postgresql.Driver");
+        ds.setUrl(url);
+        ds.setUsername(user);
+        ds.setPassword(password);
+
+        jdbcTemplate = new JdbcTemplate(ds);
+        String actualDbName = jdbcTemplate.queryForObject("SELECT current_database()", String.class);
+        assertSafeDisposableDbName(actualDbName, "current_database()");
+
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate();
+        txManager = new DataSourceTransactionManager(ds);
+    }
+
+    private static String requireEnv(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Missing required environment variable for disposable DB test: " + name);
+        }
+        return value.trim();
+    }
+
+    private static String extractDbName(String jdbcUrl) {
+        if (!jdbcUrl.startsWith("jdbc:postgresql://")) {
+            throw new IllegalStateException("Unsupported JDBC URL scheme for disposable DB test");
+        }
+        URI uri = URI.create(jdbcUrl.substring("jdbc:".length()));
+        String path = uri.getPath();
+        if (path == null || path.length() <= 1) {
+            throw new IllegalStateException("Missing database name in MIDCV_DISPOSABLE_DB_URL");
+        }
+        return path.substring(1).toLowerCase(Locale.ROOT);
+    }
+
+    private static void assertSafeDisposableDbName(String dbName, String source) {
+        String normalized = dbName == null ? "" : dbName.trim().toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty() || FORBIDDEN_DB_NAMES.contains(normalized)) {
+            throw new IllegalStateException("Refusing to run destructive test fixtures against protected database ("
+                    + source + "): " + normalized);
+        }
+        if (!normalized.contains("test") && !normalized.contains("disposable") && !normalized.contains("sandbox")) {
+            throw new IllegalStateException("Disposable DB name must contain 'test', 'disposable', or 'sandbox' ("
+                    + source + "): " + normalized);
         }
     }
 
     @BeforeEach
     void setUp() {
-        Assumptions.assumeTrue(databaseAvailable, "PostgreSQL database must be available on localhost:5432");
-
         events = new Events(jdbcTemplate, new com.fasterxml.jackson.databind.ObjectMapper());
         jobQueue = new JobQueue(jdbcTemplate, events, txManager);
 
-        // Fetch an existing user from the database to satisfy the foreign key constraint
-        List<UUID> userIds = jdbcTemplate.query(
-                "SELECT id FROM users LIMIT 1",
-                (rs, rowNum) -> rs.getObject("id", UUID.class)
-        );
-        assertFalse(userIds.isEmpty(), "Database must contain at least one user for test ownership");
-        testOwnerId = userIds.get(0);
+        testOwnerId = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO users(id, email, password_hash, role, account_plan, account_status, email_verified, is_active) VALUES (?, ?, 'hash', 'CANDIDATE', 'STANDARD', 'ACTIVE', true, true)",
+                testOwnerId, "github-schema-" + testOwnerId + "@example.test");
+        createdUserIds.add(testOwnerId);
     }
 
     @AfterEach
     void tearDown() {
-        if (databaseAvailable && !createdJobIds.isEmpty()) {
+        if (jdbcTemplate != null) {
             for (UUID id : createdJobIds) {
                 jdbcTemplate.update("DELETE FROM job_events WHERE job_id = ?", id);
                 jdbcTemplate.update("DELETE FROM processing_jobs WHERE id = ?", id);
             }
             createdJobIds.clear();
+            for (UUID uid : createdUserIds) {
+                jdbcTemplate.update("DELETE FROM users WHERE id = ?", uid);
+            }
+            createdUserIds.clear();
         }
     }
 

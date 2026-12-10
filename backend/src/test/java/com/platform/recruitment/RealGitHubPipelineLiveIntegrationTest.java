@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * End-to-End Live Integration Test verifying the entire GitHub Pipeline across:
  * Spring Boot -> JobQueue (PostgreSQL) -> PipelineWorker -> AiWorkerClient -> AI Worker (port 8000) -> GitHub API -> PostgreSQL persistence & retrieval.
  */
-@SpringBootTest
+@SpringBootTest(properties = {"app.worker-enabled=true", "midcv.worker-enabled=true"})
 public class RealGitHubPipelineLiveIntegrationTest {
 
     @Autowired private CandidateService candidateService;

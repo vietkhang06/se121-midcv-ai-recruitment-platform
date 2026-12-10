@@ -2,19 +2,18 @@ package com.platform.recruitment.seed;
 
 import com.platform.recruitment.company.Company;
 import com.platform.recruitment.company.CompanyOperationalStatus;
-import com.platform.recruitment.company.CompanyRepository;
+import com.platform.recruitment.company.CompanySeedGateway;
 import com.platform.recruitment.company.CompanyVerification;
 import com.platform.recruitment.company.RecruiterProfile;
-import com.platform.recruitment.company.RecruiterProfileRepository;
 import com.platform.recruitment.embedding.VersionedEmbeddingLifecycle;
 import com.platform.recruitment.job.Job;
-import com.platform.recruitment.job.JobRepository;
 import com.platform.recruitment.job.JobRequirement;
+import com.platform.recruitment.job.JobSeedGateway;
 import com.platform.recruitment.job.JobStatus;
 import com.platform.recruitment.job.RequirementType;
 import com.platform.recruitment.user.Role;
 import com.platform.recruitment.user.User;
-import com.platform.recruitment.user.UserRepository;
+import com.platform.recruitment.user.UserSeedGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,10 +48,9 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoRecruitmentSeedRunner.class);
     private static final String DEMO_HEADER = "Tin tuyển dụng giả lập dùng để kiểm thử MidCV";
 
-    private final UserRepository userRepository;
-    private final CompanyRepository companyRepository;
-    private final RecruiterProfileRepository recruiterProfileRepository;
-    private final JobRepository jobRepository;
+    private final UserSeedGateway userGateway;
+    private final CompanySeedGateway companyGateway;
+    private final JobSeedGateway jobGateway;
     private final PasswordEncoder passwordEncoder;
     private final Environment environment;
     private final ConfigurableApplicationContext context;
@@ -69,19 +67,17 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
     private String datasourceUrl;
 
     public DemoRecruitmentSeedRunner(
-            UserRepository userRepository,
-            CompanyRepository companyRepository,
-            RecruiterProfileRepository recruiterProfileRepository,
-            JobRepository jobRepository,
+            UserSeedGateway userGateway,
+            CompanySeedGateway companyGateway,
+            JobSeedGateway jobGateway,
             PasswordEncoder passwordEncoder,
             Environment environment,
             ConfigurableApplicationContext context,
             TransactionTemplate transactionTemplate,
             @Autowired(required = false) VersionedEmbeddingLifecycle vectorLifecycle) {
-        this.userRepository = userRepository;
-        this.companyRepository = companyRepository;
-        this.recruiterProfileRepository = recruiterProfileRepository;
-        this.jobRepository = jobRepository;
+        this.userGateway = userGateway;
+        this.companyGateway = companyGateway;
+        this.jobGateway = jobGateway;
         this.passwordEncoder = passwordEncoder;
         this.environment = environment;
         this.context = context;
@@ -110,7 +106,7 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
 
         List<CompanySeed> seeds = buildSeeds();
         for (CompanySeed seed : seeds) {
-            User hrUser = userRepository.findByEmail(seed.hrEmail()).orElse(null);
+            User hrUser = userGateway.findByEmail(seed.hrEmail()).orElse(null);
             if (hrUser == null) {
                 hrUser = User.builder()
                         .email(seed.hrEmail())
@@ -119,7 +115,7 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
                         .isActive(true)
                         .emailVerified(true)
                         .build();
-                hrUser = userRepository.save(hrUser);
+                hrUser = userGateway.save(hrUser);
                 createdHrs++;
             } else if (hrUser.getRole() != Role.HR) {
                 throw new IllegalStateException("Existing account for demo HR email has non-HR role: " + seed.hrEmail());
@@ -142,11 +138,11 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
                         .reviewedAt(ZonedDateTime.now())
                         .reviewNotes("Local demo company seeded for MidCV testing.")
                         .build();
-                company = companyRepository.save(company);
+                company = companyGateway.saveCompany(company);
                 createdCompanies++;
             }
 
-            RecruiterProfile profile = recruiterProfileRepository.findByUserId(hrUser.getId()).orElse(null);
+            RecruiterProfile profile = companyGateway.findRecruiterByUserId(hrUser.getId()).orElse(null);
             if (profile == null) {
                 profile = RecruiterProfile.builder()
                         .user(hrUser)
@@ -154,13 +150,13 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
                         .fullName(seed.hrFullName())
                         .phone(seed.phone())
                         .build();
-                recruiterProfileRepository.saveAndFlush(profile);
+                companyGateway.saveRecruiterAndFlush(profile);
             } else if (profile.getCompany() == null) {
                 profile.setCompany(company);
-                recruiterProfileRepository.saveAndFlush(profile);
+                companyGateway.saveRecruiterAndFlush(profile);
             }
 
-            List<Job> existingJobs = jobRepository.findByCompanyId(company.getId());
+            List<Job> existingJobs = jobGateway.findByCompanyId(company.getId());
             for (JobSeed jobSeed : seed.jobs()) {
                 Job existing = existingJobs.stream()
                         .filter(j -> j.getTitle().equalsIgnoreCase(jobSeed.title()))
@@ -200,7 +196,7 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
     }
 
     private Company findExactCompany(String name) {
-        return companyRepository.findByNameContainingIgnoreCase(name, Pageable.unpaged())
+        return companyGateway.findByNameContainingIgnoreCase(name, Pageable.unpaged())
                 .getContent()
                 .stream()
                 .filter(c -> c.getName().equalsIgnoreCase(name))
@@ -264,7 +260,7 @@ public class DemoRecruitmentSeedRunner implements CommandLineRunner {
                     .build());
         }
         job.setRequirements(reqs);
-        return jobRepository.saveAndFlush(job);
+        return jobGateway.saveAndFlush(job);
     }
 
     private List<CompanySeed> buildSeeds() {

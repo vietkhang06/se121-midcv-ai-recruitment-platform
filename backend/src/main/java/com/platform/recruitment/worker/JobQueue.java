@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
-public class JobQueue {
+public class JobQueue implements com.platform.recruitment.common.BackgroundJobQueuePort {
   public record Actor(UUID id, String role) {}
 
   private final JdbcTemplate jdbc;
