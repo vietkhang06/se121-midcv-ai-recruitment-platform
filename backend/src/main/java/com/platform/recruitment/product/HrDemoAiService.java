@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Slf4j
 @Service
-public class HrDemoAiService {
+public class HrDemoAiService implements com.platform.recruitment.job.PublishedJobHook {
   private final JdbcTemplate db;
   private final Environment environment;
   private final boolean enabled;

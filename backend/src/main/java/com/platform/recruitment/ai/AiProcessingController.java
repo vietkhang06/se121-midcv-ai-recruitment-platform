@@ -7,7 +7,7 @@ import com.platform.recruitment.common.CustomException;
 import com.platform.recruitment.common.ErrorCode;
 import com.platform.recruitment.common.ResourceNotFoundException;
 import com.platform.recruitment.github.GitHubProfile;
-import com.platform.recruitment.github.GitHubProfileRepository;
+import com.platform.recruitment.github.GitHubProfileLookup;
 import com.platform.recruitment.user.User;
 import com.platform.recruitment.worker.JobQueue;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +36,7 @@ public class AiProcessingController {
     private CandidateProfileRepository candidateProfileRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private GitHubProfileRepository gitHubProfileRepository;
+    private GitHubProfileLookup gitHubProfileRepository;
 
     @PostMapping("/jobs/{jobId}")
     public ResponseEntity<ApiResponse<String>> triggerJdProcessing(@AuthenticationPrincipal User actor, @PathVariable UUID jobId) {

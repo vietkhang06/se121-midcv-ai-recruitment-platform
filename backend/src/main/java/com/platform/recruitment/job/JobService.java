@@ -24,7 +24,7 @@ public class JobService {
     private com.platform.recruitment.communication.InboxService inbox;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.platform.recruitment.product.HrDemoAiService hrDemoAi;
+    private PublishedJobHook hrDemoAi;
 
     @Autowired
     public void setInbox(com.platform.recruitment.communication.InboxService inbox) {

@@ -66,7 +66,7 @@ public class ApplicationService {
     private com.platform.recruitment.embedding.VersionedEmbeddingLifecycle vectorLifecycle;
 
     @Autowired(required = false)
-    private com.platform.recruitment.matching.JobMatchingPolicyRepository aiPolicies;
+    private com.platform.recruitment.matching.JobMatchingPolicyService aiPolicies;
 
     private final ApplicationRepository applicationRepository;
     private final ApplicationCVSnapshotRepository snapshotRepository;

@@ -35,7 +35,7 @@ public class CandidateRankingService {
         // Pending recomputations must not appear as fresh policy-compliant ranks.
         results = results.stream()
                 .filter(r -> !"STALE_POLICY".equals(r.getStatus()) && !"INSUFFICIENT_DATA".equals(r.getStatus()))
-                .filter(r -> r.getApplication() == null || (!Boolean.FALSE.equals(r.getApplication().getAiScoringEligibleSnapshot())))
+                .filter(r -> r.getApplication() == null || isEligibleForRanking(r.getApplication()))
                 .collect(Collectors.toList());
 
         // Filter by minimum score if provided
@@ -105,5 +105,14 @@ public class CandidateRankingService {
         String activeSort = (sortField == null || sortField.isBlank()) ? "overallScore" : sortField;
         String activeDir = (direction == null || direction.isBlank()) ? "desc" : direction.toLowerCase();
         return com.platform.recruitment.common.PageResponse.of(rankedPage, dtoList, activeSort, activeDir);
+    }
+
+    private static boolean isEligibleForRanking(com.platform.recruitment.application.Application application) {
+        if (Boolean.FALSE.equals(application.getAiScoringEligibleSnapshot())) {
+            return false;
+        }
+        return application.getAiConsentVersion() == null
+                || !"quick-apply-v1".equals(application.getAiConsentVersion())
+                || Boolean.TRUE.equals(application.getAiAnalysisConsent());
     }
 }

@@ -179,10 +179,12 @@ def run_evaluation():
         c_f1 = (2 * c_p * c_r) / (c_p + c_r) if (c_p + c_r) > 0 else 0.0
         print(f"{cat} Extraction Category -> P: {c_p*100:.2f}%, R: {c_r*100:.2f}%, F1: {c_f1*100:.2f}%")
 
-    # Ranking Evaluation (NDCG@K)
+    # Ranking Evaluation (NDCG@K) via real_evaluator_adapter (VK-EVAL-02: no 60/40 or GitHub=88 simulation)
     print("\n==========================================================")
     print("MIDCV ACADEMIC EVALUATION — CANDIDATE RANKING (NDCG@K)")
     print("==========================================================")
+    from app.evaluation.real_evaluator_adapter import evaluate_from_backend_ranking
+
     ranking_path = os.path.join(os.path.dirname(__file__), "ranking_dataset.json")
     with open(ranking_path, "r", encoding="utf-8") as f:
         ranking_data = json.load(f)
@@ -191,46 +193,31 @@ def run_evaluation():
     req_set = set(normalize_skill_name(s).lower() for s in job_bench["required_skills"])
     pref_set = set(normalize_skill_name(s).lower() for s in job_bench["preferred_skills"])
 
-    scored_candidates = []
+    # Build Backend-shaped DTOs from deterministic skill-match ratios (for offline smoke check only;
+    # official ranking evaluation MUST pass live Backend /api/v1/jobs/{jobId}/ranking payloads).
+    backend_like_items = []
+    relevance_map = {}
     for cand in ranking_data["candidates"]:
         cand_skills = set(normalize_skill_name(s).lower() for s in cand["skills"])
         req_matched = len(req_set.intersection(cand_skills))
         pref_matched = len(pref_set.intersection(cand_skills))
         req_missing = len(req_set) - req_matched
-
-        # S_req = 100 * (req_matched / len(req_set))
         s_req = (req_matched / len(req_set)) * 100.0 if req_set else 100.0
         s_pref = (pref_matched / len(pref_set)) * 100.0 if pref_set else 100.0
-        skill_score = (0.80 * s_req) + (0.20 * s_pref)
-
-        # Experience score
-        exp_years = cand.get("experience_years", 0)
-        exp_score = min(100.0, (exp_years / job_bench["min_experience_years"]) * 100.0)
-
-        # Core score
-        core_score = (0.60 * skill_score) + (0.40 * exp_score)
-
-        # GitHub supporting score (supplementary only: non-technical or unavailable has ZERO penalty)
-        if cand.get("github_available"):
-            github_score = 88.0
-            overall_score = (0.85 * core_score) + (0.15 * github_score)
-        else:
-            overall_score = core_score # zero penalty
-
-        # Enforce Required Skills Gate (Missing required skills lowers rank)
-        final_rank_metric = overall_score - (req_missing * 30.0)
-
-        scored_candidates.append({
-            "id": cand["id"],
-            "name": cand["name"],
-            "ground_truth_relevance": cand["ground_truth_relevance"],
-            "predicted_score": final_rank_metric,
-            "overall_score": overall_score,
-            "req_missing": req_missing
+        core_score = round((0.80 * s_req) + (0.20 * s_pref), 2)
+        backend_like_items.append({
+            "candidateId": cand["id"],
+            "calculationStatus": "PGVECTOR_READY",
+            "requiredSkillsMissing": req_missing,
+            "coreScore": core_score,
+            "overallScore": core_score,
+            "githubScore": None,
         })
+        relevance_map[cand["id"]] = cand["ground_truth_relevance"]
 
-    ndcg_3 = compute_ndcg_at_k(scored_candidates, 3)
-    ndcg_5 = compute_ndcg_at_k(scored_candidates, 5)
+    rank_eval = evaluate_from_backend_ranking(backend_like_items, relevance_map)
+    ndcg_3 = rank_eval["p_at_3"]
+    ndcg_5 = rank_eval["p_at_5"]
 
     print(f"Candidate Ranking NDCG@3: {ndcg_3['ndcg']} (Precision@3: {ndcg_3['precision_at_k']})")
     print(f"Candidate Ranking NDCG@5: {ndcg_5['ndcg']} (Precision@5: {ndcg_5['precision_at_k']})")

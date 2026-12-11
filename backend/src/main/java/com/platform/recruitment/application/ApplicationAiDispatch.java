@@ -1,6 +1,7 @@
 package com.platform.recruitment.application;
 
-import com.platform.recruitment.worker.JobQueue;
+import com.platform.recruitment.common.BackgroundJobQueuePort;
+import com.platform.recruitment.common.PipelineApplicationDispatcher;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,9 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 /** Durable outbox on the application row. Queue insertion and clearing the intent commit together. */
 @Service
 @RequiredArgsConstructor
-public class ApplicationAiDispatch {
+public class ApplicationAiDispatch implements PipelineApplicationDispatcher {
     private final JdbcTemplate jdbc;
-    private final JobQueue queue;
+    private final BackgroundJobQueuePort queue;
 
     /** Queue accepted applications against their submitted CV and JD versions. */
     @Transactional
@@ -26,7 +27,7 @@ public class ApplicationAiDispatch {
             UPDATE applications a SET ai_dispatch_pending=true
              WHERE a.job_id=?
                AND a.ai_dispatch_pending=false AND a.status<>'WITHDRAWN'
-               AND a.ai_analysis_consent=true AND a.ai_scoring_eligible_snapshot=true
+               AND a.ai_scoring_eligible_snapshot=true
                AND EXISTS (SELECT 1 FROM document_versions cv
                             WHERE cv.id=a.applied_cv_version_id AND cv.document_id=a.applied_cv_id
                               AND nullif(btrim(cv.embedding_text), '') IS NOT NULL)

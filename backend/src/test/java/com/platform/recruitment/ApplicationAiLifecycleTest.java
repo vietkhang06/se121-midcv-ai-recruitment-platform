@@ -42,6 +42,18 @@ class ApplicationAiLifecycleTest {
         dispatcher.dispatchOne();
         verify(queue).enqueue(owner, "MATCH", app);
     }
+    @Test void requestRescoreDoesNotGateOnLegacyConsent() {
+        when(jdbc.update(anyString(), eq(hr), eq(app))).thenReturn(1);
+        int updated = dispatcher.requestRescore(hr, app);
+        assertEquals(1, updated);
+        var sqlCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).update(sqlCaptor.capture(), eq(hr), eq(app));
+        String sql = sqlCaptor.getValue();
+        assertFalse(sql.contains("ai_analysis_consent"), "requestRescore must not gate on legacy ai_analysis_consent");
+        assertTrue(sql.contains("ai_scoring_eligible_snapshot=true"));
+        assertTrue(sql.contains("a.status<>'WITHDRAWN'"));
+        assertTrue(sql.contains("a.ai_dispatch_pending=false"));
+    }
     @Test void ineligibleNeverEnqueuesMatching() {
         pending(true, false);
         dispatcher.dispatchOne();

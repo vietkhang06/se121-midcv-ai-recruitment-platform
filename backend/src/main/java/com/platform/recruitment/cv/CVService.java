@@ -1557,20 +1557,59 @@ public class CVService {
                 .build();
     }
 
+    private static final Set<String> PROTECTED_STRUCTURED_KEYS = Set.of(
+            "schema_version", "provenance", "origin", "source", "extraction_metadata",
+            "cv_id", "version_id", "status", "evidence_attachments",
+            "raw_text", "source_sha256", "created_at", "updated_at", "confirmed_at"
+    );
+
+    private static final Set<String> DOMAIN_SECTION_KEYS = Set.of(
+            "personal_info", "summary", "skills", "work_experience",
+            "projects", "education", "certifications", "languages", "links"
+    );
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> extractStructuredMap(Map<String, Object> structured, String key) {
+        if (structured != null && structured.get(key) instanceof Map<?, ?> m) {
+            return (Map<String, Object>) m;
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> extractStructuredList(Map<String, Object> structured, String key) {
+        if (structured != null && structured.get(key) instanceof List<?> list) {
+            List<Map<String, Object>> out = new ArrayList<>(list.size());
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> m) {
+                    out.add((Map<String, Object>) m);
+                }
+            }
+            return out;
+        }
+        return null;
+    }
+
     private void validateCVDraftRequest(UpdateCVDraftRequest request) {
         if (request == null) {
             return;
         }
-        if (request.getPersonalInfo() != null) {
-            Object emailObj = request.getPersonalInfo().get("email");
+        Map<String, Object> personalInfo = request.getPersonalInfo() != null
+                ? request.getPersonalInfo()
+                : extractStructuredMap(request.getStructuredJson(), "personal_info");
+        if (personalInfo != null) {
+            Object emailObj = personalInfo.get("email");
             if (emailObj instanceof String email && !email.isBlank()) {
                 if (!email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
                     throw new CustomException(ErrorCode.VALIDATION_ERROR, "Invalid email format in personal info");
                 }
             }
         }
-        if (request.getEducation() != null) {
-            for (Map<String, Object> edu : request.getEducation()) {
+        List<Map<String, Object>> educationList = request.getEducation() != null
+                ? request.getEducation()
+                : extractStructuredList(request.getStructuredJson(), "education");
+        if (educationList != null) {
+            for (Map<String, Object> edu : educationList) {
                 if (edu == null) continue;
                 Double gpaVal = null;
                 Double scaleVal = null;
@@ -1665,52 +1704,79 @@ public class CVService {
             cvRepository.save(cv);
         }
 
-        if (request.getPersonalInfo() != null) {
+        Map<String, Object> reqStructured = request.getStructuredJson();
+        Map<String, Object> reqPersonalInfo = request.getPersonalInfo() != null
+                ? request.getPersonalInfo() : extractStructuredMap(reqStructured, "personal_info");
+        Map<String, Object> reqSummary = request.getSummary() != null
+                ? request.getSummary() : extractStructuredMap(reqStructured, "summary");
+        List<Map<String, Object>> reqSkills = request.getSkills() != null
+                ? request.getSkills() : extractStructuredList(reqStructured, "skills");
+        List<Map<String, Object>> reqWorkExp = request.getWorkExperience() != null
+                ? request.getWorkExperience() : extractStructuredList(reqStructured, "work_experience");
+        List<Map<String, Object>> reqProjects = request.getProjects() != null
+                ? request.getProjects() : extractStructuredList(reqStructured, "projects");
+        List<Map<String, Object>> reqEducation = request.getEducation() != null
+                ? request.getEducation() : extractStructuredList(reqStructured, "education");
+        List<Map<String, Object>> reqCertifications = request.getCertifications() != null
+                ? request.getCertifications() : extractStructuredList(reqStructured, "certifications");
+        List<Map<String, Object>> reqLanguages = request.getLanguages() != null
+                ? request.getLanguages() : extractStructuredList(reqStructured, "languages");
+        Map<String, Object> reqLinks = request.getLinks() != null
+                ? request.getLinks() : extractStructuredMap(reqStructured, "links");
+
+        if (reqPersonalInfo != null) {
             Map<String, Object> oldPersonal = (existingDraft.get("personal_info") instanceof Map<?, ?> m)
                     ? (Map<String, Object>) m : Collections.emptyMap();
-            updatedStructured.put("personal_info", computePersonalInfoProvenance(request.getPersonalInfo(), oldPersonal));
+            updatedStructured.put("personal_info", computePersonalInfoProvenance(reqPersonalInfo, oldPersonal));
         }
-        if (request.getSummary() != null) {
+        if (reqSummary != null) {
             Map<String, Object> oldSummary = (existingDraft.get("summary") instanceof Map<?, ?> m)
                     ? (Map<String, Object>) m : Collections.emptyMap();
-            updatedStructured.put("summary", computeSummaryProvenance(request.getSummary(), oldSummary));
+            updatedStructured.put("summary", computeSummaryProvenance(reqSummary, oldSummary));
         }
-        if (request.getSkills() != null) {
+        if (reqSkills != null) {
             List<Map<String, Object>> oldSkills = (existingDraft.get("skills") instanceof List<?> l)
                     ? (List<Map<String, Object>>) l : Collections.emptyList();
-            updatedStructured.put("skills", computeSkillsProvenance(request.getSkills(), oldSkills));
+            updatedStructured.put("skills", computeSkillsProvenance(reqSkills, oldSkills));
         }
-        if (request.getWorkExperience() != null) {
+        if (reqWorkExp != null) {
             List<Map<String, Object>> oldExp = (existingDraft.get("work_experience") instanceof List<?> l)
                     ? (List<Map<String, Object>>) l : Collections.emptyList();
-            updatedStructured.put("work_experience", computeNestedListProvenance(request.getWorkExperience(), oldExp, cvId, "EXPERIENCE"));
+            updatedStructured.put("work_experience", computeNestedListProvenance(reqWorkExp, oldExp, cvId, "EXPERIENCE"));
         }
-        if (request.getProjects() != null) {
+        if (reqProjects != null) {
             List<Map<String, Object>> oldProj = (existingDraft.get("projects") instanceof List<?> l)
                     ? (List<Map<String, Object>>) l : Collections.emptyList();
-            updatedStructured.put("projects", computeNestedListProvenance(request.getProjects(), oldProj, cvId, "PROJECT"));
+            updatedStructured.put("projects", computeNestedListProvenance(reqProjects, oldProj, cvId, "PROJECT"));
         }
-        if (request.getEducation() != null) {
+        if (reqEducation != null) {
             List<Map<String, Object>> oldEdu = (existingDraft.get("education") instanceof List<?> l)
                     ? (List<Map<String, Object>>) l : Collections.emptyList();
-            updatedStructured.put("education", computeEducationProvenance(request.getEducation(), oldEdu));
+            updatedStructured.put("education", computeEducationProvenance(reqEducation, oldEdu));
         }
-        if (request.getCertifications() != null) {
+        if (reqCertifications != null) {
             List<Map<String, Object>> oldCerts = (existingDraft.get("certifications") instanceof List<?> l)
                     ? (List<Map<String, Object>>) l : Collections.emptyList();
-            updatedStructured.put("certifications", computeNestedListProvenance(request.getCertifications(), oldCerts, cvId, "CERTIFICATION"));
+            updatedStructured.put("certifications", computeNestedListProvenance(reqCertifications, oldCerts, cvId, "CERTIFICATION"));
         }
-        if (request.getLanguages() != null) {
+        if (reqLanguages != null) {
             List<Map<String, Object>> oldLangs = (existingDraft.get("languages") instanceof List<?> l)
                     ? (List<Map<String, Object>>) l : Collections.emptyList();
-            updatedStructured.put("languages", computeNestedListProvenance(request.getLanguages(), oldLangs, cvId, "LANGUAGE"));
+            updatedStructured.put("languages", computeNestedListProvenance(reqLanguages, oldLangs, cvId, "LANGUAGE"));
         }
-        if (request.getLinks() != null) {
-            updatedStructured.put("links", markLineageOnMap(request.getLinks()));
+        if (reqLinks != null) {
+            updatedStructured.put("links", markLineageOnMap(reqLinks));
         }
-        if (request.getStructuredJson() != null) {
-            updatedStructured.putAll(request.getStructuredJson());
+        if (reqStructured != null) {
+            for (Map.Entry<String, Object> entry : reqStructured.entrySet()) {
+                String key = entry.getKey();
+                if (key == null || PROTECTED_STRUCTURED_KEYS.contains(key) || DOMAIN_SECTION_KEYS.contains(key)) {
+                    continue;
+                }
+                updatedStructured.put(key, entry.getValue());
+            }
         }
+        updatedStructured.put("schema_version", "2.0");
 
         try {
             targetVersion.setStructuredJsonContent(objectMapper.writeValueAsString(updatedStructured));
