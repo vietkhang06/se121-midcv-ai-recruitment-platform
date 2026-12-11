@@ -1,0 +1,10 @@
+stage,mode,samples,concurrency,p50_ms,p95_ms,throughput_rps,errors,notes
+skill_normalization_batch8,cold,5,1,0.027,0.104,21459.23,0,TaxonomyNormalizer offline deterministic
+skill_normalization_batch8,warm,20,1,0.024,0.025,41365.05,0,TaxonomyNormalizer warm
+cache_lookup,miss_50,50,1,0.002,0.002,401606.42,0,In-memory cache_service miss
+cache_lookup,hit_50,50,1,0.002,0.004,501504.51,0,In-memory cache_service hit
+semantic_compare_service,warm_15,15,1,0.007,0.018,114242.19,0,SemanticMatchingService deterministic
+embedding_bge_m3_1024d,cold,1,1,2208.357,2208.357,0.45,0,http://localhost:11434/v1 dim=1024
+embedding_bge_m3_1024d,warm_seq_10,10,1,75.628,105.42,12.29,0,bge-m3:latest sequential warm
+embedding_bge_m3_1024d,concurrent_4x12,12,4,209.107,229.165,18.11,0,wall_s=0.663s
+hosted_llm_structuring,BLOCKED,0,0,BLOCKED,BLOCKED,BLOCKED,HTTP_401,Gateway http://localhost:20128/v1 ag/gemini-3.8-flash-tiered HTTP 401 invalid_api_key
