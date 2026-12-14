@@ -19,9 +19,10 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.*;
@@ -34,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Opt-in HTTP + PostgreSQL transaction test on a newly created isolated database.
  * Worker and mail provider disabled; queue failure is injected only into this fixture's MATCH insert. */
 @EnabledIfEnvironmentVariable(named="MIDCV_APP_AI_HTTP",matches="true")
+@org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
     "app.worker-enabled=false","spring.jpa.open-in-view=false","app.email-mode=MOCK",
     "jwt.secret=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",

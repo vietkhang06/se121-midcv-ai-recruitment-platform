@@ -1,5 +1,9 @@
 package com.platform.recruitment;
 
+import com.platform.recruitment.billing.BillingCompanyPermissions;
+import com.platform.recruitment.common.CustomException;
+import com.platform.recruitment.user.Role;
+import com.platform.recruitment.user.User;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.flywaydb.core.api.MigrationInfo;
@@ -16,9 +20,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.UUID;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Explicit smoke validation for a user-created disposable PostgreSQL database.
@@ -28,18 +38,21 @@ class DisposableMigrationValidationTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "MIDCV_MIGRATION_TEST_MODE", matches = "FRESH|UPGRADE")
-    void migrationsReachV49AndHibernateValidatesTheMappedSchema() {
+    void migrationsReachV56AndHibernateValidatesTheMappedSchema() throws Exception {
         String mode = requiredEnvironment("MIDCV_MIGRATION_TEST_MODE");
         DataSource dataSource = createDataSource();
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         UUID userId = UUID.randomUUID();
         UUID candidateId = UUID.randomUUID();
         UUID cvId = UUID.randomUUID();
+        UUID jobId = UUID.randomUUID();
         String preservedQuery = "SELECT u.id, u.email, u.password_hash, u.role, p.full_name, p.bio, "
                 + "c.id AS cv_id, c.title, c.raw_text, v.id AS version_id, v.version_number, "
                 + "v.raw_text_content, v.structured_json_content FROM users u "
                 + "JOIN candidate_profiles p ON p.user_id=u.id JOIN cvs c ON c.candidate_id=p.id "
                 + "JOIN cv_versions v ON v.cv_id=c.id WHERE u.id=?";
+        UUID walletWithoutSource = UUID.randomUUID();
+        UUID walletWithSource = UUID.randomUUID();
         List<Map<String, Object>> before = null;
 
         if ("UPGRADE".equals(mode)) {
@@ -61,6 +74,21 @@ class DisposableMigrationValidationTest {
                     "Original legacy CV text", "{\"summary\":{\"text\":\"Preserve me\"}}");
             before = jdbc.queryForList(preservedQuery, userId);
             assertEquals(1, before.size());
+            Flyway.configure().dataSource(dataSource).locations("classpath:db/migration")
+                    .target(MigrationVersion.fromVersion("51")).load().migrate();
+            jdbc.update("INSERT INTO companies(id,name) VALUES (?,?),(?,?)",
+                    walletWithoutSource, "Wallet without history", walletWithSource, "Wallet with history");
+            jdbc.update("INSERT INTO recruiter_wallets(company_id,credits) VALUES (?,37),(?,61)",
+                    walletWithoutSource, walletWithSource);
+            jdbc.update("INSERT INTO recruiter_credit_transactions"
+                            + "(id,company_id,actor_id,delta,balance_after,reason) VALUES (?,?,?,?,?,?)",
+                    UUID.randomUUID(), walletWithSource, userId, 61, 61, "Legacy grant");
+
+            UUID companyId = UUID.randomUUID();
+            jdbc.update("INSERT INTO companies(id,name) VALUES (?,?)", companyId, "Legacy employer");
+            jdbc.update("INSERT INTO jobs(id,company_id,title,industry,seniority,description,min_salary,max_salary,salary_currency) "
+                    + "VALUES (?,?,?,?,?,?,?,?,?)", jobId, companyId, "Legacy JD", "Technology", "JUNIOR",
+                    "Legacy compensation fixture", 0, 1250.25, "USD");
         }
 
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(RecruitmentApplication.class)
@@ -78,13 +106,59 @@ class DisposableMigrationValidationTest {
                         "app.admin.bootstrap.email=")
                 .run()) {
             assertNotNull(context.getBean(EntityManagerFactory.class));
+            assertPromotedJobsSortBeforePagination(jdbc,
+                    context.getBean(com.platform.recruitment.job.JobService.class));
+            assertBillingPermissionIsScopedAndAudited(jdbc,
+                    context.getBean(BillingCompanyPermissions.class));
+
         }
 
-        assertCurrentVersion(dataSource, "51");
+        assertCurrentVersion(dataSource, "56");
         if (before != null) {
+            var lots = jdbc.queryForList("SELECT company_id, remaining_amount, source_tx_id "
+                    + "FROM recruiter_credit_lots WHERE company_id IN (?,?)", walletWithoutSource, walletWithSource);
+            assertEquals(2, lots.size());
+            assertEquals(37, lots.stream().filter(row -> walletWithoutSource.equals(row.get("company_id")))
+                    .filter(row -> row.get("source_tx_id") == null).findFirst().orElseThrow().get("remaining_amount"));
+            assertEquals(61, lots.stream().filter(row -> walletWithSource.equals(row.get("company_id")))
+                    .filter(row -> row.get("source_tx_id") != null).findFirst().orElseThrow().get("remaining_amount"));
+
+            var salary = jdbc.queryForMap("""
+                    SELECT min_salary, max_salary, salary_currency, salary_period, salary_basis, salary_mode
+                    FROM jobs WHERE id=?
+                    """, jobId);
+            assertEquals(new java.math.BigDecimal("0.00"), salary.get("min_salary"));
+            assertEquals(new java.math.BigDecimal("1250.25"), salary.get("max_salary"));
+            assertEquals("USD", salary.get("salary_currency"));
+            assertEquals("MONTH", salary.get("salary_period"));
+            assertEquals("UNSPECIFIED", salary.get("salary_basis"));
+            org.junit.jupiter.api.Assertions.assertNull(salary.get("salary_mode"));
             assertEquals(before, jdbc.queryForList(preservedQuery, userId),
                     "V20 business identities and CV content must survive the upgrade unchanged");
         }
+    }
+
+    private static void assertPromotedJobsSortBeforePagination(JdbcTemplate jdbc,
+            com.platform.recruitment.job.JobService jobs) {
+        UUID company = UUID.randomUUID();
+        UUID promoted = UUID.randomUUID();
+        UUID newer = UUID.randomUUID();
+        UUID expired = UUID.randomUUID();
+        String query = "promotion-" + company;
+        jdbc.update("INSERT INTO companies(id,name,verification_status,operational_status) "
+                + "VALUES (?,?,'VERIFIED','ACTIVE')", company, query);
+        jdbc.update("INSERT INTO jobs(id,company_id,title,industry,seniority,description,status,created_at,promoted_until) "
+                        + "VALUES (?,?,?,'IND_TECH','JUNIOR','Java','PUBLISHED',now()-interval '3 days',now()+interval '1 day'),"
+                        + "(?,?,?,'IND_TECH','JUNIOR','Java','PUBLISHED',now(),NULL),"
+                        + "(?,?,?,'IND_TECH','JUNIOR','Java','PUBLISHED',now()-interval '1 day',now()-interval '1 hour')",
+                promoted, company, "Older promoted", newer, company, "Newer organic", expired, company, "Expired promotion");
+        var first = jobs.searchPublishedJobs(null, query, null, 0, 1, null, null);
+        var second = jobs.searchPublishedJobs(null, query, null, 1, 1, null, null);
+        var third = jobs.searchPublishedJobs(null, query, null, 2, 1, null, null);
+        assertEquals(3, first.getTotalElements());
+        assertEquals(promoted, first.getContent().getFirst().getId());
+        assertEquals(newer, second.getContent().getFirst().getId());
+        assertEquals(expired, third.getContent().getFirst().getId());
     }
 
     private static DataSource createDataSource() {
@@ -93,6 +167,64 @@ class DisposableMigrationValidationTest {
         dataSource.setUser(requiredEnvironment("DATABASE_USERNAME"));
         dataSource.setPassword(requiredEnvironment("DATABASE_PASSWORD"));
         return dataSource;
+    }
+
+    private static void assertBillingPermissionIsScopedAndAudited(JdbcTemplate jdbc,
+            BillingCompanyPermissions permissions) throws Exception {
+        UUID company = UUID.randomUUID();
+        UUID otherCompany = UUID.randomUUID();
+        UUID manager = UUID.randomUUID();
+        UUID recruiter = UUID.randomUUID();
+        var admin = User.builder().role(Role.ADMIN).build();
+        admin.setId(UUID.randomUUID());
+        for (UUID companyId : List.of(company, otherCompany)) {
+            jdbc.update("INSERT INTO companies(id,name) VALUES (?,?)", companyId, "Billing policy fixture");
+        }
+        for (UUID userId : List.of(manager, recruiter, admin.getId())) {
+            jdbc.update("INSERT INTO users(id,email,password_hash,role) VALUES (?,?,?,?)",
+                    userId, userId + "@example.test", "non-login-fixture", userId.equals(admin.getId()) ? "ADMIN" : "HR");
+        }
+        for (UUID member : List.of(manager, recruiter)) {
+            jdbc.update("INSERT INTO recruiter_profiles(id,user_id,company_id,full_name) VALUES (?,?,?,?)",
+                    UUID.randomUUID(), member, company, "Billing fixture");
+        }
+        assertFalse(permissions.mayPurchase(company, manager));
+        assertThrows(CustomException.class,
+                () -> permissions.change(admin, otherCompany, manager, true, "Sai doanh nghiệp"));
+        var missingAuditActor = User.builder().role(Role.ADMIN).build();
+        missingAuditActor.setId(UUID.randomUUID());
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> permissions.change(missingAuditActor, company, manager, true, "Kiểm tra rollback nhật ký"));
+        assertFalse(permissions.mayPurchase(company, manager));
+        assertFalse(jdbc.queryForObject("SELECT billing_assignment_required FROM companies WHERE id=?",
+                Boolean.class, company));
+        Callable<Map<String, Object>> grant =
+                () -> permissions.change(admin, company, manager, true, "Phân công kiểm thử");
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (var result : executor.invokeAll(List.of(grant, grant), 10, TimeUnit.SECONDS)) {
+                assertEquals(true, result.get().get("granted"));
+            }
+        }
+        assertTrue(permissions.mayPurchase(company, manager));
+        assertFalse(permissions.mayPurchase(company, recruiter));
+        assertFalse(permissions.mayPurchase(otherCompany, manager));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM admin_audit_logs WHERE target_id=? AND action=?",
+                Integer.class, company, "BILLING_MANAGER_GRANTED"));
+
+        Callable<Map<String, Object>> revoke =
+                () -> permissions.change(admin, company, manager, false, "Thu hồi kiểm thử");
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (var result : executor.invokeAll(List.of(revoke, revoke), 10, TimeUnit.SECONDS)) {
+                assertEquals(false, result.get().get("granted"));
+            }
+        }
+        assertFalse(permissions.mayPurchase(company, manager));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM admin_audit_logs WHERE target_id=? AND action=?",
+                Integer.class, company, "BILLING_MANAGER_REVOKED"));
+        permissions.change(admin, company, manager, true, "Phân công lại");
+        jdbc.update("UPDATE recruiter_profiles SET company_id=? WHERE user_id=?", otherCompany, manager);
+        jdbc.update("UPDATE recruiter_profiles SET company_id=? WHERE user_id=?", company, manager);
+        assertFalse(permissions.mayPurchase(company, manager));
     }
 
     private static String requiredEnvironment(String name) {

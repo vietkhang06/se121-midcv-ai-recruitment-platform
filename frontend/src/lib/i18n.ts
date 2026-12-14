@@ -1,3 +1,5 @@
+import { TAXONOMY_INDUSTRIES } from './taxonomyCatalog';
+
 /**
  * Shared display helpers for job-related labels.
  * Locale values intentionally match LanguageContext's Locale union.
@@ -124,7 +126,9 @@ export function translateIndustry(
   industry: string | null | undefined,
   locale: Locale,
 ): string {
-  return translateFromMap(industry, locale, INDUSTRIES);
+  const code = normalizeKey(industry);
+  const taxonomy = TAXONOMY_INDUSTRIES.find(({ id }) => id === code);
+  return taxonomy?.[locale] ?? INDUSTRIES[code]?.[locale] ?? industry?.trim() ?? '';
 }
 
 export function translateWorkMode(
@@ -180,6 +184,13 @@ function translateSalaryRange(range: string, locale: Locale): string {
   return range.trim();
 }
 
+export const SALARY_PERIODS = {
+  HOUR: { vi: 'giờ', en: 'hour' },
+  DAY: { vi: 'ngày', en: 'day' },
+  MONTH: { vi: 'tháng', en: 'month' },
+  YEAR: { vi: 'năm', en: 'year' },
+} as const;
+
 /** Formats salary amounts as VND. Non-numeric salaryRange labels are preserved. */
 export function formatSalary(
   salaryMin: number | string | null | undefined,
@@ -188,26 +199,33 @@ export function formatSalary(
   locale: Locale,
   salaryNegotiable = false,
   currency = 'VND',
+  period: keyof typeof SALARY_PERIODS = 'MONTH',
+  basis?: 'GROSS' | 'NET' | 'UNSPECIFIED',
+  mode?: string,
 ): string {
-  if (salaryNegotiable) return locale === 'vi' ? 'Thương lượng' : 'Negotiable';
+  if (salaryNegotiable || mode === 'NEGOTIABLE') return locale === 'vi' ? 'Thỏa thuận' : 'Negotiable';
   const selectedCurrency = CURRENCY_CODES.includes(currency as typeof CURRENCY_CODES[number]) ? currency : 'VND';
-  const formatAmount = (amount: number) => new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency: selectedCurrency }).format(amount);
+  const formatAmount = (amount: number) => new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { style: 'currency', currency: selectedCurrency, maximumFractionDigits: 2 }).format(amount);
+  const periodLabel = (SALARY_PERIODS[period] ?? SALARY_PERIODS.MONTH)[locale];
+  const basisLabel = basis === 'GROSS' || basis === 'NET' ? ` · ${basis}` : '';
+  const suffix = `/${periodLabel}${basisLabel}`;
+  const stipend = mode === 'STIPEND' ? (locale === 'vi' ? 'Phụ cấp thực tập: ' : 'Internship stipend: ') : '';
   const min = parseSalaryNumber(salaryMin);
   const max = parseSalaryNumber(salaryMax);
 
   if (min !== null && max !== null) {
     if (min > max) return '';
-    if (min === max) return `${formatAmount(min)}${locale === 'vi' ? '/tháng' : '/month'}`;
-    return `${formatAmount(min)} – ${formatAmount(max)}${locale === 'vi' ? '/tháng' : '/month'}`;
+    if (min === max) return `${stipend}${formatAmount(min)}${suffix}`;
+    return `${formatAmount(min)} – ${formatAmount(max)}${suffix}`;
   }
   if (min !== null) {
-    return `${locale === 'vi' ? 'Từ' : 'From'} ${formatAmount(min)}${locale === 'vi' ? '/tháng' : '/month'}`;
+    return `${locale === 'vi' ? 'Từ' : 'From'} ${formatAmount(min)}${suffix}`;
   }
   if (max !== null) {
-    return `${locale === 'vi' ? 'Đến' : 'Up to'} ${formatAmount(max)}${locale === 'vi' ? '/tháng' : '/month'}`;
+    return `${locale === 'vi' ? 'Đến' : 'Up to'} ${formatAmount(max)}${suffix}`;
   }
   if (salaryRange && salaryRange.trim()) {
     return translateSalaryRange(salaryRange, locale);
   }
-  return locale === 'vi' ? 'Chưa công bố' : 'Undisclosed';
+  return locale === 'vi' ? 'Không công khai' : 'Undisclosed';
 }

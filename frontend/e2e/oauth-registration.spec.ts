@@ -59,7 +59,9 @@ for(const path of ['/employers/login','/employers/register']) {
   });
 }
 
-test('existing HR can link Google from profile while unconfigured GitHub stays disabled', async ({page}) => {
+test('existing HR can link Google from profile while unconfigured GitHub stays disabled', async ({page, baseURL}) => {
+  if (!baseURL) throw new Error('Cần địa chỉ Frontend thử cho fixture liên kết OAuth.');
+  const authorizationUrl = new URL('/oauth-link-fixture', baseURL).href;
   const token = `fixture.${Buffer.from(JSON.stringify({exp:4102444800})).toString('base64url')}.fixture`;
   await page.addInitScript(token => {
     localStorage.setItem('auth_token', token);
@@ -71,7 +73,7 @@ test('existing HR can link Google from profile while unconfigured GitHub stays d
     let data: unknown = [];
     if (path.endsWith('/recruiter/profile')) data = {fullName:'Stored HR Name',email:'hr@example.invalid',company:{name:'Existing Company',verificationStatus:'VERIFIED'}};
     if (path.endsWith('/oauth/connections')) data = {google:{configured:true,connected:false},github:{configured:false,connected:false},linkedin:{configured:false,connected:false}};
-    if (path.endsWith('/oauth/google/link')) data = {authorizationUrl:'http://localhost:3000/oauth-link-fixture'};
+    if (path.endsWith('/oauth/google/link')) data = {authorizationUrl};
     await route.fulfill({json:{success:true,data}});
   });
   await page.route('**/oauth-link-fixture',route => route.fulfill({contentType:'text/html',body:'Linked navigation fixture'}));
@@ -79,7 +81,7 @@ test('existing HR can link Google from profile while unconfigured GitHub stays d
   const connections = page.getByRole('heading',{name:'Sign-in connections'}).locator('..');
   await expect(connections.getByRole('button',{name:'Connect',exact:true}).nth(1)).toBeDisabled();
   await connections.getByRole('button',{name:'Connect',exact:true}).first().click();
-  await expect(page).toHaveURL(/\/oauth-link-fixture$/);
+  await expect(page).toHaveURL(authorizationUrl);
   const user = await page.evaluate(() => JSON.parse(localStorage.getItem('auth_user') || '{}'));
   expect(user.role).toBe('RECRUITER');
 });

@@ -43,6 +43,15 @@ class MomoSandboxCallbackTest {
         assertThrows(CustomException.class, () -> disabled.authenticatedIpn(signedResult(0)));
     }
 
+    @Test
+    void rejectsAnIpnOriginOnLoopbackOrALocalDomain() {
+        for (String origin : new String[]{"https://localhost", "https://127.0.0.1", "https://momo.internal"}) {
+            var local = new MomoSandbox(new MockEnvironment(), true, "TESTPARTNER", "test-access",
+                    "test-secret", origin, "http://localhost:3000");
+            assertEquals(MomoSandbox.Availability.IPN_ORIGIN_INVALID, local.availability());
+        }
+    }
+
     private static ObjectNode signedResult(int code) {
         var body = new ObjectMapper().createObjectNode()
                 .put("orderType", "momo_wallet")

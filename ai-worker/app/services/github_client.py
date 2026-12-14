@@ -1,4 +1,6 @@
 import logging
+from collections import OrderedDict
+from threading import Lock
 import httpx
 from typing import Dict, Any, Optional, List
 from app.config import settings
@@ -10,9 +12,41 @@ class GitHubClient:
     Live Public GitHub REST API Client for MidCV.
     Strictly interacts with api.github.com without mock data or fabricated metrics.
     """
-    def __init__(self, api_base_url: Optional[str] = None, token: Optional[str] = None):
+    def __init__(self, api_base_url: Optional[str] = None, token: Optional[str] = None,
+                 transport: Optional[httpx.BaseTransport] = None):
         self.api_base_url = (api_base_url or settings.GITHUB_API_BASE_URL).rstrip("/")
         self.token = token if token is not None else settings.GITHUB_TOKEN
+        self.transport = transport
+        self._etag_cache: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
+        self._cache_lock = Lock()
+
+    def _get(self, client: httpx.Client, url: str, headers: Dict[str, str]) -> httpx.Response:
+        with self._cache_lock:
+            cached = self._etag_cache.get(url)
+            if cached:
+                self._etag_cache.move_to_end(url)
+        request_headers = {**headers, "If-None-Match": cached[0]} if cached else headers
+        response = client.get(url, headers=request_headers)
+        if response.status_code == 304 and cached:
+            return httpx.Response(200, content=cached[1], request=response.request)
+
+        etag = response.headers.get("ETag")
+        with self._cache_lock:
+            if response.status_code == 200 and etag and len(response.content) <= 256 * 1024:
+                self._etag_cache[url] = (etag, response.content)
+                self._etag_cache.move_to_end(url)
+                if len(self._etag_cache) > 128:
+                    self._etag_cache.popitem(last=False)
+            elif response.status_code in (200, 404):
+                self._etag_cache.pop(url, None)
+        return response
+
+    @staticmethod
+    def _rate_limited(response: httpx.Response) -> bool:
+        return response.status_code == 429 or (
+            response.status_code == 403
+            and (response.headers.get("X-RateLimit-Remaining") == "0" or "Retry-After" in response.headers)
+        )
 
     def _get_headers(self) -> Dict[str, str]:
         headers = {
@@ -34,15 +68,15 @@ class GitHubClient:
 
         # Step 1: User Profile Retrieval
         try:
-            with httpx.Client(timeout=15.0) as client:
+            with httpx.Client(timeout=15.0, transport=self.transport) as client:
                 user_url = f"{self.api_base_url}/users/{username}"
                 logger.info(f"[GitHubScan] Requesting profile: {user_url}")
-                user_res = client.get(user_url, headers=headers)
+                user_res = self._get(client, user_url, headers)
 
                 if user_res.status_code == 404:
                     logger.info(f"[GitHubScan] GitHub user not found (HTTP 404): {username}")
                     return {"username": username, "status": "NOT_FOUND", "error": "NOT_FOUND"}
-                elif user_res.status_code in [403, 429]:
+                elif self._rate_limited(user_res):
                     logger.warning(f"[GitHubScan] GitHub API rate limit exceeded (HTTP {user_res.status_code}) for user: {username}")
                     return {"username": username, "status": "RATE_LIMITED", "error": "RATE_LIMITED"}
                 elif user_res.status_code != 200:
@@ -78,9 +112,9 @@ class GitHubClient:
                 while True:
                     repos_url = f"{self.api_base_url}/users/{github_login}/repos?type=public&sort=updated&per_page={per_page}&page={page}"
                     logger.info(f"[GitHubScan] Fetching page {page} of repositories: {repos_url}")
-                    repos_res = client.get(repos_url, headers=headers)
+                    repos_res = self._get(client, repos_url, headers)
 
-                    if repos_res.status_code in [403, 429]:
+                    if self._rate_limited(repos_res):
                         logger.warning(f"[GitHubScan] Rate limit hit while fetching repositories on page {page}")
                         return {"username": github_login, "status": "RATE_LIMITED", "error": "RATE_LIMITED"}
                     elif repos_res.status_code != 200:
@@ -118,7 +152,7 @@ class GitHubClient:
 
                     # Query /repos/{owner}/{repo}/languages for real language byte counts
                     lang_url = f"{self.api_base_url}/repos/{owner_login}/{repo_name}/languages"
-                    lang_res = client.get(lang_url, headers=headers)
+                    lang_res = self._get(client, lang_url, headers)
 
                     repo_languages: List[Dict[str, Any]] = []
                     if lang_res.status_code == 200:
@@ -133,11 +167,12 @@ class GitHubClient:
                                     "percentage_ratio": float(ratio)
                                 })
                             logger.info(f"[GitHubScan] Language API repo='{repo_name}' languages={len(repo_languages)} total_bytes={total_repo_bytes}")
-                    elif lang_res.status_code in [403, 429]:
+                    elif self._rate_limited(lang_res):
                         logger.warning(f"[GitHubScan] Rate limit hit while fetching languages for repo '{repo_name}'")
                         return {"username": github_login, "status": "RATE_LIMITED", "error": "RATE_LIMITED"}
                     else:
                         logger.warning(f"[GitHubScan] Failed to fetch languages for repo '{repo_name}' (status: {lang_res.status_code})")
+                        return {"username": github_login, "status": "API_UNAVAILABLE", "error": "API_UNAVAILABLE"}
 
                     # Primary language metadata is preserved from repo metadata
                     primary_lang = repo.get("language")

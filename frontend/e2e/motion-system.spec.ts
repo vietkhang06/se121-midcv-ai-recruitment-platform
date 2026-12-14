@@ -109,6 +109,12 @@ test.describe('MidCV motion system', () => {
 
   test('FAILED upload status stops processing motion and announces the real error', async ({ page }) => {
     await page.addInitScript(candidateInitScript);
+    await page.route('**/api/v1/suspensions/my-active', route => route.fulfill({ json: { success: true, data: null } }));
+    await page.route('**/api/v1/inbox/unread', route => route.fulfill({ json: { success: true, data: { notifications: 0, messages: 0 } } }));
+    await page.route('**/api/v1/account/avatar', route => route.fulfill({ json: { success: true, data: { fullName: 'Motion Candidate', emailVerified: true } } }));
+    await page.route('**/api/v1/candidate/cvs/quota', route => route.fulfill({
+      json: { code: 'SUCCESS', data: { plan: 'STANDARD', currentCount: 0, maxLimit: 5, remainingSlots: 5, canUpload: true } },
+    }));
     await page.route('**/api/v1/candidate/cvs', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ code: 'SUCCESS', data: [] }) });
     });

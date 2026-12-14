@@ -118,7 +118,7 @@ function CVLibraryContent() {
               </h1>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {quota && (
                 <div
                   id="cv-quota-badge"
@@ -143,24 +143,18 @@ function CVLibraryContent() {
               >
                 {t('candidatePages.uploadCv', 'Tải CV Lên / Ingest Repo')}
               </button>
-              <Link
-                href={quota?.canUpload === true ? builderPath : '#'}
-                onClick={(e) => {
-                  if (quota?.canUpload !== true) {
-                    e.preventDefault();
-                    alert(isVi ? 'Bạn đã đạt giới hạn tối đa số lượng CV cho gói tài khoản này. Vui lòng xóa bớt CV cũ hoặc liên hệ nâng cấp PRO.' : 'You have reached the maximum CV quota for this account plan.');
-                  }
-                }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-semibold text-white transition shadow-xs flex items-center gap-1.5 ${
-                  quota?.canUpload !== true
-                    ? 'bg-slate-400 dark:bg-slate-600 opacity-50 cursor-not-allowed'
-                    : 'bg-[var(--primary)] hover:bg-[var(--primary)] cursor-pointer'
-                }`}
-                title={quota?.canUpload !== true ? (isVi ? 'Đã đạt giới hạn hoặc chưa kiểm tra được hạn mức CV' : 'CV limit reached or quota unavailable') : undefined}
-              >
-                <Plus className="w-4 h-4" />
-                <span>{t('candidatePages.createCv', 'Tạo Hồ Sơ Mới')}</span>
-              </Link>
+              {quota?.canUpload === true && (
+                <Link href={builderPath} className="flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[var(--primary-hover)]">
+                  <Plus aria-hidden="true" className="size-4" />
+                  {t('candidatePages.createCv', 'Tạo CV mới')}
+                </Link>
+              )}
+              {quota?.canUpload !== true && (
+                <p role="status" className="basis-full text-sm text-[var(--text-secondary)]">
+                  {quota ? (isVi ? 'Đã hết hạn mức tạo CV. Bạn vẫn có thể quản lý các CV hiện có.' : 'CV quota reached. You can still manage your existing CVs.')
+                    : (isVi ? 'Chưa xác định được hạn mức CV.' : 'CV quota unavailable.')}
+                </p>
+              )}
             </div>
           </div>
         </Reveal>
@@ -197,7 +191,7 @@ function CVLibraryContent() {
             onPrimaryCtaClick={loadCVs}
           />
         ) : cvList.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {cvList.map((cv, idx) => {
               const isConfirmed = cv.status?.toUpperCase() === 'CONFIRMED';
               const statusCardStyle = isConfirmed
@@ -213,7 +207,7 @@ function CVLibraryContent() {
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-semibold text-[var(--heading)] dark:text-white text-sm truncate max-w-[220px]" title={cv.title}>
+                        <h3 className="font-semibold text-[var(--heading)] dark:text-white text-sm line-clamp-2 wrap-anywhere" title={cv.title}>
                           {cv.title}
                         </h3>
                         <div className="flex items-center gap-2 mt-1">
@@ -256,7 +250,7 @@ function CVLibraryContent() {
                   </div>
 
                   {/* Card Actions Footer */}
-                  <div className="pt-5 mt-4 border-t border-slate-100 dark:border-[var(--border)] flex items-center justify-between gap-2">
+                  <div className="pt-5 mt-4 border-t border-slate-100 dark:border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
                     <button
                       onClick={() => setSelectedCvForReview(cv)}
                       title={isVi ? 'Rà soát và chỉnh sửa CV' : 'Review and edit CV'}
@@ -297,15 +291,11 @@ function CVLibraryContent() {
 
             {/* Upload New / Ingest Repo Card (Dashed) */}
             <Reveal delay={staggerDelay(cvList.length)} className="h-full">
-              <div
-                onClick={() => {
-                  if (quota?.canUpload !== true) {
-                    alert(isVi ? 'Bạn đã đạt giới hạn tối đa số lượng CV cho gói tài khoản này.' : 'You have reached the maximum CV quota for your account.');
-                    return;
-                  }
-                  setIsUploadModalOpen(true);
-                }}
-                className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center transition min-h-[220px] h-full space-y-3 ${
+              <button
+                type="button"
+                disabled={quota?.canUpload !== true}
+                onClick={() => setIsUploadModalOpen(true)}
+                className={`border-2 border-dashed rounded-xl p-8 flex w-full flex-col items-center justify-center text-center transition min-h-[220px] h-full space-y-3 ${
                   quota?.canUpload !== true
                     ? 'border-slate-200 dark:border-[var(--border)] opacity-50 cursor-not-allowed bg-slate-50/20 dark:bg-[var(--surface)]/20'
                     : 'border-slate-200 dark:border-[var(--border)] hover:border-[var(--border)] cursor-pointer hover:bg-slate-50/50 dark:hover:bg-[var(--surface)]/50'
@@ -320,7 +310,7 @@ function CVLibraryContent() {
                     {isVi ? 'Kéo thả PDF, DOCX hoặc trích xuất từ repository' : 'Drag & drop PDF, DOCX or extract from repository'}
                   </p>
                 </div>
-              </div>
+              </button>
             </Reveal>
           </div>
         ) : (
@@ -329,10 +319,10 @@ function CVLibraryContent() {
             icon={<FolderOpen className="w-8 h-8 text-[var(--primary)]" />}
             title={t('emptyStates.cvs.emptyTitle', 'Bạn chưa có CV nào')}
             description={t('emptyStates.cvs.emptyDesc', 'Tạo hồ sơ CV có cấu trúc hoặc tải lên bản CV để hệ thống trích xuất năng lực và kích hoạt đối sánh AI.')}
-            primaryCtaText={t('emptyStates.cvs.createCvCta', 'Tạo CV Mới')}
-            primaryCtaHref={builderPath}
-            secondaryCtaText={t('emptyStates.cvs.uploadCvCta', 'Tải CV Lên')}
-            onSecondaryCtaClick={() => { if (quota?.canUpload === true) setIsUploadModalOpen(true); }}
+            primaryCtaText={quota?.canUpload === true ? t('emptyStates.cvs.createCvCta', 'Tạo CV Mới') : undefined}
+            primaryCtaHref={quota?.canUpload === true ? builderPath : undefined}
+            secondaryCtaText={quota?.canUpload === true ? t('emptyStates.cvs.uploadCvCta', 'Tải CV Lên') : undefined}
+            onSecondaryCtaClick={quota?.canUpload === true ? () => setIsUploadModalOpen(true) : undefined}
           />
         )}
 
@@ -427,7 +417,7 @@ function CVLibraryContent() {
                         : 'bg-slate-50 dark:bg-[var(--surface)] border-slate-200 dark:border-[var(--border)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="px-2 py-0.5 rounded text-xs font-sans font-bold bg-[var(--primary)] text-white">
                           v{ver.versionNumber}.0

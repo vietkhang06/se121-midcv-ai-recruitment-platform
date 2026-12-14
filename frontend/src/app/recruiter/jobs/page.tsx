@@ -361,7 +361,7 @@ export default function RecruiterJobsListPage() {
                           )}
                           <span className="inline-flex items-center gap-1.5">
                             <DollarSign className="w-3.5 h-3.5" />
-                            {formatSalary(job.salaryMin, job.salaryMax, job.salaryRange, locale, job.salaryNegotiable, job.salaryCurrency)}
+                            {formatSalary(job.salaryMin, job.salaryMax, job.salaryRange, locale, job.salaryNegotiable, job.salaryCurrency, job.salaryPeriod, job.salaryBasis, job.salaryMode)}
                           </span>
                         </div>
                       </div>

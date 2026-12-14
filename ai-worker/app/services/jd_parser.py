@@ -47,6 +47,34 @@ _REQUIRED_INLINE_RE = re.compile(
 )
 
 
+_REQUIREMENT_CLAUSE_RE = re.compile(r"(?:(?<=\.)\s+|[;\n])")
+
+
+def _mandatory_catalog_skills(source: str) -> set[str]:
+    """Nhận diện dấu hiệu bỏ sót trong các mệnh đề bắt buộc có thể đối chiếu."""
+    skills = set()
+    section_required = False
+    for clause in _REQUIREMENT_CLAUSE_RE.split(source):
+        label, colon, content = clause.partition(":")
+        if _PREFERRED_HEADING_RE.fullmatch(label if colon else clause):
+            section_required = False
+            continue
+        if _REQUIRED_HEADING_RE.fullmatch(label if colon else clause):
+            section_required = True
+            clause = content
+        elif colon:
+            section_required = False
+        if not (section_required or _REQUIRED_INLINE_RE.search(clause)):
+            continue
+        if (_HARD_NEGATION_RE.search(clause) or _PREFERRED_INLINE_RE.search(clause)
+                or _AMBIGUOUS_INLINE_RE.search(clause) or re.search(r"\b(?:or|hoặc)\b", clause, re.IGNORECASE)):
+            continue
+        for term in (*ALIAS_MAP, "Java", "Python", "Spring Boot", "React"):
+            if re.search(_skill_boundary_pattern(term), clause.rstrip("."), re.IGNORECASE):
+                skills.add(normalize_skill_name(term).casefold())
+    return skills
+
+
 def _skill_boundary_pattern(term: str) -> str:
     return r"(?<![\w+#.])" + re.escape(term.strip()) + r"(?![\w+#.])"
 
@@ -130,6 +158,8 @@ def _resolve_priority(
 
     if requested_type == "REQUIRED" and _AMBIGUOUS_INLINE_RE.search(local_context) and not has_explicit_required:
         return "PREFERRED"
+    if has_explicit_required and not _AMBIGUOUS_INLINE_RE.search(local_context):
+        return "REQUIRED"
 
     if requested_type not in ("REQUIRED", "PREFERRED"):
         return "PREFERRED"
@@ -265,6 +295,7 @@ Return null or empty lists for absent facts. Do not assign candidate scores."""
         # Never let the same supported quote/skill become both an optional and mandatory gate.
         required_quotes = {e.snippet for e in required}
         required_skills = {e.normalized_name.casefold() for e in required}
+        missing_mandatory = _mandatory_catalog_skills(source) - required_skills
         preferred = [
             e for e in preferred
             if e.snippet not in required_quotes and e.normalized_name.casefold() not in required_skills
@@ -280,5 +311,6 @@ Return null or empty lists for absent facts. Do not assign candidate scores."""
             title=request.title, industry=request.industry, seniority=seniority,
             responsibilities=responsibilities, required_skills=required, preferred_skills=preferred,
             education_requirement=education, certifications_required=certificates,
-            spoken_languages=languages, status="SUCCESS",
+            spoken_languages=languages, status="PARTIAL" if missing_mandatory else "SUCCESS",
+            error_message="Còn kỹ năng bắt buộc cần đối chiếu với JD gốc." if missing_mandatory else None,
         )

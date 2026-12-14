@@ -19,6 +19,6 @@ for (const path of ['/login','/jobseekers/login','/employers/login']) {
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
     await dialog.getByRole('button',{name:'Close authentication dialog'}).click();
-    await expect(page).toHaveURL('http://localhost:3000/');
+    await expect(page).toHaveURL('/');
   });
 }

@@ -766,3 +766,13 @@ h1, h2, h3, .font-editorial {
 .midcv-richtext ul { list-style: disc; }
 .midcv-richtext ol { list-style: decimal; }
 .midcv-richtext p + p { margin-top: 0.5em; }
+
+.midcv-search-field:has(> input:focus, > select:focus) {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 1px;
+}
+.midcv-search-field > :is(input, select):focus {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--input-border);
+}

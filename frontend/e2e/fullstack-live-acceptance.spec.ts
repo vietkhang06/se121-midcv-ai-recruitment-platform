@@ -17,8 +17,8 @@ type Session = {
   user: { id: string; email: string; fullName: string; role: FrontendRole; emailVerified: boolean };
 };
 
-const apiBase = (process.env.MIDCV_E2E_API_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
-const webBase = process.env.MIDCV_E2E_WEB_URL || 'http://localhost:3000';
+const apiBase = (process.env.MIDCV_E2E_API_URL ?? '').replace(/\/$/, '');
+const webBase = (process.env.MIDCV_E2E_WEB_URL ?? '').replace(/\/$/, '');
 
 function credentials(prefix: string, apiRole: ApiRole, frontendRole: FrontendRole, landingPath: string): Credentials | null {
   const email = process.env[`${prefix}_EMAIL`]?.trim();
@@ -33,6 +33,7 @@ const admin = credentials('MIDCV_E2E_ADMIN', 'ADMIN', 'ADMIN', '/admin');
 const roleMatrixReady = Boolean(candidate && hrA && admin);
 
 async function login(request: APIRequestContext, value: Credentials): Promise<Session> {
+  if (!apiBase || !webBase) throw new Error('Cần MIDCV_E2E_API_URL và MIDCV_E2E_WEB_URL của môi trường thử.');
   const response = await request.post(`${apiBase}/api/v1/auth/login`, {
     data: { email: value.email, password: value.password },
     timeout: 20_000,

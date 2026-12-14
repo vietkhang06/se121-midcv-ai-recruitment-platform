@@ -98,7 +98,10 @@ public class InboxService {
     var a =
         rows(
                 "SELECT"
-                    + " u.id,u.email,u.email_verified,u.role,u.account_plan,COALESCE(cp.full_name,rp.full_name,u.email)"
+                    + " u.id,u.email,u.email_verified,u.role,"
+                    + " CASE WHEN u.role='CANDIDATE' AND u.candidate_pro_until IS NOT NULL AND u.candidate_pro_until <= now()"
+                    + " THEN 'STANDARD' ELSE u.account_plan END AS account_plan,"
+                    + " COALESCE(cp.full_name,rp.full_name,u.email)"
                     + " full_name FROM users u LEFT JOIN candidate_profiles cp ON cp.user_id=u.id"
                     + " LEFT JOIN recruiter_profiles rp ON rp.user_id=u.id WHERE u.id=?",
                 u.getId())

@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * Verifies contract integrity, health check with configured provider embedding, and document extraction.
  */
 public class RealAiWorkerLiveIntegrationTest {
+    static final String LIVE_WORKER_URL = System.getenv().getOrDefault(
+            "MIDCV_LIVE_WORKER_URL", "http://127.0.0.1:8000/internal/ai");
 
     private AiWorkerClient aiWorkerClient;
 
@@ -21,14 +23,16 @@ public class RealAiWorkerLiveIntegrationTest {
     void setUp() {
         org.junit.jupiter.api.Assumptions.assumeTrue(
                 isAiWorkerReachable(),
-                "FastAPI AI Worker (http://127.0.0.1:8000) is not reachable; skipping live contract test"
+                "Không kết nối được AI Worker đã cấu hình cho ca hợp đồng live"
         );
-        aiWorkerClient = new AiWorkerClient("http://127.0.0.1:8000/internal/ai");
+        aiWorkerClient = new AiWorkerClient(LIVE_WORKER_URL);
     }
 
-    private static boolean isAiWorkerReachable() {
+    static boolean isAiWorkerReachable() {
         try (java.net.Socket socket = new java.net.Socket()) {
-            socket.connect(new java.net.InetSocketAddress("127.0.0.1", 8000), 500);
+            java.net.URI target = java.net.URI.create(LIVE_WORKER_URL);
+            int port = target.getPort() >= 0 ? target.getPort() : ("https".equals(target.getScheme()) ? 443 : 80);
+            socket.connect(new java.net.InetSocketAddress(target.getHost(), port), 500);
             return true;
         } catch (Exception e) {
             return false;

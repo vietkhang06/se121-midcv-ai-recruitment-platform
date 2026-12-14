@@ -4,7 +4,7 @@ import { Bookmark } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { inbox, failure } from "@/lib/inbox";
-export function SaveJobButton({ jobId }: { jobId: string }) {
+export function SaveJobButton({ jobId, compact = false }: { jobId: string; compact?: boolean }) {
   const { user } = useAuth();
   const { locale } = useLanguage();
   const vi = locale === "vi";
@@ -44,10 +44,12 @@ export function SaveJobButton({ jobId }: { jobId: string }) {
     }
   }
   return (
-    <div>
+    <div className={compact ? "relative z-10 shrink-0" : undefined}>
       <button
         type="button"
-        className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+        aria-pressed={saved}
+        aria-label={saved ? (vi ? "Bỏ lưu việc làm" : "Unsave job") : (vi ? "Lưu việc làm" : "Save job")}
+        className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border ${compact ? "p-2.5" : "px-4 py-2.5"} text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
           saved
             ? "border-[var(--primary)] bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300"
             : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)]"
@@ -56,7 +58,7 @@ export function SaveJobButton({ jobId }: { jobId: string }) {
         onClick={() => void toggle()}
       >
         <Bookmark size={16} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
-        <span>
+        <span className={compact ? "sr-only" : undefined}>
           {saved
             ? vi
               ? "Đã lưu việc làm"
@@ -66,7 +68,7 @@ export function SaveJobButton({ jobId }: { jobId: string }) {
               : "Save job"}
         </span>
       </button>
-      {error && <p role="alert" className="mt-1.5 text-xs text-[var(--danger)]">{error}</p>}
+      {error && <p role="alert" className={compact ? "absolute right-0 top-full mt-1 w-40 rounded border bg-[var(--surface)] p-2 text-xs text-[var(--danger)]" : "mt-1.5 text-xs text-[var(--danger)]"}>{error}</p>}
     </div>
   );
 }

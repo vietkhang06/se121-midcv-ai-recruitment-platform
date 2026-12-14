@@ -5,7 +5,7 @@ import httpx
 from app.services.github_client import GitHubClient
 
 
-def test_github_public_activity_uses_nonarchived_nonfork_pushes(monkeypatch):
+def test_github_public_activity_uses_nonarchived_nonfork_pushes():
     requested = []
 
     def respond(request):
@@ -31,14 +31,8 @@ def test_github_public_activity_uses_nonarchived_nonfork_pushes(monkeypatch):
             return httpx.Response(200, json={"Java": 400})
         return httpx.Response(404)
 
-    transport = httpx.MockTransport(respond)
-    original_client = httpx.Client
-
-    def fake_client(*args, **kwargs):
-        return original_client(*args, transport=transport, **kwargs)
-
-    monkeypatch.setattr("app.services.github_client.httpx.Client", fake_client)
-    result = GitHubClient(api_base_url="https://api.github.com", token="").fetch_user_repositories("verified-dev")
+    client = GitHubClient(api_base_url="https://api.github.com", token="", transport=httpx.MockTransport(respond))
+    result = client.fetch_user_repositories("verified-dev")
 
     assert result["status"] == "SYNCED"
     assert result["latest_activity_at"] == "2026-04-02T00:00:00Z"

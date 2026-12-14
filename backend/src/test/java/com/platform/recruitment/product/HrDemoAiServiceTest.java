@@ -73,4 +73,23 @@ class HrDemoAiServiceTest {
     assertFalse(access.hasProFeatures(ghn));
     assertFalse(access.isDevelopmentOverride(ghn));
   }
+  @Test
+  void replayingDemoSetupAfterSpendingDoesNotRefillTheWallet() {
+    JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    UUID actor = UUID.randomUUID();
+    when(jdbc.queryForList(contains("FROM recruiter_profiles"), eq(UUID.class),
+        eq(DEMO_COMPANY_ID), anyString())).thenReturn(List.of(actor));
+    when(jdbc.queryForObject(contains("SELECT credits FROM recruiter_wallets"), eq(Integer.class),
+        eq(DEMO_COMPANY_ID))).thenReturn(20);
+    var dev = new MockEnvironment();
+    dev.setActiveProfiles("dev");
+    var demo = new HrDemoAiService(
+        jdbc, dev, true, DEMO_COMPANY_ID.toString(), "hr.fptsoftware@example.test", 100, "MID_MAX");
+
+    demo.ensureDemoSetup();
+
+    verify(jdbc).update(contains("INSERT INTO recruiter_credit_transactions"),
+        any(UUID.class), eq(DEMO_COMPANY_ID), eq(actor), eq(80), eq(20), eq(100), anyString());
+    verify(jdbc, never()).update(contains("UPDATE recruiter_wallets SET credits"), anyInt(), any(UUID.class));
+  }
 }

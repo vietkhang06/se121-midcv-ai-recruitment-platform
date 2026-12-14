@@ -3,6 +3,12 @@ import { test, expect } from '@playwright/test';
 test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
 
   test('Cross-Browser Real Backend Verification: Browser B sees data created by Browser A in PostgreSQL', async ({ browser }) => {
+    const configuredApi = process.env.MIDCV_E2E_API_URL;
+    if (!configuredApi) throw new Error('Cần MIDCV_E2E_API_URL trỏ đến Backend dùng cơ sở dữ liệu thử.');
+    const api = new URL(configuredApi);
+    if (!['localhost', '127.0.0.1'].includes(api.hostname)) {
+      throw new Error('Ca này chỉ ghi dữ liệu vào Backend thử trên máy local.');
+    }
     // 1. Browser Context A (Simulating Browser A)
     const contextA = await browser.newContext();
     const pageA = await contextA.newPage();
@@ -13,7 +19,7 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
     const password = 'SecurePassword123!';
 
     // Register candidate via real backend API
-    const regRes = await pageA.request.post('http://localhost:8080/api/v1/auth/register/candidate', {
+    const regRes = await pageA.request.post(new URL('/api/v1/auth/register/candidate', api).href, {
       data: {
         email: candidateEmail,
         password: password,
@@ -28,19 +34,19 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
     const verificationToken = regJson.data.devVerificationToken;
 
     // Verify email
-    const verifyRes = await pageA.request.post('http://localhost:8080/api/v1/auth/verify-email', {
+    const verifyRes = await pageA.request.post(new URL('/api/v1/auth/verify-email', api).href, {
       data: { token: verificationToken }
     });
     expect(verifyRes.status()).toBe(200);
 
     // Login on real backend
-    const loginRes = await pageA.request.post('http://localhost:8080/api/v1/auth/login', {
+    const loginRes = await pageA.request.post(new URL('/api/v1/auth/login', api).href, {
       data: { email: candidateEmail, password: password }
     });
     expect(loginRes.status()).toBe(200);
     const loginData = await loginRes.json();
     const token = loginData.data.accessToken;
-    const user = loginData.data.user;
+    const user = { id: loginData.data.userId, email: candidateEmail, role: loginData.data.role };
 
     // In Browser A: Initialize local session and create CV
     await pageA.addInitScript(({ token, user }) => {
@@ -51,7 +57,7 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
     }, { token, user });
 
     // Create CV via real API
-    const cvRes = await pageA.request.post('http://localhost:8080/api/v1/candidate/cvs', {
+    const cvRes = await pageA.request.post(new URL('/api/v1/candidate/cvs', api).href, {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         title: `Playwright CV Real DB ${timestamp}`,
@@ -62,8 +68,6 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
       }
     });
     expect(cvRes.status()).toBe(201);
-    const cvJson = await cvRes.json();
-    const createdCvId = cvJson.data.id;
 
     // Navigate Browser A to Candidate CVs page
     await pageA.goto('/candidate/cvs');

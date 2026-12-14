@@ -1,8 +1,18 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+const roleFixtureToken = `fixture.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url')}.fixture`;
+
+async function isolateRoleFixture(page: Page) {
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    expect(path.startsWith('/api/v1/admin/')).toBe(false);
+    await route.fulfill({ json: { success: true, data: [] } });
+  });
+}
 
 test.describe('Admin Moderation & Verification Real Workflow Suite', () => {
 
-  const setupAdminSession = () => {
+  const setupAdminSession = (token = 'jwt-test-token-admin') => {
     window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
     window.localStorage.setItem('midcv_lang', 'vi');
     window.localStorage.setItem('auth_user', JSON.stringify({
@@ -12,10 +22,10 @@ test.describe('Admin Moderation & Verification Real Workflow Suite', () => {
       role: 'ADMIN',
       emailVerified: true
     }));
-    window.localStorage.setItem('auth_token', 'jwt-test-token-admin');
+    window.localStorage.setItem('auth_token', token);
   };
 
-  const setupCandidateSession = () => {
+  const setupCandidateSession = (token: string) => {
     window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
     window.localStorage.setItem('midcv_lang', 'vi');
     window.localStorage.setItem('auth_user', JSON.stringify({
@@ -25,10 +35,10 @@ test.describe('Admin Moderation & Verification Real Workflow Suite', () => {
       role: 'CANDIDATE',
       emailVerified: true
     }));
-    window.localStorage.setItem('auth_token', 'jwt-test-token-cand');
+    window.localStorage.setItem('auth_token', token);
   };
 
-  const setupRecruiterSession = () => {
+  const setupRecruiterSession = (token: string) => {
     window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
     window.localStorage.setItem('midcv_lang', 'vi');
     window.localStorage.setItem('auth_user', JSON.stringify({
@@ -38,11 +48,12 @@ test.describe('Admin Moderation & Verification Real Workflow Suite', () => {
       role: 'RECRUITER',
       emailVerified: true
     }));
-    window.localStorage.setItem('auth_token', 'jwt-test-token-rec');
+    window.localStorage.setItem('auth_token', token);
   };
 
   test('01: Candidate cannot access Admin routes (403 RoleGuard)', async ({ page }) => {
-    await page.addInitScript(setupCandidateSession);
+    await isolateRoleFixture(page);
+    await page.addInitScript(setupCandidateSession, roleFixtureToken);
     await page.goto('/admin');
     await expect(page.locator('#role-guard-forbidden')).toBeVisible();
     await expect(page.locator('#role-guard-forbidden')).toContainText('CANDIDATE');
@@ -58,7 +69,8 @@ test.describe('Admin Moderation & Verification Real Workflow Suite', () => {
   });
 
   test('02: Recruiter cannot access Admin routes (403 RoleGuard)', async ({ page }) => {
-    await page.addInitScript(setupRecruiterSession);
+    await isolateRoleFixture(page);
+    await page.addInitScript(setupRecruiterSession, roleFixtureToken);
     await page.goto('/admin');
     await expect(page.locator('#role-guard-forbidden')).toBeVisible();
     await expect(page.locator('#role-guard-forbidden')).toContainText('RECRUITER');
@@ -71,7 +83,8 @@ test.describe('Admin Moderation & Verification Real Workflow Suite', () => {
   });
 
   test('03: Admin navigation bar contains all required moderation modules', async ({ page }) => {
-    await page.addInitScript(setupAdminSession);
+    await page.route('**/api/v1/**', route => route.fulfill({json: {success: true, data: {}}}));
+    await page.addInitScript(setupAdminSession, roleFixtureToken);
     await page.goto('/admin');
 
     await expect(page.locator('a[href="/admin"]').first()).toBeVisible();

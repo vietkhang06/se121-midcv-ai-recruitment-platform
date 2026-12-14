@@ -398,23 +398,27 @@ OUTPUT JSON SCHEMA:
 
         # 8. Grounded Work Experiences
         experiences: List[ExtractedExperience] = []
-        raw_exps = raw_json.get("experiences", [])
+        raw_exps = raw_json.get("experiences") or []
         for exp in raw_exps:
-            c_name = exp.get("company_name", "").strip()
-            pos = exp.get("position", "").strip()
+            if not isinstance(exp, dict):
+                continue
+            company = exp.get("company_name")
+            position = exp.get("position")
+            c_name = company.strip() if isinstance(company, str) else ""
+            pos = position.strip() if isinstance(position, str) else ""
 
             c_snip, c_loc = self._find_verbatim_evidence(c_name, raw_text, pages) if c_name else (None, {})
             p_snip, p_loc = self._find_verbatim_evidence(pos, raw_text, pages) if pos else (None, {})
 
             if c_snip or p_snip:
-                techs = [t for t in exp.get("technologies", []) if t.lower() in lower_text]
+                techs = [t for t in (exp.get("technologies") or []) if isinstance(t, str) and t.lower() in lower_text]
                 experiences.append(ExtractedExperience(
                     company_name=c_name,
                     position=pos,
                     start_date=exp.get("start_date"),
                     end_date=exp.get("end_date"),
                     is_current=bool(exp.get("is_current", False)),
-                    description=exp.get("description", ""),
+                    description=exp.get("description") or "",
                     technologies=techs
                 ))
 

@@ -30,9 +30,16 @@ export default function RecruiterProfilePage() {
   useEffect(() => {
     let active = true;
     const query = new URLSearchParams(window.location.search);
-    if (query.has('linkError')) setLinkError(vi ? 'Liên kết chưa hoàn tất. Hãy thử lại; danh tính có thể đã thuộc tài khoản khác.' : 'Linking failed. Retry; this identity may belong to another account.');
-    void fetchOAuthConnections().then(value => { if (active) setConnections(value); })
-      .catch(e => { if (active) setLinkError(e instanceof Error ? e.message : 'Could not load connections.'); });
+    const callbackMessage = query.has('linkError')
+      ? (vi ? 'Liên kết chưa hoàn tất. Hãy thử lại; danh tính có thể đã thuộc tài khoản khác.' : 'Linking failed. Retry; this identity may belong to another account.')
+      : '';
+    void fetchOAuthConnections().then(value => {
+      if (!active) return;
+      setConnections(value);
+      if (callbackMessage) setLinkError(callbackMessage);
+    }).catch(e => {
+      if (active) setLinkError(callbackMessage || (e instanceof Error ? e.message : 'Could not load connections.'));
+    });
     return () => { active = false; };
   }, [attempt, vi]);
 

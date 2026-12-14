@@ -252,6 +252,7 @@ export function AccountTools() {
               </div>
               {user.role === "CANDIDATE" ? (
                 <>
+                  {link("/candidate", vi ? "Trang ứng viên" : "Candidate dashboard")}
                   <details open>
                     <summary>{vi ? "Quản lý tìm việc" : "Job search"}</summary>
                     {link(

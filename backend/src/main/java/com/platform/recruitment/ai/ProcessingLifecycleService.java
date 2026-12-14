@@ -2,6 +2,8 @@ package com.platform.recruitment.ai;
 
 import com.platform.recruitment.candidate.CandidateProfile;
 import com.platform.recruitment.candidate.CandidateProfileRepository;
+import com.platform.recruitment.common.CustomException;
+import com.platform.recruitment.common.ErrorCode;
 import com.platform.recruitment.common.ResourceNotFoundException;
 import com.platform.recruitment.cv.CV;
 import com.platform.recruitment.cv.CVRepository;
@@ -83,6 +85,10 @@ public class ProcessingLifecycleService {
         }
         log.info("Processing JD extraction lifecycle for job_id: {}", jobId);
         Map<String, Object> result = aiWorkerClient.extractJd(jobId, job.getTitle(), job.getIndustry(), job.getDescription());
+        if ("PARTIAL".equals(result.get("status"))) {
+            throw new CustomException(ErrorCode.VALIDATION_ERROR,
+                    "JD còn kỹ năng bắt buộc cần đối chiếu. Các yêu cầu hiện tại được giữ nguyên.");
+        }
 
         // Idempotency: Clear existing draft requirements before persisting extracted requirements
         jobRequirementRepository.deleteAll(jobRequirementRepository.findByJobId(jobId));
@@ -211,6 +217,18 @@ public class ProcessingLifecycleService {
                         .username((String) result.getOrDefault("username", "candidate"))
                         .githubUrl(candidate.getGithubUrl())
                         .build());
+
+        String requestedLogin = githubLogin(candidate.getGithubUrl());
+        if (profile.getId() != null && "SYNCED".equals(profile.getStatus())
+                && !requestedLogin.isEmpty()
+                && requestedLogin.equalsIgnoreCase(profile.getUsername())
+                && requestedLogin.equalsIgnoreCase(githubLogin(profile.getGithubUrl()))
+                && ("UNAVAILABLE".equals(statusStr) || "API_UNAVAILABLE".equals(statusStr)
+                    || "RATE_LIMITED".equals(statusStr) || "PARTIAL".equals(statusStr))) {
+            // Report the failed attempt independently of the last verified snapshot.
+            throw new CustomException(ErrorCode.SERVICE_UNAVAILABLE,
+                    "Đồng bộ GitHub chưa hoàn tất. Bằng chứng đã xác minh trước đó vẫn được giữ.");
+        }
 
         String observedUsername = (String) result.getOrDefault("username", "unknown");
         profile.setUsername(observedUsername);

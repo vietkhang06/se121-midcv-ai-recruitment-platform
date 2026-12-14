@@ -34,13 +34,15 @@ public class BillingService {
     private final CompanyService companies;
     private final MomoSandbox momo;
     private final TransactionTemplate reconciliation;
+    private final BillingCompanyPermissions companyPermissions;
 
     public BillingService(JdbcTemplate db, CompanyService companies, MomoSandbox momo,
-                          PlatformTransactionManager transactions) {
+                          PlatformTransactionManager transactions, BillingCompanyPermissions companyPermissions) {
         this.db = db;
         this.companies = companies;
         this.momo = momo;
         this.reconciliation = new TransactionTemplate(transactions);
+        this.companyPermissions = companyPermissions;
     }
 
     public record Plan(String code, String name, int amountVnd, int durationDays, List<String> benefits) {}
@@ -70,7 +72,14 @@ public class BillingService {
                            recruiter_pro_until AS expires_at
                     FROM companies WHERE id=?
                     """, scope.id());
+        boolean canManageBilling = candidate || companyPermissions.mayPurchase(company.getId(), user.getId());
+        var eligibility = candidate ? Map.of("allowed", true)
+                : Map.of("allowed", company.isOperational() && "VERIFIED".equals(company.getVerificationStatus().name()) && canManageBilling,
+                         "requiresBillingAssignment", !canManageBilling,
+                         "verificationStatus", company.getVerificationStatus().name(),
+                         "operationalStatus", company.getOperationalStatus().name());
         return Map.of("sandbox", momo.available(), "sandboxStatus", momo.availability().name(), "userId", user.getId(), "current", current,
+                "purchaseEligibility", eligibility,
                 "plans", candidate ? List.of(CANDIDATE_STANDARD, CANDIDATE_PRO) : List.of(RECRUITER_STANDARD, RECRUITER_PRO),
                 "orders", db.queryForList("SELECT * FROM billing_plan_orders WHERE " + scope.where()
                         + " ORDER BY (provider='MOMO_SANDBOX' AND state IN ('PENDING_PAYMENT','PAID')) DESC,"
@@ -89,6 +98,7 @@ public class BillingService {
             if ("PRO".equals(row.get("account_plan")) && row.get("candidate_pro_until") == null)
                 throw invalid("Tài khoản đã có PRO không giới hạn thời gian.");
         } else {
+            companyPermissions.lockCompany(company.getId());
             checkEligibleCompany(company.getId(), user.getId(), false);
         }
         var prior = db.queryForList("SELECT * FROM billing_plan_orders WHERE id=? AND user_id=? AND " + scope.where(),
@@ -97,6 +107,8 @@ public class BillingService {
             requireMomoOrder(prior.getFirst());
             return safeOrder(prior.getFirst());
         }
+
+        if (company != null) companyPermissions.requirePurchase(company.getId(), user.getId());
 
         int inserted = db.update("""
             INSERT INTO billing_plan_orders(id,user_id,company_id,plan_code,amount_vnd,duration_days,state,provider,provider_partner_code)
@@ -127,11 +139,16 @@ public class BillingService {
 
     // Reserve the order in checkout() before making the external HTTP request.
     // Using the same order/request ID lets MoMo deduplicate retries after a timeout.
+    @Transactional
     public Map<String, Object> startPayment(User user, UUID id) {
         requireSandbox();
+        Company company = company(user);
+        if (company != null) companyPermissions.lockCompany(company.getId());
         var row = ownOrder(user, id, false);
         requirePartner(row);
+        if (row.get("company_id") instanceof UUID companyId) checkEligibleCompany(companyId, user.getId(), false);
         if ("PENDING_PAYMENT".equals(state(row)) && row.get("pay_url") == null) {
+            if (company != null) companyPermissions.requirePurchase(company.getId(), user.getId());
             var session = momo.create(id, ((Number) row.get("amount_vnd")).intValue(), row.get("company_id") != null);
             if (session.resultCode() == 98) {
                 db.update("""

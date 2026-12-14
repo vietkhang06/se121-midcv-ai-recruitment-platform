@@ -30,7 +30,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -167,42 +167,38 @@ public class CandidateCvUploadQuotaIntegrationTest {
     }
 
     @Test
-    @DisplayName("REQ: STANDARD Plan allows up to 3 CVs; 4th upload attempt is rejected with CV_QUOTA_EXCEEDED")
-    void testStandardPlanQuotaEnforcement_0to3Succeed_4thFails() {
+    @DisplayName("REQ: STANDARD Plan allows up to 5 CVs; 6th upload attempt is rejected with CV_QUOTA_EXCEEDED")
+    void testStandardPlanQuotaEnforcement_0to5Succeed_6thFails() {
         User user = createCandidateUser("std-quota", AccountPlan.STANDARD);
         CandidateProfile profile = candidateProfileRepository.findByUserId(user.getId()).orElseThrow();
 
-        // 1st upload -> 0 to 1
-        CVUploadAsyncResponse res1 = cvService.uploadCVAsync(user, createMockPdf("cv1.pdf", "Candidate CV 1"), "CV 1", "Technology", true);
-        assertNotNull(res1);
-        assertEquals(1, cvRepository.countActiveByCandidateId(profile.getId()));
+        for (int i = 1; i <= 5; i++) {
+            CVUploadAsyncResponse res = cvService.uploadCVAsync(
+                    user,
+                    createMockPdf("cv" + i + ".pdf", "Candidate CV " + i),
+                    "CV " + i,
+                    "Technology",
+                    i == 1);
+            assertNotNull(res);
+            assertEquals(i, cvRepository.countActiveByCandidateId(profile.getId()));
+        }
 
-        // 2nd upload -> 1 to 2
-        CVUploadAsyncResponse res2 = cvService.uploadCVAsync(user, createMockPdf("cv2.pdf", "Candidate CV 2"), "CV 2", "Technology", false);
-        assertNotNull(res2);
-        assertEquals(2, cvRepository.countActiveByCandidateId(profile.getId()));
-
-        // 3rd upload -> 2 to 3
-        CVUploadAsyncResponse res3 = cvService.uploadCVAsync(user, createMockPdf("cv3.pdf", "Candidate CV 3"), "CV 3", "Technology", false);
-        assertNotNull(res3);
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
-
-        // 4th upload -> quota exceeded (3 >= 3)
+        // 6th upload -> quota exceeded (5 >= 5)
         CustomException ex = assertThrows(CustomException.class, () -> {
-            cvService.uploadCVAsync(user, createMockPdf("cv4.pdf", "Candidate CV 4"), "CV 4", "Technology", false);
+            cvService.uploadCVAsync(user, createMockPdf("cv6.pdf", "Candidate CV 6"), "CV 6", "Technology", false);
         });
         assertEquals(ErrorCode.CV_QUOTA_EXCEEDED, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("STANDARD"));
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
     }
 
     @Test
-    @DisplayName("REQ: PRO Plan allows up to 5 CVs; 6th upload attempt is rejected with CV_QUOTA_EXCEEDED")
-    void testProPlanQuotaEnforcement_0to5Succeed_6thFails() {
+    @DisplayName("REQ: PRO Plan allows up to 10 CVs; 11th upload attempt is rejected with CV_QUOTA_EXCEEDED")
+    void testProPlanQuotaEnforcement_0to10Succeed_11thFails() {
         User user = createCandidateUser("pro-quota", AccountPlan.PRO);
         CandidateProfile profile = candidateProfileRepository.findByUserId(user.getId()).orElseThrow();
 
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= 10; i++) {
             CVUploadAsyncResponse res = cvService.uploadCVAsync(
                     user,
                     createMockPdf("pro_cv" + i + ".pdf", "Candidate Pro CV " + i),
@@ -212,20 +208,20 @@ public class CandidateCvUploadQuotaIntegrationTest {
             );
             assertNotNull(res);
         }
-        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(10, cvRepository.countActiveByCandidateId(profile.getId()));
 
-        // 6th upload -> rejected
+        // 11th upload -> rejected
         CustomException ex = assertThrows(CustomException.class, () -> {
-            cvService.uploadCVAsync(user, createMockPdf("pro_cv6.pdf", "Candidate Pro CV 6"), "Pro CV 6", "Technology", false);
+            cvService.uploadCVAsync(user, createMockPdf("pro_cv11.pdf", "Candidate Pro CV 11"), "Pro CV 11", "Technology", false);
         });
         assertEquals(ErrorCode.CV_QUOTA_EXCEEDED, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("PRO"));
-        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(10, cvRepository.countActiveByCandidateId(profile.getId()));
     }
 
     @Test
-    @DisplayName("REQ: Default unassigned plan safely defaults to STANDARD (limit 3)")
-    void testDefaultPlanIsStandard_EnforcesLimit3() {
+    @DisplayName("REQ: Default unassigned plan safely defaults to STANDARD (limit 5)")
+    void testDefaultPlanIsStandard_EnforcesLimit5() {
         User initialUser = User.builder()
                 .email("default-plan-" + UUID.randomUUID() + "@candidate-test.com")
                 .passwordHash("hashed-password-123")
@@ -244,8 +240,8 @@ public class CandidateCvUploadQuotaIntegrationTest {
 
         assertEquals(AccountPlan.STANDARD, user.getAccountPlan());
 
-        // Upload 3 CVs
-        for (int i = 1; i <= 3; i++) {
+        // Upload 5 CVs
+        for (int i = 1; i <= 5; i++) {
             cvService.uploadCVAsync(
                     user,
                     createMockPdf("def_cv" + i + ".pdf", "Candidate Default CV " + i),
@@ -254,11 +250,11 @@ public class CandidateCvUploadQuotaIntegrationTest {
                     i == 1
             );
         }
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
 
-        // 4th CV is rejected
+        // 6th CV is rejected
         CustomException ex = assertThrows(CustomException.class, () -> {
-            cvService.uploadCVAsync(user, createMockPdf("def_cv4.pdf", "Candidate Default CV 4"), "Def CV 4", "Technology", false);
+            cvService.uploadCVAsync(user, createMockPdf("def_cv6.pdf", "Candidate Default CV 6"), "Def CV 6", "Technology", false);
         });
         assertEquals(ErrorCode.CV_QUOTA_EXCEEDED, ex.getErrorCode());
     }
@@ -269,11 +265,12 @@ public class CandidateCvUploadQuotaIntegrationTest {
         User user = createCandidateUser("update-slot", AccountPlan.STANDARD);
         CandidateProfile profile = candidateProfileRepository.findByUserId(user.getId()).orElseThrow();
 
-        // Fill 3 slots
+        // Fill 5 slots
         CVUploadAsyncResponse res1 = cvService.uploadCVAsync(user, createMockPdf("up1.pdf", "CV 1"), "CV 1", "Technology", true);
-        cvService.uploadCVAsync(user, createMockPdf("up2.pdf", "CV 2"), "CV 2", "Technology", false);
-        cvService.uploadCVAsync(user, createMockPdf("up3.pdf", "CV 3"), "CV 3", "Technology", false);
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        for (int i = 2; i <= 5; i++) {
+            cvService.uploadCVAsync(user, createMockPdf("up" + i + ".pdf", "CV " + i), "CV " + i, "Technology", false);
+        }
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
 
         CV cv1 = cvRepository.findById(res1.getCvId()).orElseThrow();
 
@@ -286,8 +283,8 @@ public class CandidateCvUploadQuotaIntegrationTest {
                 .build();
         cvVersionRepository.save(newVersion);
 
-        // Active CV count must remain strictly 3
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        // Active CV count must remain strictly 5
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
     }
 
     @Test
@@ -298,22 +295,24 @@ public class CandidateCvUploadQuotaIntegrationTest {
 
         cvService.uploadCVAsync(user, createMockPdf("del1.pdf", "CV 1"), "CV 1", "Technology", true);
         CVUploadAsyncResponse res2 = cvService.uploadCVAsync(user, createMockPdf("del2.pdf", "CV 2"), "CV 2", "Technology", false);
-        cvService.uploadCVAsync(user, createMockPdf("del3.pdf", "CV 3"), "CV 3", "Technology", false);
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        for (int i = 3; i <= 5; i++) {
+            cvService.uploadCVAsync(user, createMockPdf("del" + i + ".pdf", "CV " + i), "CV " + i, "Technology", false);
+        }
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
 
-        // 4th upload fails
+        // 6th upload fails
         assertThrows(CustomException.class, () -> {
-            cvService.uploadCVAsync(user, createMockPdf("del4.pdf", "CV 4"), "CV 4", "Technology", false);
+            cvService.uploadCVAsync(user, createMockPdf("del6.pdf", "CV 6"), "CV 6", "Technology", false);
         });
 
         // Delete cv2
         cvService.deleteCV(user, res2.getCvId());
-        assertEquals(2, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(4, cvRepository.countActiveByCandidateId(profile.getId()));
 
         // Now upload succeeds!
-        CVUploadAsyncResponse res4 = cvService.uploadCVAsync(user, createMockPdf("del4.pdf", "CV 4"), "CV 4", "Technology", false);
-        assertNotNull(res4);
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        CVUploadAsyncResponse res6 = cvService.uploadCVAsync(user, createMockPdf("del6.pdf", "CV 6"), "CV 6", "Technology", false);
+        assertNotNull(res6);
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
     }
 
     @Test
@@ -321,28 +320,30 @@ public class CandidateCvUploadQuotaIntegrationTest {
     void testQuotaApiResponse() {
         User user = createCandidateUser("api-quota", AccountPlan.STANDARD);
 
-        // Initial state: 0 / 3
+        // Initial state: 0 / 5
         CVQuotaResponse q0 = cvService.getCVQuota(user);
         assertEquals(AccountPlan.STANDARD, q0.getPlan());
         assertEquals(0, q0.getCurrentCount());
-        assertEquals(3, q0.getMaxLimit());
-        assertEquals(3, q0.getRemainingSlots());
+        assertEquals(5, q0.getMaxLimit());
+        assertEquals(5, q0.getRemainingSlots());
         assertTrue(q0.isCanUpload());
 
-        // After 2 uploads: 2 / 3
+        // After 2 uploads: 2 / 5
         cvService.uploadCVAsync(user, createMockPdf("api1.pdf", "CV 1"), "CV 1", "Technology", true);
         cvService.uploadCVAsync(user, createMockPdf("api2.pdf", "CV 2"), "CV 2", "Technology", false);
         CVQuotaResponse q2 = cvService.getCVQuota(user);
         assertEquals(2, q2.getCurrentCount());
-        assertEquals(1, q2.getRemainingSlots());
+        assertEquals(3, q2.getRemainingSlots());
         assertTrue(q2.isCanUpload());
 
-        // After 3rd upload: 3 / 3
-        cvService.uploadCVAsync(user, createMockPdf("api3.pdf", "CV 3"), "CV 3", "Technology", false);
-        CVQuotaResponse q3 = cvService.getCVQuota(user);
-        assertEquals(3, q3.getCurrentCount());
-        assertEquals(0, q3.getRemainingSlots());
-        assertFalse(q3.isCanUpload());
+        // After 5th upload: 5 / 5
+        for (int i = 3; i <= 5; i++) {
+            cvService.uploadCVAsync(user, createMockPdf("api" + i + ".pdf", "CV " + i), "CV " + i, "Technology", false);
+        }
+        CVQuotaResponse q5 = cvService.getCVQuota(user);
+        assertEquals(5, q5.getCurrentCount());
+        assertEquals(0, q5.getRemainingSlots());
+        assertFalse(q5.isCanUpload());
     }
 
     @Test
@@ -352,8 +353,8 @@ public class CandidateCvUploadQuotaIntegrationTest {
         User userB = createCandidateUser("cand-b", AccountPlan.STANDARD);
         CandidateProfile profileB = candidateProfileRepository.findByUserId(userB.getId()).orElseThrow();
 
-        // Fill User A's quota
-        for (int i = 1; i <= 3; i++) {
+        // Fill User A's quota (5)
+        for (int i = 1; i <= 5; i++) {
             cvService.uploadCVAsync(userA, createMockPdf("a" + i + ".pdf", "CV A" + i), "CV A" + i, "Technology", i == 1);
         }
         CVQuotaResponse qA = cvService.getCVQuota(userA);
@@ -376,7 +377,7 @@ public class CandidateCvUploadQuotaIntegrationTest {
         User user = createCandidateUser("builder-quota", AccountPlan.STANDARD);
         CandidateProfile profile = candidateProfileRepository.findByUserId(user.getId()).orElseThrow();
 
-        for (int i = 1; i <= 3; i++) {
+        for (int i = 1; i <= 5; i++) {
             CreateCVRequest req = new CreateCVRequest();
             req.setTitle("Builder CV " + i);
             req.setCreationPath(CVCreationPath.BUILDER);
@@ -386,19 +387,19 @@ public class CandidateCvUploadQuotaIntegrationTest {
             CVResponse created = cvService.createCV(user, req);
             assertNotNull(created);
         }
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
 
-        // 4th creation attempt via Builder path is rejected
-        CreateCVRequest req4 = new CreateCVRequest();
-        req4.setTitle("Builder CV 4");
-        req4.setCreationPath(CVCreationPath.BUILDER);
-        req4.setTargetIndustry("Technology");
-        req4.setRawText("Candidate experience text for CV 4");
-        req4.setIsDefault(false);
+        // 6th creation attempt via Builder path is rejected
+        CreateCVRequest req6 = new CreateCVRequest();
+        req6.setTitle("Builder CV 6");
+        req6.setCreationPath(CVCreationPath.BUILDER);
+        req6.setTargetIndustry("Technology");
+        req6.setRawText("Candidate experience text for CV 6");
+        req6.setIsDefault(false);
 
-        CustomException ex = assertThrows(CustomException.class, () -> cvService.createCV(user, req4));
+        CustomException ex = assertThrows(CustomException.class, () -> cvService.createCV(user, req6));
         assertEquals(ErrorCode.CV_QUOTA_EXCEEDED, ex.getErrorCode());
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
     }
 
     @Test
@@ -407,18 +408,18 @@ public class CandidateCvUploadQuotaIntegrationTest {
         User user = createCandidateUser("sync-quota", AccountPlan.STANDARD);
         CandidateProfile profile = candidateProfileRepository.findByUserId(user.getId()).orElseThrow();
 
-        for (int i = 1; i <= 3; i++) {
+        for (int i = 1; i <= 5; i++) {
             CVResponse resp = cvService.uploadCV(user, createMockPdf("sync_" + i + ".pdf", "Sync CV " + i), "Sync CV " + i, "Technology", i == 1);
             assertNotNull(resp);
         }
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
 
-        // 4th upload fails
+        // 6th upload fails
         CustomException ex = assertThrows(CustomException.class, () -> {
-            cvService.uploadCV(user, createMockPdf("sync_4.pdf", "Sync CV 4"), "Sync CV 4", "Technology", false);
+            cvService.uploadCV(user, createMockPdf("sync_6.pdf", "Sync CV 6"), "Sync CV 6", "Technology", false);
         });
         assertEquals(ErrorCode.CV_QUOTA_EXCEEDED, ex.getErrorCode());
-        assertEquals(3, cvRepository.countActiveByCandidateId(profile.getId()));
+        assertEquals(5, cvRepository.countActiveByCandidateId(profile.getId()));
     }
 
     @Test
@@ -440,13 +441,13 @@ public class CandidateCvUploadQuotaIntegrationTest {
 
     @Test
     @DisplayName("REQ: Authorization: Only an authenticated administrator can change user plan via PUT /api/v1/admin/users/{id}/plan")
-    void testAdminCanUpdatePlanToPro_ElevatesQuotaTo5() throws Exception {
+    void testAdminCanUpdatePlanToPro_ElevatesQuotaTo10() throws Exception {
         User candidateUser = createCandidateUser("elevate-test", AccountPlan.STANDARD);
         User adminUser = createAdminUser("admin-elevate");
         String adminToken = jwtTokenProvider.generateAccessToken(adminUser.getId(), adminUser.getEmail(), Role.ADMIN);
 
-        // Fill standard quota (3/3)
-        for (int i = 1; i <= 3; i++) {
+        // Fill standard quota (5/5)
+        for (int i = 1; i <= 5; i++) {
             cvService.uploadCVAsync(candidateUser, createMockPdf("std_" + i + ".pdf", "CV " + i), "CV " + i, "Technology", i == 1);
         }
         CVQuotaResponse qBefore = cvService.getCVQuota(candidateUser);
@@ -463,22 +464,67 @@ public class CandidateCvUploadQuotaIntegrationTest {
         User refreshed = userRepository.findById(candidateUser.getId()).orElseThrow();
         assertEquals(AccountPlan.PRO, refreshed.getAccountPlan());
 
-        // Quota is now updated to PRO (3/5, canUpload = true)
+        // Quota is now updated to PRO (5/10, canUpload = true)
         CVQuotaResponse qAfter = cvService.getCVQuota(refreshed);
         assertEquals(AccountPlan.PRO, qAfter.getPlan());
-        assertEquals(5, qAfter.getMaxLimit());
-        assertEquals(3, qAfter.getCurrentCount());
-        assertEquals(2, qAfter.getRemainingSlots());
+        assertEquals(10, qAfter.getMaxLimit());
+        assertEquals(5, qAfter.getCurrentCount());
+        assertEquals(5, qAfter.getRemainingSlots());
         assertTrue(qAfter.isCanUpload());
 
-        // Candidate can now upload 4th and 5th CV
-        cvService.uploadCVAsync(refreshed, createMockPdf("std_4.pdf", "CV 4"), "CV 4", "Technology", false);
-        cvService.uploadCVAsync(refreshed, createMockPdf("std_5.pdf", "CV 5"), "CV 5", "Technology", false);
+        // Candidate can now upload CVs 6..10
+        for (int i = 6; i <= 10; i++) {
+            cvService.uploadCVAsync(refreshed, createMockPdf("std_" + i + ".pdf", "CV " + i), "CV " + i, "Technology", false);
+        }
 
-        // 6th is rejected under PRO limit
+        // 11th is rejected under PRO limit
         assertThrows(CustomException.class, () -> {
-            cvService.uploadCVAsync(refreshed, createMockPdf("std_6.pdf", "CV 6"), "CV 6", "Technology", false);
+            cvService.uploadCVAsync(refreshed, createMockPdf("std_11.pdf", "CV 11"), "CV 11", "Technology", false);
         });
+    }
+
+    @Test
+    @DisplayName("REQ: Downgrading or expiring paid Pro falls back to STANDARD (5) without deleting existing CVs")
+    void testExpiredPaidProFallsBackToStandard_AndDowngradePreservesExistingCvs() throws Exception {
+        User candidateUser = createCandidateUser("exp-pro", AccountPlan.PRO);
+        candidateUser.setCandidateProUntil(java.time.Instant.now().plusSeconds(3600));
+        candidateUser = userRepository.save(candidateUser);
+
+        CandidateProfile profile = candidateProfileRepository.findByUserId(candidateUser.getId()).orElseThrow();
+        for (int i = 1; i <= 7; i++) {
+            cvService.uploadCVAsync(candidateUser, createMockPdf("exp_" + i + ".pdf", "Exp CV " + i), "Exp CV " + i, "Technology", i == 1);
+        }
+        assertEquals(7, cvRepository.countActiveByCandidateId(profile.getId()));
+
+        // Paid Pro expires -> effective plan falls back to STANDARD (5), existing 7 CVs remain intact
+        candidateUser.setCandidateProUntil(java.time.Instant.now().minusSeconds(60));
+        candidateUser = userRepository.save(candidateUser);
+        CVQuotaResponse qExpired = cvService.getCVQuota(candidateUser);
+        assertEquals(AccountPlan.STANDARD, qExpired.getPlan());
+        assertEquals(5, qExpired.getMaxLimit());
+        assertEquals(7, qExpired.getCurrentCount());
+        assertEquals(0, qExpired.getRemainingSlots());
+        assertFalse(qExpired.isCanUpload());
+        assertEquals(7, cvRepository.countActiveByCandidateId(profile.getId()));
+
+        User finalCandidate = candidateUser;
+        CustomException ex = assertThrows(CustomException.class, () ->
+                cvService.uploadCVAsync(finalCandidate, createMockPdf("exp_8.pdf", "Exp CV 8"), "Exp CV 8", "Technology", false));
+        assertEquals(ErrorCode.CV_QUOTA_EXCEEDED, ex.getErrorCode());
+
+        // Admin explicit PRO grant clears expired candidateProUntil -> legacy unlimited Pro (limit 10) restored
+        User adminUser = createAdminUser("admin-restore-pro");
+        String adminToken = jwtTokenProvider.generateAccessToken(adminUser.getId(), adminUser.getEmail(), Role.ADMIN);
+        mockMvc.perform(put("/api/v1/admin/users/" + candidateUser.getId() + "/plan")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("plan", "PRO"))))
+                .andExpect(status().isOk());
+
+        User restored = userRepository.findById(candidateUser.getId()).orElseThrow();
+        assertNull(restored.getCandidateProUntil());
+        assertEquals(AccountPlan.PRO, restored.getAccountPlan());
+        assertEquals(10, cvService.getCVQuota(restored).getMaxLimit());
     }
 
     @Test
@@ -520,10 +566,11 @@ public class CandidateCvUploadQuotaIntegrationTest {
         User user = createCandidateUser("concur-test", AccountPlan.STANDARD);
         CandidateProfile profile = candidateProfileRepository.findByUserId(user.getId()).orElseThrow();
 
-        // Fill 2 slots -> 1 slot remaining
-        cvService.uploadCVAsync(user, createMockPdf("c1.pdf", "Concur CV 1"), "Concur CV 1", "Technology", true);
-        cvService.uploadCVAsync(user, createMockPdf("c2.pdf", "Concur CV 2"), "Concur CV 2", "Technology", false);
-        assertEquals(2, cvRepository.countActiveByCandidateId(profile.getId()));
+        // Fill 4 slots -> 1 slot remaining (STANDARD = 5)
+        for (int i = 1; i <= 4; i++) {
+            cvService.uploadCVAsync(user, createMockPdf("c" + i + ".pdf", "Concur CV " + i), "Concur CV " + i, "Technology", i == 1);
+        }
+        assertEquals(4, cvRepository.countActiveByCandidateId(profile.getId()));
 
         int numThreads = 2;
         ExecutorService executor = Executors.newFixedThreadPool(numThreads);
@@ -571,8 +618,8 @@ public class CandidateCvUploadQuotaIntegrationTest {
         assertEquals(1, successCount.get(), "Exactly one concurrent upload should succeed for the last slot");
         assertEquals(1, rejectedCount.get(), "Exactly one concurrent upload should be rejected by quota enforcement");
 
-        // Verify direct from PostgreSQL persistence: Total active CVs MUST NEVER exceed 3
+        // Verify direct from PostgreSQL persistence: Total active CVs MUST NEVER exceed 5
         long finalPersistedCount = cvRepository.countActiveByCandidateId(profile.getId());
-        assertEquals(3, finalPersistedCount, "Persisted CV count in PostgreSQL must be exactly 3 and never exceed quota");
+        assertEquals(5, finalPersistedCount, "Persisted CV count in PostgreSQL must be exactly 5 and never exceed quota");
     }
 }
