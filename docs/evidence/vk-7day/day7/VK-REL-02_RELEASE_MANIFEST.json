@@ -1,0 +1,48 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-11T05:28:30+07:00",
+  "project": "SE121 — MidCV AI Recruitment Platform",
+  "owner_vk": "Đoàn Việt Khang",
+  "git": {
+    "branch": "feat/midcv-hr-demo-ai-rescore-admin-ui",
+    "base_commit": "dbcf6f74963d4bd20bee53ac864ce6a3905c7391",
+    "upstream_master_checked": "aea0de3",
+    "integrated_candidate_commit": "bc24617fbef741ba7cd5312c6edc753606765af6",
+    "working_tree_dirty": true
+  },
+  "versions": {
+    "frontend": {"next": "16.3.3", "react": "19.2.8", "typescript": "^5", "playwright": "^1.50.0"},
+    "backend": {"java": "21", "spring_boot": "3.3.2", "jjwt": "0.12.6", "flyway_latest": "V51"},
+    "ai_worker": {"python": "3.11.9", "fastapi": ">=0.111.0", "pydantic": ">=2.7.0"},
+    "database": {"postgresql": "16.15", "pgvector": "0.8.6"},
+    "embedding": {"model": "bge-m3:latest", "dimension": 1024, "provider": "http://localhost:11434/v1"},
+    "hosted_llm": {"base_url": "http://localhost:20128/v1", "model": "ag/gemini-3.8-flash-tiered", "status": "BLOCKED_UNAVAILABLE_AND_401"},
+    "scoring_engines": ["MatchingEngineService (PGVECTOR_COSINE_SIMILARITY)", "Scoring (midcv-score-v1)"],
+    "dataset_version": "BLOCKED_ON_H4"
+  },
+  "test_summary": {
+    "backend_full_mvn_test": {"run": 649, "passed": 593, "failed": 0, "errors": 0, "skipped_opt_in": 56},
+    "quota_regression_3x_multi_class": {"runs": 3, "per_run": "40/40 PASS", "failures": 0},
+    "backend_disposable_postgres_pgvector": {"pgvector_live_test": "1/1 PASS", "app_ai_http_acceptance": "3/3 PASS", "rescore_github_db": "9/9 PASS", "migrations_fresh_upgrade": "2/2 PASS", "concurrency_recovery": "11/11 PASS"},
+    "ai_worker_full_pytest": {"passed": 264, "failed": 0, "skipped": 0, "verified_on": "integrated_candidate_bc24617"},
+    "integrated_candidate_full_mvn_test": {"run": 649, "passed": 593, "failed": 0, "errors": 0, "skipped_opt_in": 56, "verified_on": "integrated_candidate_bc24617"},
+    "integrated_candidate_disposable_postgres_pgvector": {"app_ai_http": "3/3 PASS", "migrations_fresh_upgrade": "2/2 PASS", "rescore_db": "4/4 PASS", "concurrency_recovery": "2/2 PASS", "pgvector_live": "1/1 PASS", "github_schema_db": "5/5 PASS"},
+    "frontend_upstream_checks": {"typecheck": "PASS (0 errors)", "build": "PASS (0 errors, 52 routes)", "eslint": "FAIL (1 error at src/app/recruiter/profile/page.tsx:33, 54 warnings)"},
+    "module_boundary_gate": {"status": "PASS", "new_repository_accesses": 0, "new_cyclic_edges": 0}
+  },
+  "readiness_breakdown": {
+    "backend_component_verification": "PASS",
+    "full_backend_release_gate": "PASS (649 run, 593 pass, 0 fail, 56 opt-in skip)",
+    "ai_worker_verification": "PASS (262 passed, 0 failed)",
+    "architectural_boundary_gate": "PASS (0 new repo accesses, 0 new cyclic edges)",
+    "browser_e2e": "NOT_RUN (owned by Gia Khang)",
+    "hosted_llm": "BLOCKED (:20128 Connection refused / historical HTTP 401)",
+    "official_ai_evaluation": "BLOCKED (missing H4 canonical dataset from Gia Khang)",
+    "final_project_acceptance": "BLOCKED"
+  },
+  "blockers": [
+    "VK-PROVIDER-01 & VK-JD-04: Hosted LLM gateway :20128 unavailable / unauthorized (historical HTTP 401 invalid_api_key)",
+    "VK-DATA-01 (H4): Missing raw unlabeled samples and annotation guide from Gia Khang",
+    "VK-REL-03: Final cross-package ZIP & Browser E2E from Gia Khang not yet delivered"
+  ]
+}

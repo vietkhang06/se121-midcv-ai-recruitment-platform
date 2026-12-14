@@ -6,6 +6,9 @@ class RequirementEvidence(BaseModel):
     normalized_name: str
     requirement_type: str = Field(description="REQUIRED or PREFERRED")
     min_years_exp: int = 0
+    min_months_exp: Optional[int] = None
+    experience_years_decimal: Optional[float] = None
+    experience_unit_raw: Optional[str] = None
     section: str
     snippet: str
 

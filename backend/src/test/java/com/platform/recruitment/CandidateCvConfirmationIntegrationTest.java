@@ -423,4 +423,49 @@ public class CandidateCvConfirmationIntegrationTest {
         );
         assertEquals(ErrorCode.VALIDATION_ERROR, overScaleEx.getErrorCode());
     }
+
+    @Test
+    @DisplayName("Finding D: structured_json preserves CV Builder presentation while protecting server metadata & provenance")
+    void updateDraft_StructuredJsonProtectsServerMetadataAndValidatesSections() throws Exception {
+        // 1. Reject negative GPA smuggled inside structured_json
+        UpdateCVDraftRequest badReq = UpdateCVDraftRequest.builder()
+                .structuredJson(Map.of("education", List.of(Map.of("institution", "UIT", "gpa", -2.0))))
+                .build();
+        CustomException badEx = assertThrows(CustomException.class, () ->
+                cvService.updateCVDraft(candidateUserA, testCv.getId(), badReq));
+        assertEquals(ErrorCode.VALIDATION_ERROR, badEx.getErrorCode());
+
+        // 2. Forged schema_version/provenance/origin in structured_json must be stripped,
+        // domain sections must go through provenance tagging, and presentation must be preserved.
+        UpdateCVDraftRequest mixedReq = UpdateCVDraftRequest.builder()
+                .structuredJson(Map.of(
+                        "schema_version", "9.9-forged",
+                        "provenance", "FORGED_SYSTEM",
+                        "origin", "GITHUB_VERIFIED",
+                        "extraction_metadata", Map.of("forged", true),
+                        "presentation", Map.of("template", "modern"),
+                        "skills", List.of(Map.of("skill_name", "Spring Boot", "origin", "GITHUB_VERIFIED"))
+                ))
+                .build();
+        var captor = org.mockito.ArgumentCaptor.forClass(CVVersion.class);
+        cvService.updateCVDraft(candidateUserA, testCv.getId(), mixedReq);
+
+        verify(cvVersionRepository, atLeastOnce()).save(captor.capture());
+        CVVersion saved = captor.getAllValues().stream()
+                .filter(v -> v.getStructuredJsonContent() != null && v.getStructuredJsonContent().contains("presentation"))
+                .reduce((first, second) -> second)
+                .orElseThrow();
+        Map<String, Object> persisted = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                saved.getStructuredJsonContent(), new com.fasterxml.jackson.core.type.TypeReference<>() {});
+        assertEquals("2.0", persisted.get("schema_version"));
+        assertFalse(persisted.containsKey("provenance"));
+        assertFalse(persisted.containsKey("origin"));
+        assertFalse(persisted.containsKey("extraction_metadata"));
+        assertEquals(Map.of("template", "modern"), persisted.get("presentation"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> skills = (List<Map<String, Object>>) persisted.get("skills");
+        assertNotNull(skills);
+        assertEquals(1, skills.size());
+        assertEquals("USER_ADDED", skills.getFirst().get("origin"));
+    }
 }

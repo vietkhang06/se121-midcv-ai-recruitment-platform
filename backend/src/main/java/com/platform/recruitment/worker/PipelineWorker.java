@@ -54,7 +54,7 @@ public class PipelineWorker {
   @org.springframework.beans.factory.annotation.Autowired
   private com.platform.recruitment.matching.MatchingEngineService applicationMatching;
   @org.springframework.beans.factory.annotation.Autowired(required = false)
-  private com.platform.recruitment.application.ApplicationAiDispatch applicationAiDispatch;
+  private com.platform.recruitment.common.PipelineApplicationDispatcher applicationAiDispatch;
 
   @org.springframework.beans.factory.annotation.Autowired(required = false)
   private com.platform.recruitment.github.ApplicationGithubEvidenceService applicationGithub;

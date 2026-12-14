@@ -35,6 +35,10 @@ public class JobMatchingPolicyService {
     private final ApplicationRepository applicationRepository;
     private final MatchingEngineService matchingEngineService;
 
+    public java.util.Optional<JobMatchingPolicy> findByJobId(UUID jobId) {
+        return policyRepository.findByJobId(jobId);
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.platform.recruitment.github.ApplicationGithubEvidenceService applicationGithub;
     private final SuspensionGuard suspensionGuard;

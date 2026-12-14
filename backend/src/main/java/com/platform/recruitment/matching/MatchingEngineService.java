@@ -92,7 +92,7 @@ public class MatchingEngineService {
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.platform.recruitment.application.ApplicationCVSnapshotRepository applicationSnapshots;
+    private com.platform.recruitment.application.ApplicationSnapshotLookup applicationSnapshots;
 
     @Transactional
     public MatchResult calculateQueuedMatch(UUID applicationId) {
