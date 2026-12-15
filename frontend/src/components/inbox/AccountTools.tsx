@@ -362,7 +362,10 @@ export function AccountTools() {
       )}
       <LogoutConfirmModal
         isOpen={exit}
-        onClose={() => setExit(false)}
+        onClose={() => {
+          setExit(false);
+          opener.current?.focus();
+        }}
         onConfirm={logout}
       />
     </div>
