@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const candidateInitScript = () => {
   const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))
@@ -15,15 +15,38 @@ const candidateInitScript = () => {
     emailVerified: true,
   }));
   window.localStorage.setItem('auth_token', `e30.${payload}.motion-signature`);
-  window.sessionStorage.setItem('e2e_seed_benchmark', 'true');
+
 };
+
+async function prepareCandidate(page: Page) {
+  await page.addInitScript(candidateInitScript);
+  for (const [path, data] of [
+    ['suspensions/my-active', null],
+    ['inbox/unread', { notifications: 0, messages: 0 }],
+    ['inbox/account', {}],
+    ['candidate/cvs/quota', { used: 1, limit: 5, canCreate: true }],
+    ['auth/oauth/connections', []],
+    ['processing/candidate/github/status', { syncStatus: 'NOT_LINKED' }],
+    ['candidate/cvs/cv-motion-draft/versions', []],
+    ['account/avatar', { fullName: 'Motion Candidate', emailVerified: true }],
+  ] as const) {
+    await page.route(`**/api/v1/${path}`, route => route.fulfill({ json: { success: true, data } }));
+  }
+}
+
+async function openLogout(page: Page) {
+  const accountMenu = page.getByRole('button', { name: /Menu tài khoản|Account menu/i });
+  await accountMenu.click();
+  await page.getByRole('button', { name: /^Đăng xuất$|^Sign out$/i }).click();
+  return accountMenu;
+}
 
 test.describe('MidCV motion system', () => {
   test('page navigation uses forward, backward, and reduced-motion fallbacks', async ({ page }) => {
     await page.addInitScript(candidateInitScript);
     await page.goto('/');
 
-    await page.locator('a[href="/jobs"]').first().click();
+    await page.getByRole('link', { name: /Xem tất cả|View all/i }).filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/jobs$/);
     await expect(page.locator('.motion-page')).toHaveAttribute('data-navigation-direction', 'forward');
     await expect(page.locator('.motion-page')).toHaveCSS('animation-duration', '0.72s');
@@ -57,12 +80,10 @@ test.describe('MidCV motion system', () => {
   });
 
   test('modal enters, traps focus, exits, and returns focus', async ({ page }) => {
-    await page.addInitScript(candidateInitScript);
+    await prepareCandidate(page);
     await page.goto('/');
 
-    const trigger = page.locator('#navbar-logout-btn');
-    await trigger.focus();
-    await trigger.click();
+    const trigger = await openLogout(page);
 
     const dialog = page.getByRole('dialog', { name: /Xác Nhận Đăng Xuất/i });
     await expect(dialog).toBeVisible();
@@ -80,10 +101,12 @@ test.describe('MidCV motion system', () => {
 
   test('reduced motion removes transforms while content remains visible', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(candidateInitScript);
-    await page.goto('/');
+    await prepareCandidate(page);
+    await page.goto('/register?role=candidate');
 
-    const firstReveal = page.locator('.motion-reveal').first();
+    const firstReveal = page.locator('.motion-reveal').filter({
+      has: page.getByRole('heading', { name: /Tạo tài khoản ứng viên|Create Candidate Account/i }),
+    });
     await expect(firstReveal).toBeVisible();
     const style = await firstReveal.evaluate((node) => {
       const computed = getComputedStyle(node);
@@ -92,7 +115,8 @@ test.describe('MidCV motion system', () => {
     expect(style.opacity).toBe('1');
     expect(style.transform).toBe('none');
 
-    await page.locator('#navbar-logout-btn').click();
+    await page.goto('/');
+    await openLogout(page);
     const dialog = page.getByRole('dialog', { name: /Xác Nhận Đăng Xuất/i });
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
@@ -102,8 +126,8 @@ test.describe('MidCV motion system', () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Các Nhóm Ngành Định Hướng|Focus Industry Sectors/i })).toBeVisible();
-    await expect(page.getByText('Distributed Systems', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Tìm việc làm phù hợp với năng lực của bạn|Find jobs that match your skills/i })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Xem tất cả|View all/i }).filter({ visible: true })).toHaveAttribute('href', '/jobs');
     await context.close();
   });
 
@@ -175,7 +199,7 @@ test.describe('MidCV motion system', () => {
   test('confirmation success is gated by the real confirm request', async ({ page }) => {
     let confirmRequestCount = 0;
 
-    await page.addInitScript(candidateInitScript);
+    await prepareCandidate(page);
     await page.route('**/api/v1/candidate/profile', async (route) => {
       await route.fulfill({
         status: 200,
@@ -266,7 +290,8 @@ test.describe('MidCV motion system', () => {
     });
     await page.addInitScript(candidateInitScript);
     await page.goto('/');
-    await expect(page.locator('.motion-reveal').first()).toBeVisible();
+    await expect(page.locator('.motion-page')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.waitForTimeout(600);
 
     const cls = await page.evaluate(() => (window as Window & { __motionCls?: number }).__motionCls ?? 0);
@@ -278,7 +303,7 @@ test.describe('MidCV motion system', () => {
     expect(unexpectedRuntimeErrors).toEqual([]);
   });
 
-  test('captures desktop/mobile and light/dark motion baselines', async ({ page }) => {
+  test('captures desktop/mobile and light/dark motion baselines', async ({ page }, testInfo) => {
     await page.addInitScript(candidateInitScript);
     const variants = [
       { name: 'desktop-light', width: 1280, height: 800, theme: 'light' },
@@ -293,7 +318,7 @@ test.describe('MidCV motion system', () => {
       await page.evaluate((theme) => window.localStorage.setItem('midcv_theme', theme), variant.theme);
       await page.reload();
       await expect(page.locator('html')).toHaveClass(variant.theme === 'dark' ? /dark/ : /^(?!.*dark)/);
-      await page.screenshot({ path: `e2e/screenshots/motion-${variant.name}.png`, fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath(`motion-${variant.name}.png`), fullPage: true });
     }
   });
 });
