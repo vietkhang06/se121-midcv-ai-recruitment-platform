@@ -182,6 +182,15 @@ public class VersionedEmbeddingLifecycle {
         return version.getId();
     }
 
+    /** Xếp hàng cho phiên bản đã ghim nếu chưa có vector phù hợp với cấu hình hiện tại. */
+    public void enqueueIfNeeded(UUID owner, UUID versionId) {
+        var hashes = jdbc.queryForList("SELECT embedding_source_sha FROM document_versions WHERE id=?",
+                String.class, versionId);
+        if (!hashes.isEmpty() && !versionHasCurrentVector(versionId, hashes.getFirst())) {
+            enqueueInTransaction(owner, "EMBED", versionId);
+        }
+    }
+
     private boolean versionHasCurrentVector(UUID id, String contentHash) {
         String activeModel = ai.activeEmbeddingModel();
         Boolean valid = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM document_versions WHERE id=? "

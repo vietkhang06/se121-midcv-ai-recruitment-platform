@@ -8,6 +8,11 @@ import com.platform.recruitment.company.CompanyVerification;
 import com.platform.recruitment.company.RecruiterProfile;
 import com.platform.recruitment.company.RecruiterProfileRepository;
 import com.platform.recruitment.event.Events;
+import com.platform.recruitment.ai.AiClient;
+import com.platform.recruitment.embedding.VersionedEmbeddingLifecycle;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import com.platform.recruitment.github.ApplicationGithubEvidenceService;
 import com.platform.recruitment.job.Job;
 import com.platform.recruitment.job.JobRepository;
@@ -49,6 +54,8 @@ class RescorePostgresIntegrationTest {
 
     private ApplicationAiDispatch dispatch;
     private JobQueue jobQueue;
+    private VersionedEmbeddingLifecycle vectors;
+    private AiClient ai;
 
     private final List<UUID> createdProcessingJobs = new ArrayList<>();
     private final List<UUID> createdApplications = new ArrayList<>();
@@ -117,7 +124,45 @@ class RescorePostgresIntegrationTest {
     void setUp() {
         Events events = new Events(jdbc, new ObjectMapper());
         jobQueue = new JobQueue(jdbc, events, txManager);
-        dispatch = new ApplicationAiDispatch(jdbc, jobQueue);
+        ai = mock(AiClient.class);
+        when(ai.activeEmbeddingModel()).thenReturn("bge-m3:latest");
+        vectors = new VersionedEmbeddingLifecycle(jdbc, new ObjectMapper(), jobQueue, ai);
+        dispatch = new ApplicationAiDispatch(jdbc, jobQueue, vectors);
+    }
+
+    @Test
+    void concurrentEmbeddingRequestsReuseActiveJobAndReadyVector() throws Exception {
+        UUID owner = createUser("CANDIDATE");
+        UUID candidate = createCandidate(owner, "Embedding idempotence");
+        UUID version = createCvAndVersion(owner, candidate, "Java PostgreSQL REST API");
+        try (var pool = Executors.newFixedThreadPool(6)) {
+            var requests = new ArrayList<java.util.concurrent.Future<?>>();
+            for (int i = 0; i < 12; i++) {
+                requests.add(pool.submit(() -> new TransactionTemplate(txManager)
+                        .executeWithoutResult(tx -> vectors.enqueueIfNeeded(owner, version))));
+            }
+            for (var request : requests) request.get(15, TimeUnit.SECONDS);
+        }
+        String count = "SELECT count(*) FROM processing_jobs WHERE kind='EMBED' AND entity_id=?";
+        assertEquals(1L, jdbc.queryForObject(count, Long.class, version));
+        jdbc.update("UPDATE processing_jobs SET state='SUCCEEDED' WHERE kind='EMBED' AND entity_id=?", version);
+        jdbc.update("UPDATE document_versions SET state='READY', embedding=array_fill(1::real,ARRAY[1024])::vector,"
+                + "embedding_model='bge-m3:latest',embedding_dimension=1024,embedding_source_sha=? WHERE id=?", com.platform.recruitment.document.Documents.shaHex("Java PostgreSQL REST API"), version);
+
+        vectors.enqueueIfNeeded(owner, version);
+        assertEquals(1L, jdbc.queryForObject(count, Long.class, version));
+
+        when(ai.activeEmbeddingModel()).thenReturn("bge-m3:next");
+        vectors.enqueueIfNeeded(owner, version);
+        vectors.enqueueIfNeeded(owner, version);
+        assertEquals(2L, jdbc.queryForObject(count, Long.class, version));
+        assertEquals(1L, jdbc.queryForObject(count + " AND state='QUEUED'", Long.class, version));
+        assertEquals("bge-m3:latest", jdbc.queryForObject(
+                "SELECT embedding_model FROM document_versions WHERE id=?", String.class, version));
+
+        UUID revised = createCvAndVersion(owner, candidate, "Changed source text");
+        vectors.enqueueIfNeeded(owner, revised);
+        assertEquals(1L, jdbc.queryForObject(count + " AND state='QUEUED'", Long.class, revised));
     }
 
     @AfterEach

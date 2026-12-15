@@ -162,7 +162,13 @@ class ApplicationAiHttpAcceptanceTest {
         h.job().setAiScreeningPackageCode("ISOLATED_TEST_PACKAGE");
         h.job().getRequirements().add(JobRequirement.builder().job(h.job()).skillName("Java")
                 .requirementType(RequirementType.REQUIRED).minYearsExp(0).build());
+        h.job().getRequirements().add(JobRequirement.builder().job(h.job()).skillName("RESTful API")
+                .requirementType(RequirementType.REQUIRED).minYearsExp(0).build());
         jobs.saveAndFlush(h.job());
+        h.version().setStructuredJsonContent("""
+                {"summary":"Java Spring Boot backend","skills":[{"name":"Java"},{"name":"REST API"}]}
+                """);
+        versions.saveAndFlush(h.version());
         String candidateToken=access();
         var request=new HashMap<String,Object>(selected(h,false));
         request.remove("aiAnalysisConsent");
@@ -178,9 +184,17 @@ class ApplicationAiHttpAcceptanceTest {
         assertEquals(2L,count("SELECT count(*) FROM document_versions WHERE id IN (?,?) AND vector_dims(embedding)=1024 AND embedding_model='bge-m3:latest'",h.version().getId(),jd));
         var result=matching.calculateQueuedMatch(id);
         assertEquals("PGVECTOR_READY",result.getStatus());
+        assertEquals(2, result.getRequiredSkillsMatched());
         assertNotNull(result.getOverallScore());
         assertTrue(result.getOverallScore().signum()>=0 && result.getOverallScore().compareTo(new BigDecimal("100"))<=0);
-        var hr=data(call(HttpMethod.GET,"/api/v1/recruiter/applications/"+id,null,login(h.hr()).path("accessToken").asText()));
+        String hrToken = login(h.hr()).path("accessToken").asText();
+        var hr=data(call(HttpMethod.GET,"/api/v1/recruiter/applications/"+id,null,hrToken));
+        var ranking = call(HttpMethod.GET, "/api/v1/matching/jobs/" + h.job().getId() + "/rankings", null, hrToken);
+        assertEquals(200, ranking.getStatusCode().value(), ranking.getBody());
+        var row = data(ranking).path("content").get(0);
+        assertEquals(id.toString(), row.path("applicationId").asText());
+        assertEquals(2, row.path("requiredSkillsMatched").asInt());
+        assertEquals(0, result.getOverallScore().compareTo(row.path("overallScore").decimalValue()));
         var owner=data(call(HttpMethod.GET,APPLY+"/"+id,null,candidateToken));
         assertEquals(0,result.getOverallScore().compareTo(hr.path("matchScore").decimalValue()));
         assertEquals(0,result.getOverallScore().compareTo(owner.path("matchScore").decimalValue()));
@@ -189,9 +203,39 @@ class ApplicationAiHttpAcceptanceTest {
         assertEquals(0,result.getCoreScore().compareTo(data(preview).path("coreScore").decimalValue()));
         assertEquals(1L,count("SELECT count(*) FROM applications WHERE job_id=?",h.job().getId()));
         var gap=candidateDetails.skillGapRequest(user,id);
-        assertEquals(List.of("Java"),gap.get("candidate_skills"));
-        assertEquals(List.of("Java"),gap.get("jd_required_skills"));
+        assertEquals(List.of("Java", "REST API"),gap.get("candidate_skills"));
+        assertEquals(List.of("Java", "RESTful API"),gap.get("jd_required_skills"));
         assertEquals(1L,count("SELECT count(*) FROM applications WHERE id=? AND ai_analysis_consent=false",id));
+        String pinned = """
+                SELECT concat_ws('|', a.applied_cv_version_id, a.applied_jd_version_id,
+                    c.source_sha, c.embedding_source_sha, j.source_sha, j.embedding_source_sha,
+                    md5(s.structured_json_snapshot::text), md5(row_to_json(m)::text),
+                    md5(coalesce((SELECT string_agg(row_to_json(e)::text, '|' ORDER BY e.id)
+                                   FROM evidences e WHERE e.match_result_id=m.id), '')))
+                  FROM applications a
+                  JOIN application_cv_snapshots s ON s.application_id=a.id
+                  JOIN document_versions c ON c.id=a.applied_cv_version_id
+                  JOIN document_versions j ON j.id=a.applied_jd_version_id
+                  JOIN match_results m ON m.application_id=a.id
+                 WHERE a.id=?
+                """;
+        String pinnedBefore = db.queryForObject(pinned, String.class, id);
+        var cvEdit = call(HttpMethod.PUT, "/api/v1/candidate/cvs/" + h.cv().getId() + "/draft",
+                Map.of("summary", Map.of("value", "Hồ sơ đã sửa sau khi ứng tuyển")), candidateToken);
+        assertEquals(200, cvEdit.getStatusCode().value(), cvEdit.getBody());
+        var jdEdit = call(HttpMethod.PUT, "/api/v1/jobs/" + h.job().getId(), Map.of(
+                "title", "JD đã sửa sau khi nhận đơn", "industry", h.job().getIndustry(),
+                "seniority", h.job().getSeniority(), "description", "Thay đổi yêu cầu sau khi đã nhận hồ sơ.",
+                "location", "Ho Chi Minh",
+                "requirements", List.of(Map.of("skillName", "Kubernetes", "type", "REQUIRED"))), hrToken);
+        assertEquals(200, jdEdit.getStatusCode().value(), jdEdit.getBody());
+        assertEquals(pinnedBefore, db.queryForObject(pinned, String.class, id));
+        assertEquals(1L, count("SELECT count(*) FROM match_results WHERE application_id=?", id));
+        var afterEdit = data(call(HttpMethod.GET, "/api/v1/matching/jobs/" + h.job().getId()
+                + "/rankings", null, hrToken)).path("content").get(0);
+        assertEquals(row.path("overallScore").decimalValue(), afterEdit.path("overallScore").decimalValue());
+        assertEquals(row.path("requiredSkillsMatched").asInt(), afterEdit.path("requiredSkillsMatched").asInt());
+        System.out.println("PINNED_SNAPSHOT_AFTER_EDITS application=" + id + " CV=200 JD=200; phiên bản, SHA và kết quả giữ nguyên");
         System.out.println("EMPLOYER_AI_REAL application="+id+" cv="+h.version().getId()+" jd="+jd+" status="+result.getStatus()+" score="+result.getOverallScore()+" model=bge-m3:latest; consent unchanged; HR/Candidate score equal");
     }
 
