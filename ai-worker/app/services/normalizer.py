@@ -76,8 +76,14 @@ _TECH_CONTEXT = re.compile(
     r"experience (?:in|with)|sử dụng|thành thạo)\s*:?\s*$", re.IGNORECASE
 )
 _NEGATED_CONTEXT = re.compile(
-    r"\b(?:no experience with|without experience in|never used|chưa dùng|chưa sử dụng|không biết)"
-    r"\s+(?:[\w-]+\s+){0,3}$", re.IGNORECASE
+    r"\b(?:no experience (?:with|in)|without experience (?:with|in)|never used|"
+    r"không có kinh nghiệm(?: (?:với|về))?|chưa dùng|chưa sử dụng|không biết)"
+    r"\s+(?:[\w+#.-]+\s*[,/&]?\s+){0,8}$", re.IGNORECASE
+)
+_CLAUSE_SEPARATOR = re.compile(
+    r"(?<=\.)\s+|[;\n]|\b(?:but|however|nhưng|tuy nhiên)\b\s*[:,]?\s*|"
+    r",\s*(?=(?:built|used|developed|worked with|sử dụng|phát triển|triển khai)\b)",
+    re.IGNORECASE,
 )
 
 
@@ -102,7 +108,7 @@ def find_skill_evidence(skill: str, source: str) -> re.Match[str] | None:
         if canonical == "React":
             pattern += r"(?![ -]+native\b)"
         for match in re.finditer(pattern, source, re.IGNORECASE):
-            prefix = re.split(r"(?<=\.)\s+|[;\n]", source[:match.start()])[-1].lstrip()
+            prefix = _CLAUSE_SEPARATOR.split(source[:match.start()])[-1].lstrip()
             if canonical == "API" and re.search(r"\b(?:rest|restful)\s+$", prefix, re.IGNORECASE):
                 continue
             if _NEGATED_CONTEXT.search(prefix):

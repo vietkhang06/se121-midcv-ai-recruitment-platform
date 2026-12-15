@@ -214,5 +214,41 @@
     "target": "RESTful API",
     "source": "Xây dựng REST API: viết endpoint và kiểm thử.",
     "expected": true
+  },
+  {
+    "id": "negated-list-en-first",
+    "target": "Java",
+    "source": "No experience with Java, Python",
+    "expected": false
+  },
+  {
+    "id": "negated-list-en-last",
+    "target": "Python",
+    "source": "No experience with Java, Python",
+    "expected": false
+  },
+  {
+    "id": "negated-list-vi-first",
+    "target": "Java",
+    "source": "Không có kinh nghiệm Java và Python",
+    "expected": false
+  },
+  {
+    "id": "negated-list-vi-last",
+    "target": "Python",
+    "source": "Không có kinh nghiệm Java và Python",
+    "expected": false
+  },
+  {
+    "id": "negative-then-positive-en",
+    "target": "Python",
+    "source": "No experience with Java, but used Python in production.",
+    "expected": true
+  },
+  {
+    "id": "negative-then-positive-vi",
+    "target": "Python",
+    "source": "Không có kinh nghiệm Java, nhưng đã sử dụng Python.",
+    "expected": true
   }
 ]

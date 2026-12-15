@@ -21,15 +21,19 @@ public class SkillNormalizer {
     }
 
     private static final Set<String> AMBIGUOUS_TERMS = Set.of("go", "node", "ts");
-    private static final Pattern CLAUSE_SEPARATOR = Pattern.compile("(?<=\\.)\\s+|[;\\n]");
+    private static final Pattern CLAUSE_SEPARATOR = Pattern.compile(
+            "(?<=\\.)\\s+|[;\\n]|\\b(?:but|however|nhưng|tuy nhiên)\\b\\s*[:,]?\\s*|"
+                    + ",\\s*(?=(?:built|used|developed|worked with|sử dụng|phát triển|triển khai)\\b)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern TECH_CONTEXT = Pattern.compile(
             "(?:skills?|kỹ năng|programming|lập trình|ngôn ngữ|using|with|built in|written in|"
                     + "experience (?:in|with)|sử dụng|thành thạo)\\s*:?\\s*$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern SPECIFIC_REST_PREFIX = Pattern.compile("\\b(?:rest|restful)\\s+$", Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATED_CONTEXT = Pattern.compile(
-            "\\b(?:no experience with|without experience in|never used|chưa dùng|chưa sử dụng|không biết)"
-                    + "\\s+(?:[\\p{L}\\p{N}_-]+\\s+){0,3}$",
+            "\\b(?:no experience (?:with|in)|without experience (?:with|in)|never used|"
+                    + "không có kinh nghiệm(?: (?:với|về))?|chưa dùng|chưa sử dụng|không biết)"
+                    + "\\s+(?:[\\p{L}\\p{N}_+#.-]+\\s*[,/&]?\\s+){0,8}$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private static final Map<String, String> ALIAS_MAP = new HashMap<>();
