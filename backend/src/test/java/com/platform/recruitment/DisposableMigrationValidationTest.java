@@ -38,7 +38,7 @@ class DisposableMigrationValidationTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "MIDCV_MIGRATION_TEST_MODE", matches = "FRESH|UPGRADE")
-    void migrationsReachV56AndHibernateValidatesTheMappedSchema() throws Exception {
+    void migrationsReachV57AndHibernateValidatesTheMappedSchema() throws Exception {
         String mode = requiredEnvironment("MIDCV_MIGRATION_TEST_MODE");
         DataSource dataSource = createDataSource();
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
@@ -113,7 +113,13 @@ class DisposableMigrationValidationTest {
 
         }
 
-        assertCurrentVersion(dataSource, "56");
+        assertCurrentVersion(dataSource, "57");
+        var taxonomy = new com.platform.recruitment.taxonomy.TaxonomyService(jdbc);
+        taxonomy.refresh();
+        assertEquals("Spring Framework", taxonomy.lookup("Spring Framework").orElseThrow().canonicalName());
+        assertEquals("Pgvector", taxonomy.lookup("pgvector").orElseThrow().canonicalName());
+        assertEquals("RESTful API", taxonomy.lookup("REST API").orElseThrow().canonicalName());
+        assertEquals("API", taxonomy.lookup("Web APIs").orElseThrow().canonicalName());
         if (before != null) {
             var lots = jdbc.queryForList("SELECT company_id, remaining_amount, source_tx_id "
                     + "FROM recruiter_credit_lots WHERE company_id IN (?,?)", walletWithoutSource, walletWithSource);

@@ -27,7 +27,15 @@ public final class ConfirmedCvInput {
         return version == null ? "" : textFromSnapshot(version.getStructuredJsonContent());
     }
 
+    public static String skillEvidenceText(CVVersion version) {
+        return version == null ? "" : textFromSnapshot(version.getStructuredJsonContent(), true);
+    }
+
     public static String textFromSnapshot(String structuredJson) {
+        return textFromSnapshot(structuredJson, false);
+    }
+
+    private static String textFromSnapshot(String structuredJson, boolean maskDerivedSkills) {
         if (structuredJson == null || structuredJson.isBlank()) return "";
         try {
             JsonNode root = new ObjectMapper().readTree(structuredJson);
@@ -35,9 +43,10 @@ public final class ConfirmedCvInput {
             StringBuilder out = new StringBuilder();
             for (String section : new String[]{"summary", "skills", "work_experience", "experience", "experiences",
                     "projects", "education", "educations", "certifications", "languages"}) {
-                append(root.path(section), out);
+                append(root.path(section), out, maskDerivedSkills && "skills".equals(section), false);
             }
-            return out.toString().strip();
+            String text = out.toString();
+            return maskDerivedSkills ? text : text.strip();
         } catch (Exception e) {
             throw new CustomException(ErrorCode.VALIDATION_ERROR, "CV structured JSON is invalid");
         }
@@ -46,16 +55,27 @@ public final class ConfirmedCvInput {
     private static final Set<String> IGNORED = Set.of("id", "origin", "source", "evidence", "raw_structured",
             "warnings", "attachment", "attachment_id", "attachmentId", "url", "verificationStatus", "status");
 
-    private static void append(JsonNode node, StringBuilder out) {
+    private static final Set<String> DERIVED_SKILL_FIELDS = Set.of(
+            "canonical", "canonical_name", "canonicalName", "canonical_id", "canonicalId",
+            "normalized_name", "normalizedName", "category", "taxonomyMatch", "taxonomyVersion",
+            "match_type", "matchType", "confidence");
+
+    // Keep the same offsets as the embedding text while excluding derived labels from evidence.
+    private static void append(JsonNode node, StringBuilder out, boolean skillSection, boolean masked) {
         if (node.isNull() || node.isMissingNode()) return;
         if (node.isObject()) {
-            if (node.has("value")) { append(node.get("value"), out); return; }
-            node.fields().forEachRemaining(e -> { if (!IGNORED.contains(e.getKey())) append(e.getValue(), out); });
+            if (node.has("value")) { append(node.get("value"), out, skillSection, masked); return; }
+            node.fields().forEachRemaining(e -> {
+                if (!IGNORED.contains(e.getKey())) {
+                    append(e.getValue(), out, skillSection,
+                            masked || (skillSection && DERIVED_SKILL_FIELDS.contains(e.getKey())));
+                }
+            });
         } else if (node.isArray()) {
-            node.forEach(n -> append(n, out));
+            node.forEach(n -> append(n, out, skillSection, masked));
         } else if (node.isTextual() || node.isNumber()) {
             String text = node.asText().replaceAll("<[^>]*>", " ").strip();
-            if (!text.isBlank()) out.append(text).append('\n');
+            if (!text.isBlank()) out.append(masked ? " ".repeat(text.length()) : text).append('\n');
         }
     }
 }

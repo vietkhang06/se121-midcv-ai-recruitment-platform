@@ -1,0 +1,218 @@
+[
+  {
+    "id": "restful",
+    "target": "REST API",
+    "source": "Built RESTful services.",
+    "expected": true
+  },
+  {
+    "id": "rest-api",
+    "target": "RESTful",
+    "source": "Built REST API endpoints.",
+    "expected": true
+  },
+  {
+    "id": "restful-api",
+    "target": "REST API",
+    "source": "Thiết kế RESTful API cho tuyển dụng.",
+    "expected": true
+  },
+  {
+    "id": "rest-plural",
+    "target": "RESTful API",
+    "source": "Developed RESTful APIs.",
+    "expected": true
+  },
+  {
+    "id": "postgres",
+    "target": "PostgreSQL",
+    "source": "Tối ưu truy vấn Postgres.",
+    "expected": true
+  },
+  {
+    "id": "k8s",
+    "target": "Kubernetes",
+    "source": "Deployed on K8s.",
+    "expected": true
+  },
+  {
+    "id": "react-web",
+    "target": "React.js",
+    "source": "Web frontend using ReactJS.",
+    "expected": true
+  },
+  {
+    "id": "spring-boot",
+    "target": "Spring Boot",
+    "source": "Java and SpringBoot.",
+    "expected": true
+  },
+  {
+    "id": "java-exact",
+    "target": "Java",
+    "source": "Viết dịch vụ bằng Java.",
+    "expected": true
+  },
+  {
+    "id": "go-context",
+    "target": "Go",
+    "source": "Lập trình Go cho dịch vụ nội bộ.",
+    "expected": true
+  },
+  {
+    "id": "go-listed",
+    "target": "Go",
+    "source": "Go",
+    "expected": true
+  },
+  {
+    "id": "golang",
+    "target": "Go",
+    "source": "Built services in Golang.",
+    "expected": true
+  },
+  {
+    "id": "generic-api",
+    "target": "RESTful API",
+    "source": "Wrote generic API documentation.",
+    "expected": false
+  },
+  {
+    "id": "web-api",
+    "target": "RESTful API",
+    "source": "Built Web APIs using SOAP.",
+    "expected": false
+  },
+  {
+    "id": "graphql",
+    "target": "RESTful API",
+    "source": "Used GraphQL API.",
+    "expected": false
+  },
+  {
+    "id": "rest-verb",
+    "target": "RESTful API",
+    "source": "Organized the rest of the team.",
+    "expected": false
+  },
+  {
+    "id": "javascript",
+    "target": "Java",
+    "source": "Implemented JavaScript.",
+    "expected": false
+  },
+  {
+    "id": "spring-framework",
+    "target": "Spring Boot",
+    "source": "Worked with Spring Framework.",
+    "expected": false
+  },
+  {
+    "id": "spring-cloud",
+    "target": "Spring Boot",
+    "source": "Used Spring Cloud.",
+    "expected": false
+  },
+  {
+    "id": "react-native",
+    "target": "React.js",
+    "source": "Shipped a React Native app.",
+    "expected": false
+  },
+  {
+    "id": "pgvector",
+    "target": "PostgreSQL",
+    "source": "Evaluated pgvector.",
+    "expected": false
+  },
+  {
+    "id": "go-verb",
+    "target": "Go",
+    "source": "Go to weekly meetings.",
+    "expected": false
+  },
+  {
+    "id": "node-generic",
+    "target": "Node.js",
+    "source": "Managed a cluster node.",
+    "expected": false
+  },
+  {
+    "id": "ts-generic",
+    "target": "TypeScript",
+    "source": "Project code TS-44.",
+    "expected": false
+  },
+  {
+    "id": "typo-postgres",
+    "target": "PostgreSQL",
+    "source": "Prototyped Postgressql.",
+    "expected": false
+  },
+  {
+    "id": "typo-k8s",
+    "target": "Kubernetes",
+    "source": "Studied Kubernets.",
+    "expected": false
+  },
+  {
+    "id": "c-plus-plus",
+    "target": "C",
+    "source": "Used C++.",
+    "expected": false
+  },
+  {
+    "id": "node-negate",
+    "target": "Node.js",
+    "source": "No experience with Node.js.",
+    "expected": false
+  },
+  {
+    "id": "reverse-generic",
+    "target": "API",
+    "source": "Built RESTful API services.",
+    "expected": false
+  },
+  {
+    "id": "rest-separate",
+    "target": "REST",
+    "source": "Evaluated RESTful interfaces.",
+    "expected": false
+  },
+  {
+    "id": "react-native-reverse",
+    "target": "React Native",
+    "source": "Xây dựng giao diện web bằng React.js.",
+    "expected": false
+  },
+  {
+    "id": "pgsql-extension-reverse",
+    "target": "pgvector",
+    "source": "Maintained PostgreSQL databases.",
+    "expected": false
+  },
+  {
+    "id": "negated-vietnamese",
+    "target": "PostgreSQL",
+    "source": "Chưa sử dụng PostgreSQL.",
+    "expected": false
+  },
+  {
+    "id": "negated-then-affirmed",
+    "target": "Node.js",
+    "source": "Never used Node.js in 2020. Built a project with Node.js in 2024.",
+    "expected": true
+  },
+  {
+    "id": "go-source-vietnamese",
+    "target": "Go",
+    "source": "Thành thạo Go trong phát triển dịch vụ.",
+    "expected": true
+  },
+  {
+    "id": "api-phrase-in-context",
+    "target": "RESTful API",
+    "source": "Xây dựng REST API: viết endpoint và kiểm thử.",
+    "expected": true
+  }
+]

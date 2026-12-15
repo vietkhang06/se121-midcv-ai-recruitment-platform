@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from app.services.normalizer import normalize_skill_name
 
 def test_positive_alias_normalization():
-    assert normalize_skill_name("Spring Framework") == "Spring Boot"
+    assert normalize_skill_name("Spring Framework") == "Spring Framework"
     assert normalize_skill_name("postgres") == "PostgreSQL"
     assert normalize_skill_name("GA4") == "Google Analytics 4"
     assert normalize_skill_name("TS") == "TypeScript"

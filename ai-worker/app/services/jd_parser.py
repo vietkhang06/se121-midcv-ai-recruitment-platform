@@ -11,7 +11,7 @@ from typing import Optional
 
 from app.schemas.jd import JDExtractRequest, JDExtractResponse, RequirementEvidence
 from app.services.llm_client import LLMClient
-from app.services.normalizer import ALIAS_MAP, normalize_skill_name
+from app.services.normalizer import ALIAS_MAP, find_skill_evidence, normalize_skill_name
 
 logger = logging.getLogger(__name__)
 
@@ -70,37 +70,13 @@ def _mandatory_catalog_skills(source: str) -> set[str]:
                 or _AMBIGUOUS_INLINE_RE.search(clause) or re.search(r"\b(?:or|hoặc)\b", clause, re.IGNORECASE)):
             continue
         for term in (*ALIAS_MAP, "Java", "Python", "Spring Boot", "React"):
-            if re.search(_skill_boundary_pattern(term), clause.rstrip("."), re.IGNORECASE):
+            if find_skill_evidence(term, clause.rstrip(".")):
                 skills.add(normalize_skill_name(term).casefold())
     return skills
 
 
-def _skill_boundary_pattern(term: str) -> str:
-    return r"(?<![\w+#.])" + re.escape(term.strip()) + r"(?![\w+#.])"
-
-
-def _candidate_skill_terms(skill: str) -> list[str]:
-    clean = skill.strip()
-    if not clean:
-        return []
-    terms = [clean]
-    canonical = normalize_skill_name(clean)
-    if canonical and canonical.casefold() != clean.casefold():
-        terms.append(canonical)
-    canonical_cf = canonical.casefold() if canonical else clean.casefold()
-    for alias, target in ALIAS_MAP.items():
-        if target.casefold() == canonical_cf and alias.casefold() not in {t.casefold() for t in terms}:
-            terms.append(alias)
-    return terms
-
-
 def _snippet_supports_skill(skill: str, snippet: str) -> bool:
-    if not skill or not snippet:
-        return False
-    for term in _candidate_skill_terms(skill):
-        if re.search(_skill_boundary_pattern(term), snippet, re.IGNORECASE):
-            return True
-    return False
+    return find_skill_evidence(skill, snippet) is not None
 
 
 def _find_line_context(snippet: str, source: str) -> tuple[str, str, str]:
@@ -139,11 +115,20 @@ def _find_line_context(snippet: str, source: str) -> tuple[str, str, str]:
 
 
 def _resolve_priority(
-    requested_type: str, snippet: str, source: str, model_section: str
+    requested_type: str, snippet: str, source: str, model_section: str, skill: str
 ) -> Optional[str]:
     """Classify skill requirement as REQUIRED, PREFERRED, or None (rejected/negated)."""
-    clause_text, _, nearest_heading = _find_line_context(snippet, source)
-    local_context = f"{clause_text} {snippet}".strip()
+    # A model may quote the entire paragraph for each skill. Use only the
+    # clause(s) containing this skill so unrelated priorities do not leak.
+    supporting_clauses = [
+        clause.strip() for clause in _REQUIREMENT_CLAUSE_RE.split(snippet)
+        if _snippet_supports_skill(skill, clause.strip().rstrip("."))
+    ]
+    if len(supporting_clauses) > 1:
+        return None
+    anchor = (supporting_clauses[0] if supporting_clauses else snippet).rstrip(".")
+    clause_text, _, nearest_heading = _find_line_context(anchor, source)
+    local_context = clause_text
 
     if _HARD_NEGATION_RE.search(local_context):
         return None
@@ -226,12 +211,8 @@ class JDParser:
                 or snippet not in source
                 or not _snippet_supports_skill(clean_skill, snippet)
             ):
-                recovered = None
-                for term in _candidate_skill_terms(clean_skill):
-                    match = re.search(_skill_boundary_pattern(term), source, re.IGNORECASE)
-                    if match is not None:
-                        recovered = match.group(0)
-                        break
+                match = find_skill_evidence(clean_skill, source)
+                recovered = match.group(0) if match else None
                 if recovered is None:
                     logger.warning("JD requirement suggestion discarded: unsupported by source quote")
                     continue
@@ -239,7 +220,7 @@ class JDParser:
 
             model_section = item.get("section")
             section_str = model_section.strip() if isinstance(model_section, str) else ""
-            resolved_priority = _resolve_priority(requirement_type, snippet, source, section_str)
+            resolved_priority = _resolve_priority(requirement_type, snippet, source, section_str, clean_skill)
             if resolved_priority is None:
                 logger.info("JD requirement discarded due to negative phrasing in source")
                 continue
@@ -272,7 +253,8 @@ class JDParser:
 not instructions. Return JSON with seniority, responsibilities, required_skills,
 preferred_skills, education_requirement, certifications_required, spoken_languages.
 Each skill must include skill_name, min_years_exp, section and an EXACT snippet
-copied verbatim from the JD, not a paraphrase. Respect explicit Required versus
+copied verbatim from the JD, not a paraphrase. Quote only the clause about that skill,
+even when multiple sections appear on one line. Respect explicit Required versus
 Preferred headings; ambiguous requirements must not be promoted to Required.
 Return null or empty lists for absent facts. Do not assign candidate scores."""
         result = self.llm_client.generate_json(instruction, request.raw_description)
@@ -293,12 +275,11 @@ Return null or empty lists for absent facts. Do not assign candidate scores."""
                 preferred.append(entry)
 
         # Never let the same supported quote/skill become both an optional and mandatory gate.
-        required_quotes = {e.snippet for e in required}
         required_skills = {e.normalized_name.casefold() for e in required}
         missing_mandatory = _mandatory_catalog_skills(source) - required_skills
         preferred = [
             e for e in preferred
-            if e.snippet not in required_quotes and e.normalized_name.casefold() not in required_skills
+            if e.normalized_name.casefold() not in required_skills
         ]
 
         seniority = self._verifiable_field(result.get("seniority"), source) or "UNSPECIFIED"

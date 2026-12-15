@@ -40,6 +40,16 @@ def test_missing_optional_skill_does_not_make_extraction_partial():
     assert result.status == "SUCCESS"
 
 
+def test_one_line_mixed_language_quote_keeps_skill_priority_local():
+    text = "Backend Engineer. Required skills: Java and PostgreSQL. Ưu tiên: Docker."
+    items = [{"skill_name": skill, "snippet": text} for skill in ("Java", "PostgreSQL", "Docker")]
+    result = JDParser(Stub({"preferred_skills": items})).parse_job_description(_req(text))
+    assert result.status == "SUCCESS"
+    assert [item.normalized_name for item in result.required_skills] == ["Java", "PostgreSQL"]
+    assert [item.normalized_name for item in result.preferred_skills] == ["Docker"]
+    assert all(item.snippet in text for item in result.required_skills + result.preferred_skills)
+
+
 def test_reject_hallucinated_qualifications_and_default_seniority():
     text = "Job posting: Maintain reporting dashboards."
     model_output = {"seniority": "Senior", "required_skills": [
