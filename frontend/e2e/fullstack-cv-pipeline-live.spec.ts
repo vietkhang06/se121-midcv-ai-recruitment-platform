@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 type Credentials = { email: string; password: string };
 type Session = { accessToken: string; refreshToken: string };
 
-const apiBase = (process.env.MIDCV_E2E_API_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
+const apiBase = (process.env.MIDCV_E2E_API_URL ?? '').replace(/\/$/, '');
 const candidate: Credentials | null = process.env.MIDCV_E2E_CANDIDATE_EMAIL && process.env.MIDCV_E2E_CANDIDATE_PASSWORD
   ? { email: process.env.MIDCV_E2E_CANDIDATE_EMAIL.trim(), password: process.env.MIDCV_E2E_CANDIDATE_PASSWORD }
   : null;
@@ -16,6 +16,7 @@ const jobId = process.env.MIDCV_E2E_CV_PIPELINE_JOB_ID?.trim();
 const liveEnabled = process.env.MIDCV_E2E_CV_PIPELINE === '1' && Boolean(candidate && hr && jobId);
 
 async function login(request: APIRequestContext, credentials: Credentials): Promise<Session> {
+  if (!apiBase) throw new Error('Cần MIDCV_E2E_API_URL của Backend thử trước khi đăng nhập.');
   const response = await request.post(`${apiBase}/api/v1/auth/login`, {
     data: credentials,
     timeout: 20_000,

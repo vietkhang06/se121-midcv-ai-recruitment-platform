@@ -19,9 +19,10 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.*;
@@ -33,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Real HTTP + PostgreSQL + filesystem. Local MOCK mail is explicit; not SMTP/provider acceptance. */
 @EnabledIfEnvironmentVariable(named="MIDCV_TASK_HTTP",matches="true")
+@org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
     "app.worker-enabled=false","spring.jpa.open-in-view=false","app.email-mode=MOCK",
     "jwt.secret=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -466,6 +468,88 @@ class TaskHttpAcceptanceTest {
         var draft=call(HttpMethod.POST,"/api/v1/jobs/draft",body,hr);assertEquals(200,call(HttpMethod.DELETE,"/api/v1/jobs/"+data(draft).path("id").asText(),null,hr).getStatusCode().value());
     }
 
+    @Test void structuredSalaryModesRoundTripAndKeepTenantBoundary() throws Exception {
+        Hiring fixture = hiring("CONFIRMED");
+        String owner = login(fixture.hr()).path("accessToken").asText();
+        String candidateToken = access();
+        String otherHr = login(actor(Role.HR)).path("accessToken").asText();
+        Map<String, Object> payload = new LinkedHashMap<>(Map.of(
+                "title", "Structured compensation", "industry", "Technology", "seniority", "JUNIOR",
+                "description", "Published role with transparent compensation", "employmentType", "ONSITE",
+                "salaryCurrency", "USD", "salaryBasis", "NET", "salaryPeriod", "HOUR",
+                "applicationDeadline", JobDeadline.today().plusDays(7).toString()));
+        payload.put("vacancyCount", 1);
+        payload.put("bonusDescription", "Performance bonus");
+        payload.put("commissionDescription", "Quarterly commission");
+        payload.put("allowanceDescription", "Transport allowance");
+        payload.put("salaryMode", "UNDISCLOSED");
+
+        var created = call(HttpMethod.POST, "/api/v1/jobs/draft", payload, owner);
+        assertEquals(201, created.getStatusCode().value(), created.getBody());
+        String path = "/api/v1/jobs/" + data(created).path("id").asText();
+        assertEquals(403, call(HttpMethod.PUT, path, payload, candidateToken).getStatusCode().value());
+        var foreignUpdate = call(HttpMethod.PUT, path, payload, otherHr);
+        assertTrue(Set.of(403, 404).contains(foreignUpdate.getStatusCode().value()), foreignUpdate.getBody());
+
+        for (String mode : List.of("UNDISCLOSED", "NEGOTIABLE", "FIXED", "RANGE", "FROM", "UP_TO", "STIPEND")) {
+            payload.put("salaryMode", mode);
+            payload.remove("minSalary");
+            payload.remove("maxSalary");
+            if (Set.of("FIXED", "RANGE", "FROM", "STIPEND").contains(mode)) payload.put("minSalary", 0);
+            if (Set.of("FIXED", "RANGE", "UP_TO", "STIPEND").contains(mode)) {
+                payload.put("maxSalary", Set.of("FIXED", "STIPEND").contains(mode) ? 0 : 15);
+            }
+            var updated = call(HttpMethod.PUT, path, payload, owner);
+            assertEquals(200, updated.getStatusCode().value(), updated.getBody());
+            assertEquals(mode, data(updated).path("salaryMode").asText());
+            var row = db.queryForMap("SELECT * FROM jobs WHERE id=?", UUID.fromString(path.substring(path.lastIndexOf('/') + 1)));
+            assertEquals(mode, row.get("salary_mode"));
+            assertEquals("NET", row.get("salary_basis"));
+            assertEquals("HOUR", row.get("salary_period"));
+            assertEquals(payload.get("minSalary"), row.get("min_salary") == null ? null : ((BigDecimal) row.get("min_salary")).intValueExact());
+            assertEquals(payload.get("maxSalary"), row.get("max_salary") == null ? null : ((BigDecimal) row.get("max_salary")).intValueExact());
+        }
+        assertEquals(200, call(HttpMethod.POST, path + "/publish", null, owner).getStatusCode().value());
+        var publicJob = data(call(HttpMethod.GET, path, null, null));
+        assertEquals("STIPEND", publicJob.path("salaryMode").asText());
+        assertEquals("USD", publicJob.path("salaryCurrency").asText());
+        assertEquals("Transport allowance", publicJob.path("allowanceDescription").asText());
+        assertEquals("Performance bonus", publicJob.path("bonusDescription").asText());
+        assertEquals("Quarterly commission", publicJob.path("commissionDescription").asText());
+        payload.put("salaryMode", "RANGE");
+        payload.put("minSalary", 100);
+        payload.put("maxSalary", 99);
+        assertEquals(400, call(HttpMethod.PUT, path, payload, owner).getStatusCode().value());
+    }
+
+    @Test void featuredSearchAppliesPromotionBeforePaginationAndMatchesSkills() throws Exception {
+        Hiring employer = hiring("CONFIRMED");
+        String owner = login(employer.hr()).path("accessToken").asText();
+        String token = "Discovery" + UUID.randomUUID().toString().replace("-", "");
+        List<String> ids = new ArrayList<>();
+        for (int index = 0; index < 3; index++) {
+            var draft = call(HttpMethod.POST, "/api/v1/jobs/draft", Map.of(
+                    "title", "Search fixture " + index, "industry", "Technology", "seniority", "JUNIOR",
+                    "description", "Test publication", "employmentType", "ONSITE", "vacancyCount", 1,
+                    "applicationDeadline", JobDeadline.today().plusDays(7).toString(),
+                    "requirements", List.of(Map.of("skillName", token, "type", "REQUIRED"))), owner);
+            assertEquals(201, draft.getStatusCode().value(), draft.getBody());
+            String id = data(draft).path("id").asText();
+            assertEquals(200, call(HttpMethod.POST, "/api/v1/jobs/" + id + "/publish", null, owner).getStatusCode().value());
+            ids.add(id);
+        }
+        db.update("UPDATE jobs SET promoted_until=now()+interval '1 day' WHERE id=?", UUID.fromString(ids.get(0)));
+        db.update("UPDATE jobs SET promoted_until=now()-interval '1 day' WHERE id=?", UUID.fromString(ids.get(1)));
+        String search = "/api/v1/jobs?industry=Technology&query=" + token + "&size=1&page=";
+        List<String> actual = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            var response = data(call(HttpMethod.GET, search + page, null, null));
+            assertEquals(3, response.path("totalElements").asInt());
+            actual.add(response.path("content").get(0).path("id").asText());
+        }
+        assertEquals(List.of(ids.get(0), ids.get(2), ids.get(1)), actual);
+    }
+
     @Test void businessEvidenceHashAndPermissionMatrix() throws Exception {
         Hiring h=hiring("DRAFT");UUID certificate=UUID.randomUUID();
         h.version().setStructuredJsonContent("{\"summary\":\"Java backend\",\"certifications\":[{\"id\":\""+certificate+"\",\"name\":\"Fixture certificate\"}]}");versions.saveAndFlush(h.version());
@@ -570,11 +654,11 @@ class TaskHttpAcceptanceTest {
         sqlCounts.put("audit", db.queryForObject("SELECT COUNT(*) FROM admin_audit_logs", Long.class));
 
         Map<String, String> endpoints = Map.of(
-                "users", "/api/v1/admin/users?size=200",
-                "jobs", "/api/v1/admin/jobs?size=200",
-                "reports", "/api/v1/admin/reports?size=200",
-                "taxonomy", "/api/v1/admin/taxonomy/skills?size=200",
-                "audit", "/api/v1/admin/audit-logs?size=200");
+                "users", "/api/v1/admin/users?size=100",
+                "jobs", "/api/v1/admin/jobs?size=100",
+                "reports", "/api/v1/admin/reports?size=100",
+                "taxonomy", "/api/v1/admin/taxonomy/skills?size=100",
+                "audit", "/api/v1/admin/audit-logs?size=100");
         for (var entry : endpoints.entrySet()) {
             var response = call(HttpMethod.GET, entry.getValue(), null, adminToken);
             assertEquals(200, response.getStatusCode().value(), "Admin endpoint " + entry.getKey());

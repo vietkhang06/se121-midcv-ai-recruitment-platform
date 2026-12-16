@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 const env = process.env;
+const api = env.MIDCV_E2E_API_URL || 'http://localhost:' + (env.MIDCV_QA_BACKEND_PORT || '8080');
 // Route only this Chrome session to an isolated QA backend, preserving the FE origin.
 const port = env.MIDCV_QA_BACKEND_PORT;
 if (port) {
@@ -38,7 +39,7 @@ test('01: Trang chủ và đường dẫn tìm việc', async ({page}) => {
 });
 
 test('02: Lọc danh sách theo tiêu đề tin đã đăng', async ({page, request}) => {
-  const res = await request.get('http://localhost:' + (port || '8080') + '/api/v1/jobs?page=0&size=20');
+  const res = await request.get(api + '/api/v1/jobs?page=0&size=20');
   const jobs = (await res.json()).data.content;
   const title = jobs[0].title;
   const other = jobs.find((j: {title:string}) => !j.title.includes(title)).title;

@@ -52,12 +52,15 @@ export const sandboxProblems = {
   FRONTEND_ORIGIN_INVALID: "Địa chỉ quay về MidCV sau thanh toán đang thiếu hoặc sai định dạng.",
 } as const;
 
+export type BillingPlan = { code: string; name: string; amountVnd: number; durationDays: number; benefits: string[] };
+
 export type BillingDashboard = {
   sandbox: boolean;
   sandboxStatus?: "READY" | keyof typeof sandboxProblems;
   userId: string;
   current: { effective_plan: string; expires_at: string | null };
-  plans: { code: string; name: string; amountVnd: number; durationDays: number; benefits: string[] }[];
+  plans: BillingPlan[];
+  purchaseEligibility?: { allowed: boolean; verificationStatus?: string; operationalStatus?: string; requiresBillingAssignment?: boolean };
   orders: BillingOrder[];
 };
 

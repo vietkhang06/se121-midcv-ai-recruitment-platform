@@ -82,11 +82,15 @@ public class JobService {
                 .aiScreeningPolicyVersion(1)
                 .occupationCodes(request.getOccupationCodes() == null
                         ? List.of() : List.copyOf(request.getOccupationCodes()))
-                .minSalary(Boolean.TRUE.equals(request.getSalaryNegotiable())
-                        ? null : request.getMinSalary())
-                .maxSalary(Boolean.TRUE.equals(request.getSalaryNegotiable())
-                        ? null : request.getMaxSalary())
-                .salaryNegotiable(Boolean.TRUE.equals(request.getSalaryNegotiable()))
+                .minSalary(request.getMinSalary())
+                .maxSalary(request.getMaxSalary())
+                .salaryNegotiable(JobCompensation.negotiable(request))
+                .salaryMode(request.getSalaryMode())
+                .salaryPeriod(JobCompensation.period(request))
+                .salaryBasis(JobCompensation.basis(request))
+                .bonusDescription(request.getBonusDescription())
+                .commissionDescription(request.getCommissionDescription())
+                .allowanceDescription(request.getAllowanceDescription())
                 .salaryCurrency(request.getSalaryCurrency() == null
                         ? "VND" : request.getSalaryCurrency())
                 .location(request.getLocation())
@@ -264,11 +268,17 @@ public class JobService {
         job.setIndustryOther(trimToNull(request.getIndustryOther()));
         job.setSeniority(request.getSeniority());
         job.setSeniorityOther(trimToNull(request.getSeniorityOther()));
-        job.setMinSalary(Boolean.TRUE.equals(request.getSalaryNegotiable())
-                ? null : request.getMinSalary());
-        job.setMaxSalary(Boolean.TRUE.equals(request.getSalaryNegotiable())
-                ? null : request.getMaxSalary());
-        job.setSalaryNegotiable(Boolean.TRUE.equals(request.getSalaryNegotiable()));
+        if (request.getSalaryMode() != null || !JobCompensation.sameLegacyAmounts(job, request)) {
+            job.setMinSalary(request.getMinSalary());
+            job.setMaxSalary(request.getMaxSalary());
+            job.setSalaryNegotiable(JobCompensation.negotiable(request));
+            job.setSalaryMode(request.getSalaryMode());
+            job.setSalaryPeriod(JobCompensation.period(request));
+            job.setSalaryBasis(JobCompensation.basis(request));
+            job.setBonusDescription(request.getBonusDescription());
+            job.setCommissionDescription(request.getCommissionDescription());
+            job.setAllowanceDescription(request.getAllowanceDescription());
+        }
         job.setSalaryCurrency(request.getSalaryCurrency() == null
                 ? "VND" : request.getSalaryCurrency());
         job.setLocation(request.getLocation());
@@ -369,31 +379,7 @@ public class JobService {
     @Transactional(readOnly = true)
     public com.platform.recruitment.common.PageResponse<JobResponse> getPublishedJobs(
             String industry, int page, int size, String sort, String direction) {
-        org.springframework.data.domain.Pageable pageable =
-                com.platform.recruitment.common.PaginationUtils.createPageable(
-                        page, size, sort, direction, ALLOWED_JOB_SORT_FIELDS, "createdAt");
-
-        org.springframework.data.domain.Page<Job> jobs;
-        if (industry != null && !industry.isBlank()) {
-            jobs = jobRepository.findByStatusAndIndustryAndCompanyOperationalStatus(
-                    JobStatus.PUBLISHED,
-                    industry,
-                    com.platform.recruitment.company.CompanyOperationalStatus.ACTIVE,
-                    JobDeadline.today(), pageable);
-        } else {
-            jobs = jobRepository.findByStatusAndCompanyOperationalStatus(
-                    JobStatus.PUBLISHED,
-                    com.platform.recruitment.company.CompanyOperationalStatus.ACTIVE,
-                    JobDeadline.today(), pageable);
-        }
-
-        List<JobResponse> content = jobs.getContent().stream().map(this::mapToResponse).toList();
-        String sortField = (sort == null || sort.isBlank()) ? "createdAt" : sort;
-        String sortDir = (direction == null || direction.isBlank())
-                ? "desc" : direction.toLowerCase();
-
-        return com.platform.recruitment.common.PageResponse.of(
-                jobs, content, sortField, sortDir);
+        return searchPublishedJobs(industry, null, null, page, size, sort, direction);
     }
 
     @Transactional(readOnly = true)
@@ -471,8 +457,14 @@ public class JobService {
                     "Từ khóa tìm kiếm quá dài.");
         }
 
-        var pageable = com.platform.recruitment.common.PaginationUtils.createPageable(
+        var validatedPageable = com.platform.recruitment.common.PaginationUtils.createPageable(
                 page, size, sort, direction, ALLOWED_JOB_SORT_FIELDS, "createdAt");
+        boolean byNewest = (sort == null || sort.isBlank() || "createdAt".equals(sort))
+                && (direction == null || direction.isBlank() || "desc".equalsIgnoreCase(direction));
+        var pageable = byNewest
+                ? org.springframework.data.domain.PageRequest.of(validatedPageable.getPageNumber(), validatedPageable.getPageSize())
+                : validatedPageable;
+        var now = java.time.ZonedDateTime.now();
 
         org.springframework.data.jpa.domain.Specification<Job> spec = (job, cq, cb) -> {
             var clauses = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
@@ -492,15 +484,27 @@ public class JobService {
 
             if (query != null && !query.isBlank()) {
                 String q = literalLike(query);
+                var matchingSkills = cq.subquery(Integer.class);
+                var skill = matchingSkills.correlate(job).join("requirements");
+                matchingSkills.select(cb.literal(1))
+                        .where(cb.like(cb.lower(skill.get("skillName")), q, '!'));
                 clauses.add(cb.or(
                         cb.like(cb.lower(job.get("title")), q, '!'),
                         cb.like(cb.lower(job.get("description")), q, '!'),
-                        cb.like(cb.lower(job.get("company").get("name")), q, '!')));
+                        cb.like(cb.lower(job.get("company").get("name")), q, '!'),
+                        cb.exists(matchingSkills)));
             }
 
             if (location != null && !location.isBlank()) {
                 clauses.add(cb.like(
                         cb.lower(job.get("location")), literalLike(location), '!'));
+            }
+
+            if (byNewest && cq != null && !Long.class.equals(cq.getResultType()) && !long.class.equals(cq.getResultType())) {
+                var priority = cb.<Integer>selectCase()
+                        .when(cb.greaterThan(job.<java.time.ZonedDateTime>get("promotedUntil"), now), 0)
+                        .otherwise(1);
+                cq.orderBy(cb.asc(priority), cb.desc(job.get("createdAt")), cb.desc(job.get("id")));
             }
 
             return cb.and(clauses.toArray(jakarta.persistence.criteria.Predicate[]::new));
@@ -536,6 +540,8 @@ public class JobService {
         return JobResponse.builder()
                 .id(job.getId())
                 .aiScreeningAvailable(job.supportsAiScreening())
+                .promoted(job.getPromotedUntil() != null && job.getPromotedUntil().isAfter(java.time.ZonedDateTime.now()))
+                .promotedUntil(job.getPromotedUntil())
                 .applicationRevision(com.platform.recruitment.embedding.VersionedEmbeddingLifecycle.applicationRevision(job))
                 .companyId(job.getCompany().getId())
                 .companyName(job.getCompany().getName())
@@ -551,7 +557,12 @@ public class JobService {
                 .salaryNegotiable(Boolean.TRUE.equals(job.getSalaryNegotiable()))
                 .salaryCurrency(job.getSalaryCurrency() == null
                         ? "VND" : job.getSalaryCurrency())
-                .salaryPeriod("MONTH")
+                .salaryMode(JobCompensation.mode(job))
+                .salaryPeriod(job.getSalaryPeriod())
+                .salaryBasis(job.getSalaryBasis())
+                .bonusDescription(job.getBonusDescription())
+                .commissionDescription(job.getCommissionDescription())
+                .allowanceDescription(job.getAllowanceDescription())
                 .location(job.getLocation())
                 .employmentType(job.getEmploymentType())
                 .employmentTypeOther(job.getEmploymentTypeOther())

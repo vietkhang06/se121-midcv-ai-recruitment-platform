@@ -2,6 +2,32 @@
 
 **Phạm vi:** 42 mã `GK-*` trong checklist chung `D:\Personal\Downloads\SE121_Checklist_7_ngay_Viet_Khang_Gia_Khang.md`. Đây là kịch bản để Gia Khang thao tác trực tiếp, đối chiếu kết quả và ghi bằng chứng. Trạng thái ban đầu nằm ở `reports/GK_QA_TOAN_BO_08_14_20261216.md`; một bước PASS không tự chuyển cả task thành DONE.
 
+## Tái hiện PR #72 trên máy khác
+
+Dùng PowerShell tại gốc repo, Java 21, Maven, Node và Chrome. Trong frontend chạy `npm ci`, `npm run test:contracts`, `npm run build`, `npm run start`. Chạy Backend theo cấu hình dev của dự án, PostgreSQL/pgvector riêng đã migrate đến V57, Mailpit và Worker. Kiểm tra DB đích trước khi ghi dữ liệu. Nếu V52 cũ có tên withdrawal_and_ranking_sources, dùng DB QA mới theo master và tạo lại dữ liệu. Không sửa lịch sử Flyway của DB dùng chung.
+
+Dùng `-FromEnvironment` cho ba nhóm dưới đây. Chế độ này bỏ qua đường dẫn cá nhân, XML và tệp JSON của Gia Khang. Tất cả tên biến trong bảng cần thêm tiền tố `MIDCV_E2E_`. Nạp mật khẩu từ kho bí mật vào phiên PowerShell cục bộ.
+
+| Nhóm | Biến bắt buộc và cách chọn |
+|---|---|
+| Cả ba | API_URL là URL gốc Backend local, không gồm /api/v1. HR_A_EMAIL, HR_A_PASSWORD của HR công ty VERIFIED. HR_A_JOB_ID là JD đã đăng có yêu cầu và quyền AI. HR_A_APPLICATION_ID là đơn đã chấm PGVECTOR_READY thuộc JD, HR có quyền xem chi tiết. |
+| RESCORE và STABLE | CANDIDATE_EMAIL, CANDIDATE_PASSWORD của chủ đơn. CV_ID lấy từ appliedCvId của GET /api/v1/recruiter/applications/{id}. Dùng CV thử riêng đã xác nhận, không có chỉnh sửa chưa lưu. Mỗi lần RESCORE tạo thêm một bản CV và chấm lại đơn. |
+| STABLE và LIVE3 | WEB_URL là URL FE local. DEMO_EMAIL, DEMO_PASSWORD của HR có quyền xem GITHUB_APP (ID đơn có inspection PUBLIC_ONLY, có ngôn ngữ và repo). Bảng xếp hạng HR A cần ít nhất hai ứng viên khác tên. |
+| STABLE | FRESH_JOB_ID là JD đang mở mà Candidate chưa nộp. Đơn HR_A_APPLICATION_ID phải có GitHub chưa liên kết để kiểm nhánh thiếu bằng chứng. |
+
+```powershell
+$env:MIDCV_E2E_WEB_URL = 'http://localhost:3000'
+$env:MIDCV_E2E_API_URL = 'http://localhost:8080'
+# Nạp các biến tài khoản và ID ở bảng trên trước khi chạy.
+powershell -NoProfile -File reports/run_gk_full_qa.ps1 -FromEnvironment -Group RESCORE
+powershell -NoProfile -File reports/run_gk_full_qa.ps1 -FromEnvironment -Group STABLE
+powershell -NoProfile -File reports/run_gk_full_qa.ps1 -FromEnvironment -Group LIVE3
+```
+
+Nếu FE build với API mặc định nhưng Backend dùng cổng khác, đặt thêm `MIDCV_QA_BACKEND_PORT` bằng cổng API_URL và cho phép origin WEB_URL ở CORS. Ví dụ vòng tích hợp dùng 3072 và 18072. Với RESCORE, đặt WEB_URL đến FE đang chạy để Playwright không tự khởi động FE. Kết quả mặc định ở `$env:TEMP/midcv-qa/group_*/results.json` hoặc chỉ định `-OutputRoot`. LIVE3 là tập con 03, 16, 17 của STABLE. Không tính SKIP là đạt.
+
+RESCORE kiểm ID CV, phiên bản đã nộp và snapshot, tạo phiên bản mới khác ID, gọi POST chấm lại đồng bộ rồi đợi Match Inspection tối đa 90 giây. Phải khớp applicationId, cvVersionId, jdVersionId, overallScore và PGVECTOR_READY. Điểm có thể giữ nguyên vì đơn vẫn ghim phiên bản cũ.
+
 ## 0. Chuẩn bị một lần
 
 1. Mở `http://localhost:3000`. Các trang hỗ trợ: việc làm `/jobs`, đăng ký `/register`, đăng nhập `/login`, thư viện CV `/candidate/cvs`, đơn của tôi `/candidate/applications`, HR `/recruiter`, việc làm HR `/recruiter/jobs`.

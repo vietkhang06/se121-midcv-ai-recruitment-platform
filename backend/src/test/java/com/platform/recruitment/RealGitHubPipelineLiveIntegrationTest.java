@@ -27,7 +27,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * End-to-End Live Integration Test verifying the entire GitHub Pipeline across:
  * Spring Boot -> JobQueue (PostgreSQL) -> PipelineWorker -> AiWorkerClient -> AI Worker (port 8000) -> GitHub API -> PostgreSQL persistence & retrieval.
  */
-@SpringBootTest(properties = {"app.worker-enabled=true", "midcv.worker-enabled=true"})
+@SpringBootTest(properties = {
+        "app.worker-enabled=true",
+        "midcv.worker-enabled=true",
+        "app.ai-worker.url=${MIDCV_LIVE_WORKER_URL:http://127.0.0.1:8000/internal/ai}"
+})
 public class RealGitHubPipelineLiveIntegrationTest {
 
     @Autowired private CandidateService candidateService;
@@ -48,18 +52,9 @@ public class RealGitHubPipelineLiveIntegrationTest {
         org.junit.jupiter.api.Assumptions.assumeTrue(pipelineWorker != null,
                 "PipelineWorker is disabled; live GitHub pipeline requires an enabled worker");
         org.junit.jupiter.api.Assumptions.assumeTrue(
-                isAiWorkerReachable(),
-                "FastAPI AI Worker (http://127.0.0.1:8000) is not reachable; skipping live GitHub pipeline test"
+                RealAiWorkerLiveIntegrationTest.isAiWorkerReachable(),
+                "Không kết nối được AI Worker đã cấu hình cho ca GitHub live"
         );
-    }
-
-    private static boolean isAiWorkerReachable() {
-        try (java.net.Socket socket = new java.net.Socket()) {
-            socket.connect(new java.net.InetSocketAddress("127.0.0.1", 8000), 500);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     @AfterEach

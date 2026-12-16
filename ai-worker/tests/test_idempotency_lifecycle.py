@@ -26,7 +26,7 @@ def test_idempotent_processing_same_cv_version_twice():
     assert res2.status == "SUCCESS"
     assert len(res1.skills) == len(res2.skills)
 
-def test_idempotent_processing_same_jd_twice():
+def test_idempotent_processing_same_jd_twice(complete_java_jd_provider):
     jd_parser = JDParser()
     req = JDExtractRequest(
         job_id="job-888",
@@ -41,4 +41,5 @@ def test_idempotent_processing_same_jd_twice():
     assert res1.job_id == res2.job_id
     assert res1.status == "SUCCESS"
     assert res2.status == "SUCCESS"
-    assert len(res1.required_skills) == len(res2.required_skills)
+    assert res1.required_skills == res2.required_skills
+    assert {skill.normalized_name for skill in res1.required_skills} == {"Java", "Spring Boot"}

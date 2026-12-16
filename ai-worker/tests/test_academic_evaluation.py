@@ -31,7 +31,7 @@ def test_synonymous_skill_normalization():
         ("react.js", "React"),
         ("reactjs", "React"),
         ("springboot", "Spring Boot"),
-        ("spring framework", "Spring Boot"),
+        ("spring framework", "Spring Framework"),
         ("golang", "Go")
     ]
     for raw, expected in test_cases:

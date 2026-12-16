@@ -126,16 +126,7 @@ public class CVService {
         CandidateProfile candidate = candidateProfileRepository.findByUserIdForUpdate(candidateUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("CandidateProfile", "userId", candidateUser.getId()));
 
-        AccountPlan plan = candidate.getUser() != null && candidate.getUser().getAccountPlan() != null
-                ? candidate.getUser().getAccountPlan()
-                : (candidateUser.getAccountPlan() != null ? candidateUser.getAccountPlan() : AccountPlan.STANDARD);
-
-        int maxLimit = plan.getMaxCvLimit();
-        long currentCount = cvRepository.countActiveByCandidateId(candidate.getId());
-        if (currentCount >= maxLimit) {
-            throw new CustomException(ErrorCode.CV_QUOTA_EXCEEDED,
-                    String.format("Bạn đã đạt giới hạn tối đa %d CV của gói %s. Vui lòng nâng cấp gói hoặc xóa bớt CV cũ.", maxLimit, plan.name()));
-        }
+        enforceCvQuota(candidate, candidateUser);
 
         CV cv = CV.builder()
                 .candidate(candidate)
@@ -234,10 +225,7 @@ public class CVService {
         CandidateProfile candidate = candidateProfileRepository.findByUserId(candidateUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("CandidateProfile", "userId", candidateUser.getId()));
 
-        AccountPlan plan = candidate.getUser() != null && candidate.getUser().getAccountPlan() != null
-                ? candidate.getUser().getAccountPlan()
-                : (candidateUser.getAccountPlan() != null ? candidateUser.getAccountPlan() : AccountPlan.STANDARD);
-
+        AccountPlan plan = resolveEffectivePlan(candidate, candidateUser);
         int maxLimit = plan.getMaxCvLimit();
         long currentCount = cvRepository.countActiveByCandidateId(candidate.getId());
         long remainingSlots = Math.max(0, maxLimit - currentCount);
@@ -250,6 +238,25 @@ public class CVService {
                 .remainingSlots(remainingSlots)
                 .canUpload(canUpload)
                 .build();
+    }
+
+    private AccountPlan resolveEffectivePlan(CandidateProfile candidate, User fallbackUser) {
+        User owner = candidate.getUser() != null ? candidate.getUser() : fallbackUser;
+        return AccountPlan.resolveEffectivePlan(owner);
+    }
+
+    private void enforceCvQuota(CandidateProfile candidate, User fallbackUser) {
+        User owner = candidate.getUser() != null ? candidate.getUser() : fallbackUser;
+        if (AccountPlan.isExpiredPaidPro(owner, java.time.Instant.now())) {
+            owner.setAccountPlan(AccountPlan.STANDARD);
+        }
+        AccountPlan plan = AccountPlan.resolveEffectivePlan(owner);
+        int maxLimit = plan.getMaxCvLimit();
+        long currentCount = cvRepository.countActiveByCandidateId(candidate.getId());
+        if (currentCount >= maxLimit) {
+            throw new CustomException(ErrorCode.CV_QUOTA_EXCEEDED,
+                    String.format("Bạn đã đạt giới hạn tối đa %d CV của gói %s. Vui lòng nâng cấp gói hoặc xóa bớt CV cũ.", maxLimit, plan.name()));
+        }
     }
 
     @Transactional
@@ -325,16 +332,7 @@ public class CVService {
         CandidateProfile candidate = candidateProfileRepository.findByUserIdForUpdate(candidateUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("CandidateProfile", "userId", candidateUser.getId()));
 
-        AccountPlan plan = candidate.getUser() != null && candidate.getUser().getAccountPlan() != null
-                ? candidate.getUser().getAccountPlan()
-                : (candidateUser.getAccountPlan() != null ? candidateUser.getAccountPlan() : AccountPlan.STANDARD);
-
-        int maxLimit = plan.getMaxCvLimit();
-        long currentCount = cvRepository.countActiveByCandidateId(candidate.getId());
-        if (currentCount >= maxLimit) {
-            throw new CustomException(ErrorCode.CV_QUOTA_EXCEEDED,
-                    String.format("Bạn đã đạt giới hạn tối đa %d CV của gói %s. Vui lòng nâng cấp gói hoặc xóa bớt CV cũ.", maxLimit, plan.name()));
-        }
+        enforceCvQuota(candidate, candidateUser);
 
         String safeFileName = validateAndResolveCvFilename(file);
         String originalFileName = Optional.ofNullable(file.getOriginalFilename()).orElse(safeFileName);
@@ -427,16 +425,7 @@ public class CVService {
         CandidateProfile candidate = candidateProfileRepository.findByUserIdForUpdate(candidateUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("CandidateProfile", "userId", candidateUser.getId()));
 
-        AccountPlan plan = candidate.getUser() != null && candidate.getUser().getAccountPlan() != null
-                ? candidate.getUser().getAccountPlan()
-                : (candidateUser.getAccountPlan() != null ? candidateUser.getAccountPlan() : AccountPlan.STANDARD);
-
-        int maxLimit = plan.getMaxCvLimit();
-        long currentCount = cvRepository.countActiveByCandidateId(candidate.getId());
-        if (currentCount >= maxLimit) {
-            throw new CustomException(ErrorCode.CV_QUOTA_EXCEEDED,
-                    String.format("Bạn đã đạt giới hạn tối đa %d CV của gói %s. Vui lòng nâng cấp gói hoặc xóa bớt CV cũ.", maxLimit, plan.name()));
-        }
+        enforceCvQuota(candidate, candidateUser);
 
         String cvTitle = (title != null && !title.isBlank()) ? title : safeFileName;
 
@@ -2790,8 +2779,8 @@ public class CVService {
         log.info("ATTACHMENT_UPLOAD_STARTED correlation_id={} cv_id={} item_type={} item_id={}",
                 correlationId, cvId, type, itemId);
 
-        UUID attachmentId = UUID.randomUUID();
-        String storageKey = attachmentId + "." + ext;
+        UUID storageId = UUID.randomUUID();
+        String storageKey = storageId + "." + ext;
         Path targetPath = documents.path(storageKey);
 
         Optional<CVEvidenceAttachment> previousAttachment = cvEvidenceAttachmentRepository == null
@@ -2850,7 +2839,7 @@ public class CVService {
                 .sha256(checksum)
                 .status("UNVERIFIED")
                 .build();
-        attachment.setId(attachmentId);
+        UUID attachmentId;
 
         try {
             if (cvEvidenceAttachmentRepository != null) {
@@ -2862,6 +2851,9 @@ public class CVService {
                     cvEvidenceAttachmentRepository.flush();
                 }
                 attachment = cvEvidenceAttachmentRepository.save(attachment);
+                attachmentId = java.util.Objects.requireNonNull(attachment.getId());
+            } else {
+                attachmentId = storageId;
             }
 
             Map<String, Object> struct = objectMapper.readValue(

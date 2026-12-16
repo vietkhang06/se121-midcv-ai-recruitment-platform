@@ -80,7 +80,13 @@ export interface Job {
   salaryMax: number | null;
   salaryNegotiable?: boolean;
   salaryCurrency?: 'VND' | 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CNY' | 'KRW' | 'SGD' | 'AUD' | 'CAD';
-  salaryPeriod?: 'MONTH';
+  salaryMode?: 'UNDISCLOSED' | 'NEGOTIABLE' | 'FIXED' | 'RANGE' | 'FROM' | 'UP_TO' | 'STIPEND';
+  salaryPeriod?: 'HOUR' | 'DAY' | 'MONTH' | 'YEAR';
+  salaryBasis?: 'GROSS' | 'NET' | 'UNSPECIFIED';
+  bonusDescription?: string;
+  commissionDescription?: string;
+  allowanceDescription?: string;
+  promotedUntil?: string;
   salaryRange?: string;
   department?: string;
   publishedDate: string;

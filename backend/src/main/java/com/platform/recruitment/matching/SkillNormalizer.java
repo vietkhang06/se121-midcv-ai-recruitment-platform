@@ -20,6 +20,22 @@ public class SkillNormalizer {
         this.taxonomyService = taxonomyService;
     }
 
+    private static final Set<String> AMBIGUOUS_TERMS = Set.of("go", "node", "ts");
+    private static final Pattern CLAUSE_SEPARATOR = Pattern.compile(
+            "(?<=\\.)\\s+|[;\\n]|\\b(?:but|however|nhưng|tuy nhiên)\\b\\s*[:,]?\\s*|"
+                    + ",\\s*(?=(?:built|used|developed|worked with|sử dụng|phát triển|triển khai)\\b)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern TECH_CONTEXT = Pattern.compile(
+            "(?:skills?|kỹ năng|programming|lập trình|ngôn ngữ|using|with|built in|written in|"
+                    + "experience (?:in|with)|sử dụng|thành thạo)\\s*:?\\s*$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern SPECIFIC_REST_PREFIX = Pattern.compile("\\b(?:rest|restful)\\s+$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NEGATED_CONTEXT = Pattern.compile(
+            "\\b(?:no experience (?:with|in)|without experience (?:with|in)|never used|"
+                    + "không có kinh nghiệm(?: (?:với|về))?|chưa dùng|chưa sử dụng|không biết)"
+                    + "\\s+(?:[\\p{L}\\p{N}_+#.-]+\\s*[,/&]?\\s+){0,8}$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     private static final Map<String, String> ALIAS_MAP = new HashMap<>();
     private static final Map<String, Set<String>> SYNONYMS_MAP = new HashMap<>();
 
@@ -28,6 +44,16 @@ public class SkillNormalizer {
         registerAlias("javascript", "javascript");
         registerAlias("ts", "typescript");
         registerAlias("typescript", "typescript");
+        registerAlias("core java", "java");
+        registerAlias("lập trình java", "java");
+        registerAlias("rest api", "restful api");
+        registerAlias("rest apis", "restful api");
+        registerAlias("restful", "restful api");
+        registerAlias("restful apis", "restful api");
+        registerAlias("restful api", "restful api");
+        registerAlias("react js", "react");
+        registerAlias("go language", "go");
+        registerAlias("lập trình go", "go");
         registerAlias("postgres", "postgresql");
         registerAlias("postgresql", "postgresql");
         registerAlias("k8s", "kubernetes");
@@ -65,12 +91,13 @@ public class SkillNormalizer {
     public String getCanonicalName(String skill) {
         if (skill == null || skill.isBlank()) return "";
         String lower = skill.toLowerCase(Locale.ROOT).trim();
-        // Explicitly disallow unsafe historic taxonomy seed equivalences.
-        if (lower.equals("spring framework") || lower.equals("pgvector")) return lower;
         if (ALIAS_MAP.containsKey(lower)) return ALIAS_MAP.get(lower);
         if (taxonomyService != null) {
             Optional<TaxonomyService.TaxonomyMatch> resolved = taxonomyService.lookup(skill);
-            if (resolved.isPresent()) return resolved.get().canonicalName().toLowerCase(Locale.ROOT).trim();
+            if (resolved.isPresent()) {
+                String name = resolved.get().canonicalName().toLowerCase(Locale.ROOT).trim();
+                return ALIAS_MAP.getOrDefault(name, name);
+            }
         }
         return lower;
     }
@@ -81,6 +108,12 @@ public class SkillNormalizer {
 
     /** Returns the exact substring observed in the CV, never a generated pseudo-quotation. */
     public Optional<String> findEvidence(String targetSkill, String sourceText) {
+        return findEvidenceWithOffset(targetSkill, sourceText).map(SkillEvidence::quote);
+    }
+
+    public record SkillEvidence(String quote, int start) {}
+
+    public Optional<SkillEvidence> findEvidenceWithOffset(String targetSkill, String sourceText) {
         if (targetSkill == null || targetSkill.isBlank() || sourceText == null || sourceText.isBlank())
             return Optional.empty();
         String target = targetSkill.toLowerCase(Locale.ROOT).trim();
@@ -93,13 +126,25 @@ public class SkillNormalizer {
             // Unicode-aware boundaries prevent C/C++, Java/JavaScript, React/ReactNative etc.
             String pattern = "(?<![\\p{L}\\p{N}_+#])" + Pattern.quote(term)
                     + "(?!(?:[\\p{L}\\p{N}_+#]|\\.[\\p{L}\\p{N}_+#]))";
-            if (canonical.equals("react") && term.equals("react")) {
+            if (canonical.equals("react")) {
                 // A bare React requirement is not proven by mentioning React Native alone.
-                pattern += "(?!\\s+[Nn]ative\\b)";
+                pattern += "(?![ -]+native\\b)";
             }
             Matcher match = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
                     .matcher(sourceText);
-            if (match.find()) return Optional.of(sourceText.substring(match.start(), match.end()));
+            while (match.find()) {
+                String[] clauses = CLAUSE_SEPARATOR.split(sourceText.substring(0, match.start()), -1);
+                String prefix = clauses[clauses.length - 1].stripLeading();
+                if (canonical.equals("api") && SPECIFIC_REST_PREFIX.matcher(prefix).find()) continue;
+                if (NEGATED_CONTEXT.matcher(prefix).find()) continue;
+                if (AMBIGUOUS_TERMS.contains(term)) {
+                    int lineEnd = sourceText.indexOf('\n', match.end());
+                    String suffix = sourceText.substring(match.end(), lineEnd < 0 ? sourceText.length() : lineEnd);
+                    boolean standalone = prefix.matches("[ *•-]*") && suffix.matches("[ .;,:]*");
+                    if (!standalone && !TECH_CONTEXT.matcher(prefix).find()) continue;
+                }
+                return Optional.of(new SkillEvidence(match.group(), match.start()));
+            }
         }
         return Optional.empty();
     }

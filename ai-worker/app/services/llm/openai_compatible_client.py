@@ -249,9 +249,12 @@ class OpenAICompatibleClient:
         note_primary_chat_success(self.base_url, self.model)
         return response
 
-    def _map_http_error(self, status_code: int, response_text: str) -> None:
+    def _invalidate_inference_evidence(self) -> None:
         from app.services.provider_health import note_primary_chat_failure
         note_primary_chat_failure(self.base_url, self.model)
+
+    def _map_http_error(self, status_code: int, response_text: str) -> None:
+        self._invalidate_inference_evidence()
         raise classify_openai_compatible_error(status_code, response_text, provider=self.provider)
 
     def _classify_body(self, content_type: str, raw_bytes: bytes) -> str:
@@ -309,6 +312,7 @@ class OpenAICompatibleClient:
                 )
                 if attempts <= self.max_retries:
                     continue
+                self._invalidate_inference_evidence()
                 raise last_error
             except (httpx.TimeoutException, httpx.ReadTimeout, httpx.ConnectTimeout, asyncio.TimeoutError) as to_err:
                 logger.warning(
@@ -321,6 +325,7 @@ class OpenAICompatibleClient:
                 )
                 if attempts <= self.max_retries:
                     continue
+                self._invalidate_inference_evidence()
                 raise last_error
 
             latency_ms = int((time.time() - t0) * 1000)
@@ -419,6 +424,7 @@ class OpenAICompatibleClient:
                 )
                 if attempts <= self.max_retries:
                     continue
+                self._invalidate_inference_evidence()
                 raise last_error
             except (httpx.TimeoutException, httpx.ReadTimeout, httpx.ConnectTimeout) as to_err:
                 logger.warning(
@@ -431,6 +437,7 @@ class OpenAICompatibleClient:
                 )
                 if attempts <= self.max_retries:
                     continue
+                self._invalidate_inference_evidence()
                 raise last_error
 
             latency_ms = int((time.time() - t0) * 1000)

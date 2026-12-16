@@ -1,5 +1,6 @@
 import os
 import sys
+import httpx
 import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -12,42 +13,107 @@ from app.schemas.github import GitHubAnalyzeRequest
 # MIDCV COMPREHENSIVE GITHUB SCANNING & EVIDENCE PIPELINE TEST SUITE (GH-01 -> GH-08)
 # ==============================================================================
 
-@pytest.mark.live
-def test_gh01_valid_real_public_github_account():
-    """TEST GH-01: Valid real public GitHub account (octocat)"""
-    client = GitHubClient()
-    data = client.fetch_user_repositories("octocat")
+@pytest.fixture
+def github_http_fixture():
+    def respond(request):
+        if request.url.path == "/users/octocat":
+            return httpx.Response(200, json={"login": "octocat", "public_repos": 1})
+        if request.url.path == "/users/octocat/repos":
+            assert request.url.params["per_page"] == "100"
+            assert request.url.params["page"] == "1"
+            return httpx.Response(200, json=[{"name": "Spoon-Knife", "owner": {"login": "octocat"}}])
+        if request.url.path == "/repos/octocat/Spoon-Knife/languages":
+            return httpx.Response(200, json={"HTML": 400, "CSS": 150, "JavaScript": 50})
+        raise AssertionError(request.url.path)
+
+    return GitHubClient(api_base_url="https://github-fixture.example.test", token="",
+                        transport=httpx.MockTransport(respond))
+
+
+def test_gh01_valid_public_account_uses_http_contract(github_http_fixture):
+    """GH-01 kiểm tra hợp đồng HTTP với hồ sơ công khai trong fixture."""
+    data = github_http_fixture.fetch_user_repositories("octocat")
 
     assert data["status"] == "SYNCED"
     assert data["username"].lower() == "octocat"
     assert data["public_repos_count"] > 0
     assert len(data["repositories"]) > 0
 
-    # Ensure /languages was called and language entries are present
+    # Xác nhận dữ liệu ngôn ngữ đến từ endpoint /languages trong fixture.
     repos_with_languages = [r for r in data["repositories"] if len(r["languages"]) > 0]
-    assert len(repos_with_languages) > 0, "Expected at least one repo to contain real language data from /languages API"
+    assert len(repos_with_languages) > 0, "Fixture /languages phải cung cấp ít nhất một mục ngôn ngữ."
 
     sample_repo = repos_with_languages[0]
     sample_lang = sample_repo["languages"][0]
     assert sample_lang["bytes_count"] > 0
     assert sample_lang["percentage_ratio"] > 0.0
 
-@pytest.mark.live
-def test_gh02_repository_with_multiple_languages():
-    """TEST GH-02: Repository with multiple languages (e.g. Spoon-Knife has HTML and CSS)"""
-    client = GitHubClient()
-    data = client.fetch_user_repositories("octocat")
+def test_gh02_repository_with_multiple_languages(github_http_fixture):
+    """GH-02 kiểm tra tỉ lệ ngôn ngữ của kho Spoon-Knife từ số byte trong fixture."""
+    data = github_http_fixture.fetch_user_repositories("octocat")
     assert data["status"] == "SYNCED"
 
     spoon_knife = next((r for r in data["repositories"] if r["name"] == "Spoon-Knife"), None)
-    assert spoon_knife is not None, "Spoon-Knife repository should exist on octocat"
-    assert len(spoon_knife["languages"]) >= 2, f"Expected multi-language entries, got: {spoon_knife['languages']}"
+    assert spoon_knife is not None, "Fixture octocat phải chứa kho Spoon-Knife."
+    assert len(spoon_knife["languages"]) >= 2
 
-    # Verify percentages are mathematically grounded from real bytes
+    # Đối chiếu tỉ lệ phần trăm với số byte fixture trả về.
     total_bytes = sum(l["bytes_count"] for l in spoon_knife["languages"])
     for l in spoon_knife["languages"]:
         expected_ratio = round((l["bytes_count"] / total_bytes) * 100.0, 2)
         assert abs(l["percentage_ratio"] - expected_ratio) < 0.05
+
+
+@pytest.mark.parametrize(("headers", "expected"), [
+    ({"X-RateLimit-Remaining": "0"}, "RATE_LIMITED"),
+    ({"Retry-After": "60"}, "RATE_LIMITED"),
+    ({"X-RateLimit-Remaining": "50"}, "API_UNAVAILABLE"),
+])
+def test_github_403_distinguishes_exhausted_quota_from_other_denials(headers, expected):
+    seen = []
+
+    def respond(request):
+        seen.append(request.url.path)
+        return httpx.Response(403, headers=headers, json={"message": "Forbidden"})
+
+    client = GitHubClient(api_base_url="https://github-fixture.example.test", token="",
+                          transport=httpx.MockTransport(respond))
+    result = client.fetch_user_repositories("octocat")
+    assert result["status"] == expected
+    assert seen == ["/users/octocat"]
+
+
+def test_github_revalidates_cache_and_does_not_use_stale_data_on_rate_limit():
+    calls = []
+
+    def respond(request):
+        calls.append(request.headers.get("If-None-Match"))
+        if len(calls) == 1:
+            return httpx.Response(200, headers={"ETag": '"fixture-1"'},
+                                  json={"login": "octocat", "public_repos": 0})
+        if len(calls) == 2:
+            return httpx.Response(304)
+        return httpx.Response(403, headers={"X-RateLimit-Remaining": "0"})
+
+    client = GitHubClient(api_base_url="https://github-fixture.example.test", token="",
+                          transport=httpx.MockTransport(respond))
+    first = client.fetch_user_repositories("octocat")
+    assert first["status"] == "PRIVATE_ONLY"
+    assert client.fetch_user_repositories("octocat") == first
+    assert client.fetch_user_repositories("octocat")["status"] == "RATE_LIMITED"
+    assert calls == [None, '"fixture-1"', '"fixture-1"']
+
+
+@pytest.mark.live
+def test_github_live_profile_smoke():
+    token = os.getenv("MIDCV_GITHUB_SMOKE_TOKEN")
+    if not token:
+        pytest.skip("Cần khóa được cấp phép cho phép thử GitHub live.")
+    response = httpx.get("https://api.github.com/users/octocat",
+                         headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+                         timeout=8.0)
+    assert response.status_code == 200
+    assert response.json()["login"] == "octocat"
 
 def test_gh03_repository_with_one_language():
     """TEST GH-03: Repository with one language has percentage = 100 only if API data contains only that language"""

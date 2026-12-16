@@ -1,10 +1,26 @@
 param(
-    [ValidateSet('A','B','C','C_OCR','D','E','F','EARLY','STABLE','LIVE3')][string]$Group,
-    [string]$OutputRoot = 'D:\Personal\Downloads\SE121_GK_FULL_QA_20261216'
+    [ValidateSet('A','B','C','C_OCR','D','E','F','EARLY','STABLE','LIVE3','RESCORE')][string]$Group,
+    [string]$OutputRoot = (Join-Path $env:TEMP 'midcv-qa'),
+    [switch]$FromEnvironment
 )
 
 $ErrorActionPreference = 'Stop'
 $Project = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if ($FromEnvironment) {
+    if ($Group -notin @('STABLE','LIVE3','RESCORE')) { throw 'Use STABLE, LIVE3 or RESCORE' }
+    $keys = @('API_URL','HR_A_EMAIL','HR_A_PASSWORD','HR_A_JOB_ID','HR_A_APPLICATION_ID')
+    if ($Group -ne 'LIVE3') { $keys += @('CANDIDATE_EMAIL','CANDIDATE_PASSWORD','CV_ID') }
+    $keys += 'WEB_URL'
+    if ($Group -ne 'RESCORE') { $keys += @('DEMO_EMAIL','DEMO_PASSWORD','GITHUB_APP') }
+    if ($Group -eq 'STABLE') { $keys += 'FRESH_JOB_ID' }
+    foreach ($key in $keys) {
+        if (![Environment]::GetEnvironmentVariable("MIDCV_E2E_$key")) { throw "Missing MIDCV_E2E_$key" }
+    }
+    foreach ($key in ($keys | Where-Object { $_ -like '*_URL' })) {
+        $uri = [uri][Environment]::GetEnvironmentVariable("MIDCV_E2E_$key")
+        if (!$uri.IsLoopback) { throw 'Local QA only' }
+    }
+} else {
 $Private = 'D:\Personal\Downloads\SE121_GK_15_TASKS_20261216'
 $Pipeline = 'D:\Personal\Downloads\SE121_GK_17_TASKS_RUN_20261216\pipeline_qa_private.json'
 foreach ($path in @($Pipeline, "$Private\tenant_b_private.json", "$Private\hr_pagination_private.json",
@@ -57,6 +73,7 @@ if ($Group -in @('LIVE3','STABLE','EARLY') -and !$env:MIDCV_E2E_DEMO_EMAIL) {
     $env:MIDCV_E2E_DEMO_PASSWORD = $demo.GetNetworkCredential().Password
     $env:MIDCV_E2E_GITHUB_APP = '84e02dbb-a09d-4d86-bc77-0ab9db50d7cb'
 }
+}
 $specs = switch ($Group) {
     'A' { @('gk-1113-hr-onboarding-live.spec.ts', 'gk-auth-reset-live.spec.ts', 'gk-oauth-start-cancel-live.spec.ts') }
     'B' { @('gk-1113-job-catalog-live.spec.ts', 'gk-job-edit-filter-live.spec.ts', 'gk-job-negative-live.spec.ts') }
@@ -66,6 +83,7 @@ $specs = switch ($Group) {
     'E' { @('gk-hr-pagination-live.spec.ts', 'gk-match-inspection-live.spec.ts', 'gk-h4-fe-current-pilot-live.spec.ts', 'gk-1113-hr-decision-live.spec.ts') }
     'F' { @('gk-security-object-live.spec.ts', 'gk-1113-live-screen-matrix.spec.ts') }
     'LIVE3' { @('e2e-stabilization.spec.ts') }
+    'RESCORE' { @('gk-snapshot-rescore-live.spec.ts') }
     'STABLE' { @('e2e-stabilization.spec.ts') }
     'EARLY' { @('cv-card-metadata.spec.ts', 'cv-uploaded-review-save.spec.ts', 'cv-upload-error-mapping.spec.ts',
         'cv-versioning.spec.ts', 'application-workflow.spec.ts', 'quick-apply-ai-eligibility.spec.ts',
@@ -83,6 +101,7 @@ Set-Location "$Project\frontend"
 $arguments = @('playwright', 'test') + ($specs | ForEach-Object { "e2e/$_" }) + @('--reporter=list,json', '--output', (Join-Path $groupDir 'artifacts'))
 if ($Group -eq 'C_OCR') { $arguments += @('--grep', 'W3-AI-01|GK-E2E-03') }
 if ($Group -eq 'STABLE') { $arguments += @('--workers=1','--timeout=60000','--trace=off') }
+if ($Group -eq 'RESCORE') { $arguments += '--trace=off' }
 if ($Group -eq 'LIVE3') { $arguments += @('--grep','(03|16|17):','--trace=off','--timeout=60000') }
 Remove-Item Env:FORCE_COLOR -ErrorAction SilentlyContinue
 $ErrorActionPreference = 'Continue'

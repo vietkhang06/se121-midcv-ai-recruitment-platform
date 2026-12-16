@@ -1,4 +1,10 @@
 spring:
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+  jackson2:
+    serialization:
+      write-dates-as-timestamps: false
   application:
     name: recruitment-backend
   profiles:

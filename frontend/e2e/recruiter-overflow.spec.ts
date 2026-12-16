@@ -1,19 +1,34 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('HR/Recruiter Horizontal Overflow & Responsive Viewport Verification', () => {
-  const recruiterInitScript = () => {
-    window.sessionStorage.setItem('e2e_seed_benchmark', 'true');
-    window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
-    window.localStorage.setItem('midcv_lang', 'vi');
-    window.localStorage.setItem('auth_user', JSON.stringify({
-      id: 'usr-rec-01',
-      email: 'hr@fpt-software.com',
-      fullName: 'Trần Thị Tuyển Dụng',
-      role: 'RECRUITER',
-      emailVerified: true
-    }));
-    window.localStorage.setItem('auth_token', 'jwt-test-token-rec');
-  };
+  const fixtureToken = `fixture.${Buffer.from(JSON.stringify({ exp: 4_102_444_800 })).toString('base64url')}.fixture`;
+
+  test.beforeEach(async ({ page }) => {
+    // This is a browser layout suite. The billing and RBAC suites use real sessions.
+    await page.route('**/api/v1/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      const data = path.endsWith('/recruiter/company')
+        ? { id: 'company-layout-fixture', name: 'Layout Fixture', verificationStatus: 'VERIFIED', operationalStatus: 'ACTIVE' }
+        : path.endsWith('/recruiter/jobs')
+          ? { content: [], totalPages: 0 }
+          : [];
+      await route.fulfill({ json: { success: true, data } });
+    });
+    await page.addInitScript(token => {
+      if (sessionStorage.getItem('recruiter-layout-session')) return;
+      sessionStorage.setItem('recruiter-layout-session', '1');
+      window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
+      window.localStorage.setItem('midcv_lang', 'vi');
+      window.localStorage.setItem('auth_user', JSON.stringify({
+        id: 'usr-rec-01',
+        email: 'recruiter@example.test',
+        fullName: 'Tài khoản kiểm thử',
+        role: 'RECRUITER',
+        emailVerified: true
+      }));
+      window.localStorage.setItem('auth_token', token);
+    }, fixtureToken);
+  });
 
   const viewports = [
     { width: 1920, height: 1080, name: '1920x1080 Full HD' },
@@ -27,10 +42,7 @@ test.describe('HR/Recruiter Horizontal Overflow & Responsive Viewport Verificati
   for (const vp of viewports) {
     test(`Zero Horizontal Overflow on Recruiter Dashboard @ ${vp.name} (${vp.width}x${vp.height})`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.addInitScript(recruiterInitScript);
-
       await page.goto('/recruiter');
-      await page.waitForLoadState('networkidle');
 
       // Verify header is visible
       const header = page.locator('header').first();
@@ -86,10 +98,9 @@ test.describe('HR/Recruiter Horizontal Overflow & Responsive Viewport Verificati
 
     test(`Zero Horizontal Overflow on Recruiter Jobs Page @ ${vp.name} (${vp.width}x${vp.height})`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.addInitScript(recruiterInitScript);
-
       await page.goto('/recruiter/jobs');
-      await page.waitForLoadState('networkidle');
+      await expect(page.locator('header')).toBeVisible();
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 
       const overflow = await page.evaluate(() => {
         const clientWidth = document.documentElement.clientWidth;
@@ -121,10 +132,9 @@ test.describe('HR/Recruiter Horizontal Overflow & Responsive Viewport Verificati
 
     test(`Zero Horizontal Overflow on Recruiter Pipeline Page @ ${vp.name} (${vp.width}x${vp.height})`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.addInitScript(recruiterInitScript);
-
       await page.goto('/recruiter/pipeline');
-      await page.waitForLoadState('networkidle');
+      await expect(page.locator('header')).toBeVisible();
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 
       const overflow = await page.evaluate(() => {
         const clientWidth = document.documentElement.clientWidth;
@@ -155,29 +165,31 @@ test.describe('HR/Recruiter Horizontal Overflow & Responsive Viewport Verificati
     });
   }
 
-  test('Dropdown Account Menu and Direct Logout Functionality', async ({ page }) => {
+  test('Menu tài khoản và xác nhận đăng xuất', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.addInitScript(recruiterInitScript);
 
     await page.goto('/recruiter');
 
-    // Desktop direct logout is visible
-    const directLogoutBtn = page.locator('#recruiter-navbar-logout-btn');
-    await expect(directLogoutBtn).toBeVisible();
-
-    // Account menu dropdown opens and closes
-    const accountTrigger = page.locator('button[aria-haspopup="true"]');
+    const accountTrigger = page.getByRole('button', { name: 'Menu tài khoản' });
     await expect(accountTrigger).toBeVisible();
     await accountTrigger.click();
 
-    // Dropdown contains profile, company and logout options
-    const dropdown = page.locator('#recruiter-account-dropdown');
+    const dropdown = page.getByRole('region', { name: 'Tài khoản', exact: true });
     await expect(dropdown).toBeVisible();
+    await dropdown.getByText('Cá nhân & Bảo mật', { exact: true }).click();
     await expect(dropdown.locator('a[href="/recruiter/profile"]')).toBeVisible();
-    await expect(dropdown.locator('a[href="/recruiter/company"]')).toBeVisible();
+    await expect(page.locator('header nav a[href="/recruiter/company"]')).toBeVisible();
 
-    // Close dropdown on Escape
     await page.keyboard.press('Escape');
     await expect(dropdown).toBeHidden();
+
+    await accountTrigger.click();
+    await dropdown.getByRole('button', { name: 'Đăng xuất' }).click();
+    const logout = page.waitForRequest(request => request.method() === 'POST'
+      && new URL(request.url()).pathname.endsWith('/api/v1/auth/logout'));
+    await page.locator('#confirm-logout-btn').click();
+    await logout;
+    await expect(page).toHaveURL('/');
+    expect(await page.evaluate(() => localStorage.getItem('auth_token'))).toBeNull();
   });
 });

@@ -244,6 +244,25 @@ class GoldenMatchingCasesTest {
         assertThrows(com.platform.recruitment.common.CustomException.class,
                 () -> matchingEngineService.calculateAndPersistMatchResult(javaJob.getId(), emptyCandidate.getId()));
     }
+
+
+    @Test
+    void restAliasOutranksGenericApiForMandatoryRest() {
+        var requirement = JobRequirement.builder().job(javaJob).skillName("RESTful API")
+                .requirementType(RequirementType.REQUIRED).build();
+        when(jobRequirementRepository.findByJobId(javaJob.getId())).thenReturn(List.of(requirement));
+        when(gitHubProfileRepository.findByCandidateId(candidateJava.getId())).thenReturn(Optional.empty());
+        var confirmed = CV.builder().candidate(candidateJava).rawText("Built REST API services.").build();
+        ConfirmedCvFixture.attach(application, confirmed, confirmed.getRawText());
+        MatchResult equivalent = matchingEngineService.calculateAndPersistMatchResult(javaJob.getId(), candidateJava.getId());
+        var generic = CV.builder().candidate(candidateJava).rawText("Built generic API services.").build();
+        ConfirmedCvFixture.attach(application, generic, generic.getRawText());
+        MatchResult notEquivalent = matchingEngineService.calculateAndPersistMatchResult(javaJob.getId(), candidateJava.getId());
+        assertEquals(0, equivalent.getRequiredSkillsMissing());
+        assertEquals(1, notEquivalent.getRequiredSkillsMissing());
+        assertTrue(equivalent.getOverallScore().compareTo(notEquivalent.getOverallScore()) > 0);
+        System.out.printf("SKILL_RANKING alias=%s generic=%s%n", equivalent.getOverallScore(), notEquivalent.getOverallScore());
+    }
 }
 
 

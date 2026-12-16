@@ -16,6 +16,20 @@ from app.services.llm_client import LLMClient
 
 _original_generate_json = LLMClient.generate_json
 
+
+@pytest.fixture
+def complete_java_jd_provider(monkeypatch):
+    def generate(_client, _instruction, source):
+        return {
+            "required_skills": [
+                {"skill_name": skill, "snippet": skill}
+                for skill in ("Java", "Spring Boot", "PostgreSQL") if skill in source
+            ],
+            "preferred_skills": [{"skill_name": "Docker", "snippet": "Docker"}],
+        }
+
+    monkeypatch.setattr(LLMClient, "generate_json", generate)
+
 @pytest.fixture(autouse=True)
 def auto_mock_llm_for_offline_tests(request):
     """

@@ -36,8 +36,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -59,7 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = {
         AdminController.class,
         MatchingController.class,
-        ApplicationController.class
+        ApplicationController.class,
+        com.platform.recruitment.product.RecruiterServicesController.class
 })
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class})
 class SpringSecurityRbacAndMultiTenantIntegrationTest {
@@ -70,59 +71,65 @@ class SpringSecurityRbacAndMultiTenantIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @MockitoBean
+    private org.springframework.jdbc.core.JdbcTemplate creditJdbc;
+
+    @MockitoBean
+    private com.platform.recruitment.company.CompanyService creditCompanies;
+
     // Security & Auth dependencies
-    @MockBean
+    @MockitoBean
     private JwtTokenProvider tokenProvider;
 
-    @MockBean
+    @MockitoBean
     private UserRepository userRepository;
 
-    @MockBean
+    @MockitoBean
     private AuthSessionService authSessionService;
 
     // AdminController dependencies
-    @MockBean
+    @MockitoBean
     private AiClient aiClient;
 
-    @MockBean
+    @MockitoBean
     private AiWorkerClient aiWorkerClient;
 
-    @MockBean
+    @MockitoBean
     private AdminAuditLogService adminAuditLogService;
 
-    @MockBean
+    @MockitoBean
     private Events events;
 
     // MatchingController dependencies
-    @MockBean
+    @MockitoBean
     private MatchingEngineService matchingEngineService;
 
-    @MockBean
+    @MockitoBean
     private CandidateRankingService candidateRankingService;
 
-    @MockBean
+    @MockitoBean
     private JobRepository jobRepository;
 
-    @MockBean
+    @MockitoBean
     private RecruiterProfileRepository recruiterProfileRepository;
 
-    @MockBean
+    @MockitoBean
     private ApplicationRepository applicationRepository;
 
-    @MockBean
+    @MockitoBean
     private CandidateProfileRepository candidateProfileRepository;
 
     // ApplicationController dependencies
-    @MockBean
+    @MockitoBean
     private ApplicationService applicationService;
 
-    @MockBean
+    @MockitoBean
     private com.platform.recruitment.matching.JobMatchingPolicyService jobMatchingPolicyService;
 
-    @MockBean
+    @MockitoBean
     private CvOfficePreview officePreview;
 
-    @MockBean
+    @MockitoBean
     private com.platform.recruitment.suspension.SuspensionGuard suspensionGuard;
 
     // Fixture Users
@@ -254,6 +261,22 @@ class SpringSecurityRbacAndMultiTenantIntegrationTest {
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void creditEndpointsRequireAdmin() throws Exception {
+        String url = "/api/v1/admin/companies/" + UUID.randomUUID() + "/credits";
+        for (String token : List.of(hrTokenA, candToken1)) {
+            mockMvc.perform(get(url).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(post(url).header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(creditJdbc);
+        mockMvc.perform(get(url).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
+        verify(creditJdbc).queryForList(contains("SELECT id, name, recruiter_plan"), any(UUID.class));
     }
 
     @Test

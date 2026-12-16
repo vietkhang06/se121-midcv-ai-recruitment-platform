@@ -2,6 +2,7 @@ package com.platform.recruitment;
 
 import com.platform.recruitment.application.*;
 import com.platform.recruitment.job.Job;
+import com.platform.recruitment.embedding.VersionedEmbeddingLifecycle;
 import com.platform.recruitment.matching.ApplicationAiPolicy;
 import com.platform.recruitment.matching.JobMatchingPolicy;
 import com.platform.recruitment.worker.JobQueue;
@@ -15,7 +16,8 @@ import static org.mockito.Mockito.*;
 class ApplicationAiLifecycleTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final JobQueue queue = mock(JobQueue.class);
-    private final ApplicationAiDispatch dispatcher = new ApplicationAiDispatch(jdbc, queue);
+    private final VersionedEmbeddingLifecycle vectors = mock(VersionedEmbeddingLifecycle.class);
+    private final ApplicationAiDispatch dispatcher = new ApplicationAiDispatch(jdbc, queue, vectors);
     private final UUID app = UUID.randomUUID(), owner = UUID.randomUUID(), cv = UUID.randomUUID(), jd = UUID.randomUUID(), hr = UUID.randomUUID();
     private void pending(boolean consent, boolean entitled) {
         when(jdbc.queryForList(contains("WHERE a.ai_dispatch_pending=true"))).thenReturn(List.of(Map.of(
@@ -31,9 +33,9 @@ class ApplicationAiLifecycleTest {
     @Test void dispatchUsesOnlyPinnedVersionsAndClearsIntentLast() {
         pending(true, true);
         dispatcher.dispatchOne();
-        var order = inOrder(queue, jdbc);
-        order.verify(queue).enqueue(owner, "EMBED", cv);
-        order.verify(queue).enqueue(hr, "EMBED", jd);
+        var order = inOrder(vectors, queue, jdbc);
+        order.verify(vectors).enqueueIfNeeded(owner, cv);
+        order.verify(vectors).enqueueIfNeeded(hr, jd);
         order.verify(queue).enqueue(owner, "MATCH", app);
         order.verify(jdbc).update("UPDATE applications SET ai_dispatch_pending=false WHERE id=?", app);
     }
@@ -57,7 +59,7 @@ class ApplicationAiLifecycleTest {
     @Test void ineligibleNeverEnqueuesMatching() {
         pending(true, false);
         dispatcher.dispatchOne();
-        verifyNoInteractions(queue);
+        verifyNoInteractions(queue, vectors);
     }
     @Test void processingIsSeparateFromRecruitmentDecisionAndDoesNotDependOnScore() {
         var a = Application.builder().status(ApplicationStatus.SUBMITTED).aiAnalysisConsent(true)

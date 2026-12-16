@@ -191,6 +191,9 @@ export default function HRDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link href="/recruiter/services" className="inline-flex items-center justify-center rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold">
+            Dịch vụ &amp; Credit
+          </Link>
           <Link
             href="/recruiter/jobs/new"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95 transition"
@@ -352,7 +355,7 @@ export default function HRDashboardPage() {
 
                               <td className="py-3 px-3 font-sans">{j.industry}</td>
 
-                              <td className="py-3 px-3 font-sans">{formatSalary(j.salaryMin, j.salaryMax, j.salaryRange, locale, j.salaryNegotiable, j.salaryCurrency)}</td>
+                              <td className="py-3 px-3 font-sans">{formatSalary(j.salaryMin, j.salaryMax, j.salaryRange, locale, j.salaryNegotiable, j.salaryCurrency, j.salaryPeriod, j.salaryBasis, j.salaryMode)}</td>
                               <td className="py-3 px-3 text-center">
                                 <Link
                                   href={`/recruiter/jobs/${j.id}/ranking`}

@@ -321,13 +321,17 @@ public class CandidateCvDraftAndEvidenceIntegrationTest {
         when(evidenceAttachmentRepository.findByCvIdAndItemTypeAndItemId(cvId, "CERTIFICATION", certId.toString()))
                 .thenReturn(Optional.of(previous));
         when(evidenceAttachmentRepository.save(any(CVEvidenceAttachment.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+                .thenAnswer(inv -> {
+                    CVEvidenceAttachment saved = inv.getArgument(0);
+                    if (saved.getId() == null) saved.setId(UUID.randomUUID());
+                    return saved;
+                });
 
         org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
         try {
             CVEvidenceAttachmentResponse response = cvService.uploadEvidenceAttachment(
                     candidateUser, cvId, validPdf(), "CERTIFICATION", certId.toString());
-            Path replacementPath = tempDir.resolve(response.getAttachmentId() + ".pdf");
+            Path replacementPath = findNewEvidenceFile(tempDir, previousPath);
 
             assertTrue(Files.exists(previousPath), "old evidence must remain available until database commit");
             assertTrue(Files.exists(replacementPath));
@@ -381,7 +385,11 @@ public class CandidateCvDraftAndEvidenceIntegrationTest {
         when(evidenceAttachmentRepository.findByCvIdAndItemTypeAndItemId(cvId, "CERTIFICATION", certId.toString()))
                 .thenReturn(Optional.of(previous));
         when(evidenceAttachmentRepository.save(any(CVEvidenceAttachment.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+                .thenAnswer(inv -> {
+                    CVEvidenceAttachment saved = inv.getArgument(0);
+                    if (saved.getId() == null) saved.setId(UUID.randomUUID());
+                    return saved;
+                });
         doThrow(new IllegalStateException("synthetic metadata persistence failure"))
                 .when(cvVersionRepository).save(any(CVVersion.class));
 

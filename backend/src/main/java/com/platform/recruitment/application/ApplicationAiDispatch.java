@@ -2,6 +2,7 @@ package com.platform.recruitment.application;
 
 import com.platform.recruitment.common.BackgroundJobQueuePort;
 import com.platform.recruitment.common.PipelineApplicationDispatcher;
+import com.platform.recruitment.embedding.VersionedEmbeddingLifecycle;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ApplicationAiDispatch implements PipelineApplicationDispatcher {
     private final JdbcTemplate jdbc;
     private final BackgroundJobQueuePort queue;
+    private final VersionedEmbeddingLifecycle vectors;
 
     /** Queue accepted applications against their submitted CV and JD versions. */
     @Transactional
@@ -57,12 +59,11 @@ public class ApplicationAiDispatch implements PipelineApplicationDispatcher {
         if (Boolean.TRUE.equals(row.get("ai_scoring_eligible_snapshot"))
                 && !"WITHDRAWN".equals(row.get("status"))) {
             UUID owner = (UUID) row.get("user_id");
-            // Generate checks current model/hash and returns without provider calls for a valid vector.
-            // Missing legacy pins are not replaced with a live CV/JD.
+            // Phiên bản lịch sử thiếu pin không được thay bằng CV hoặc JD hiện tại.
             UUID cv = (UUID) row.get("applied_cv_version_id");
             UUID jd = (UUID) row.get("applied_jd_version_id");
-            if (cv != null) queue.enqueue(owner, "EMBED", cv);
-            if (jd != null && row.get("jd_owner") != null) queue.enqueue((UUID) row.get("jd_owner"), "EMBED", jd);
+            if (cv != null) vectors.enqueueIfNeeded(owner, cv);
+            if (jd != null && row.get("jd_owner") != null) vectors.enqueueIfNeeded((UUID) row.get("jd_owner"), jd);
             queue.enqueue(owner, "MATCH", id);
         }
         jdbc.update("UPDATE applications SET ai_dispatch_pending=false WHERE id=?", id);

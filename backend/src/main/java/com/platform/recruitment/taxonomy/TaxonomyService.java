@@ -136,6 +136,16 @@ public class TaxonomyService {
         .replaceAll("[^\\p{L}\\p{N}+#]", "");
   }
 
+  private static boolean permitsAlias(String raw, TaxonomySkill skill) {
+    String target = normalizeKey(skill.canonicalName());
+    return switch (normalizeKey(raw)) {
+      case "springframework", "spring", "springcloud", "springmvc",
+           "reactnative", "pgvector", "rest", "api" -> normalizeKey(raw).equals(target);
+      case "webapi", "webapis" -> "api".equals(target);
+      default -> true;
+    };
+  }
+
   public Optional<TaxonomyMatch> lookup(String rawTerm) {
     if (rawTerm == null) return Optional.empty();
     String term = rawTerm.trim();
@@ -149,7 +159,7 @@ public class TaxonomyService {
 
     // 2. Exact alias
     TaxonomySkill directAlias = exactAliasMap.get(term);
-    if (directAlias != null) {
+    if (directAlias != null && permitsAlias(term, directAlias)) {
       return Optional.of(new TaxonomyMatch(directAlias, term, MatchType.EXACT_ALIAS));
     }
 
@@ -163,7 +173,7 @@ public class TaxonomyService {
         }
 
         TaxonomySkill normAlias = normAliasMap.get(normKey);
-        if (normAlias != null) {
+        if (normAlias != null && permitsAlias(term, normAlias)) {
           return Optional.of(new TaxonomyMatch(normAlias, term, MatchType.NORMALIZED_ALIAS));
         }
       } else {
@@ -294,9 +304,6 @@ public class TaxonomyService {
         // Attempt lookup by original name first, then current canonical
         String lookupTerm = !originalName.isBlank() ? originalName : currentCanonical;
         Optional<TaxonomyMatch> match = lookup(lookupTerm);
-        if (match.isEmpty() && !currentCanonical.isBlank() && !currentCanonical.equalsIgnoreCase(lookupTerm)) {
-          match = lookup(currentCanonical);
-        }
 
         if (match.isPresent()) {
           TaxonomySkill skill = match.get().skill();
@@ -305,9 +312,11 @@ public class TaxonomyService {
           obj.put("taxonomyMatch", match.get().matchType().name());
           obj.put("taxonomyVersion", TAXONOMY_VERSION);
         } else {
-          // If no taxonomy match, retain existing canonical if valid, otherwise fallback to name
-          if (currentCanonical.isBlank() && !originalName.isBlank()) {
+          // An unrecognized reviewed name cannot inherit a stale inferred identity.
+          if (!originalName.isBlank()) {
             obj.put("canonical", originalName);
+            obj.remove("taxonomyMatch");
+            obj.remove("taxonomyVersion");
           }
         }
       }

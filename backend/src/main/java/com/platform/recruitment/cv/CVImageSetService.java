@@ -120,8 +120,11 @@ public class CVImageSetService {
       throw state("Mỗi trang còn lại phải hoàn tất OCR trước khi tạo bản nháp.");
     CandidateProfile candidate = candidates.findByUserIdForUpdate(user.getId())
         .orElseThrow(() -> new ResourceNotFoundException("CandidateProfile", "userId", user.getId()));
-    AccountPlan plan = candidate.getUser() != null && candidate.getUser().getAccountPlan() != null
-        ? candidate.getUser().getAccountPlan() : (user.getAccountPlan() != null ? user.getAccountPlan() : AccountPlan.STANDARD);
+    User owner = candidate.getUser() != null ? candidate.getUser() : user;
+    if (AccountPlan.isExpiredPaidPro(owner, java.time.Instant.now())) {
+      owner.setAccountPlan(AccountPlan.STANDARD);
+    }
+    AccountPlan plan = AccountPlan.resolveEffectivePlan(owner);
     if (cvs.countActiveByCandidateId(candidate.getId()) >= plan.getMaxCvLimit())
       throw new CustomException(ErrorCode.CV_QUOTA_EXCEEDED, "Đã đạt giới hạn số CV của gói hiện tại.");
     String merged = mergePageTexts(pages.stream().map(page -> Objects.toString(page.get("extracted_text"), "")).toList());

@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.platform.recruitment.common.ApiResponse;
 import com.platform.recruitment.user.User;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,13 +17,22 @@ import org.springframework.web.bind.annotation.*;
 public class BillingController {
     private final BillingService billing;
     private final MomoSandbox momo;
+    private final BillingCompanyPermissions permissions;
 
-    public BillingController(BillingService billing, MomoSandbox momo) {
+    public BillingController(BillingService billing, MomoSandbox momo, BillingCompanyPermissions permissions) {
         this.billing = billing;
         this.momo = momo;
+        this.permissions = permissions;
     }
 
     public record Checkout(@NotNull UUID requestId, @NotNull String planCode) {}
+    public record BillingManagerChange(@NotNull Boolean granted, @NotBlank @Size(max = 500) String reason) {}
+
+    @PutMapping("/admin/billing/companies/{companyId}/managers/{userId}")
+    public ApiResponse<?> changeBillingManager(@AuthenticationPrincipal User admin, @PathVariable UUID companyId,
+                                               @PathVariable UUID userId, @Valid @RequestBody BillingManagerChange request) {
+        return ApiResponse.success(permissions.change(admin, companyId, userId, request.granted(), request.reason()));
+    }
 
     @GetMapping("/billing")
     public ApiResponse<?> dashboard(@AuthenticationPrincipal User user) {

@@ -11,6 +11,7 @@ from app.schemas.taxonomy import (
 )
 from app.services.llm.types import LLMClientProtocol, LLMResponse
 from app.config import settings
+from app.services.normalizer import AMBIGUOUS_TERMS, find_skill_evidence
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ TAXONOMY_CATALOG = [
         "canonical_id": "SKILL_JAVA_SPRING_BOOT",
         "canonical_name": "Spring Boot",
         "category": "BACKEND",
-        "aliases": ["spring boot", "springboot", "spring framework", "spring", "spring cloud", "spring mvc"]
+        "aliases": ["spring boot", "springboot", "spring-boot"]
     },
     {
         "canonical_id": "SKILL_PROG_PYTHON",
@@ -50,7 +51,7 @@ TAXONOMY_CATALOG = [
         "canonical_id": "SKILL_FRONTEND_REACT",
         "canonical_name": "React.js",
         "category": "FRONTEND",
-        "aliases": ["react", "reactjs", "react.js", "react js", "react native", "lập trình react"]
+        "aliases": ["react", "reactjs", "react.js", "react js", "lập trình react"]
     },
     {
         "canonical_id": "SKILL_FRONTEND_VUE",
@@ -68,7 +69,7 @@ TAXONOMY_CATALOG = [
         "canonical_id": "SKILL_DATABASE_POSTGRESQL",
         "canonical_name": "PostgreSQL",
         "category": "DATABASE",
-        "aliases": ["postgresql", "postgres", "psql", "pgvector", "cơ sở dữ liệu postgresql"]
+        "aliases": ["postgresql", "postgres", "psql", "cơ sở dữ liệu postgresql"]
     },
     {
         "canonical_id": "SKILL_DATABASE_MYSQL",
@@ -152,7 +153,7 @@ TAXONOMY_CATALOG = [
         "canonical_id": "SKILL_API_REST",
         "canonical_name": "RESTful API",
         "category": "BACKEND",
-        "aliases": ["rest api", "restful api", "restful", "rest", "web apis", "restful apis"]
+        "aliases": ["rest api", "rest apis", "restful api", "restful", "restful apis"]
     },
     {
         "canonical_id": "SKILL_ARCH_MICROSERVICES",
@@ -171,7 +172,14 @@ TAXONOMY_CATALOG = [
         "canonical_name": "Rust",
         "category": "BACKEND",
         "aliases": ["rust", "rustlang", "lập trình rust"]
-    }
+    },
+    {"canonical_id": "SKILL_JAVA_SPRING_FRAMEWORK", "canonical_name": "Spring Framework", "category": "BACKEND", "aliases": ["spring framework"]},
+    {"canonical_id": "SKILL_JAVA_SPRING_CLOUD", "canonical_name": "Spring Cloud", "category": "BACKEND", "aliases": ["spring cloud"]},
+    {"canonical_id": "SKILL_JAVA_SPRING_MVC", "canonical_name": "Spring MVC", "category": "BACKEND", "aliases": ["spring mvc"]},
+    {"canonical_id": "SKILL_MOBILE_REACT_NATIVE", "canonical_name": "React Native", "category": "FRONTEND", "aliases": ["react native"]},
+    {"canonical_id": "SKILL_DATABASE_PGVECTOR", "canonical_name": "Pgvector", "category": "DATABASE", "aliases": ["pgvector"]},
+    {"canonical_id": "SKILL_API_GENERIC", "canonical_name": "API", "category": "BACKEND", "aliases": ["api", "web api", "web apis"]},
+    {"canonical_id": "SKILL_ARCH_REST", "canonical_name": "REST", "category": "BACKEND", "aliases": ["rest"]},
 ]
 
 class TaxonomyNormalizer:
@@ -179,8 +187,8 @@ class TaxonomyNormalizer:
     Multi-layer Taxonomy Normalization Engine.
     Layer 1: Exact Match (Confidence: 1.0)
     Layer 2: Alias Match (Confidence: 0.95 - 0.98)
-    Layer 3: Fuzzy Match with Levenshtein Ratio >= 0.85 (Confidence: similarity ratio)
-    Layer 4: Semantic Top-K & Bounded LLM Disambiguation
+    Layer 3: Difflib SequenceMatcher suggestions (ratio >= 0.85)
+    Layer 4: Top-K lexical suggestions and bounded LLM disambiguation
     """
 
     def __init__(self, llm_client: Optional[Any] = None):
@@ -220,6 +228,9 @@ class TaxonomyNormalizer:
     def _normalize_single_skill(self, raw_skill: str, context: Optional[str] = None) -> NormalizedSkillItem:
         skill_lower = raw_skill.lower().strip()
 
+        if context and skill_lower in AMBIGUOUS_TERMS and not find_skill_evidence(raw_skill, context):
+            return self._unknown(raw_skill)
+
         # Layer 1: Exact Canonical Match
         if skill_lower in self.exact_canonical_map:
             entry = self.exact_canonical_map[skill_lower]
@@ -246,7 +257,7 @@ class TaxonomyNormalizer:
                 category=entry["category"]
             )
 
-        # Layer 3: Fuzzy Match (Levenshtein similarity >= 0.85)
+        # Layer 3: Fuzzy suggestion (SequenceMatcher ratio >= 0.85)
         fuzzy_match = self._fuzzy_match(skill_lower)
         if fuzzy_match:
             entry, score = fuzzy_match
@@ -259,14 +270,14 @@ class TaxonomyNormalizer:
                 category=entry["category"]
             )
 
-        # Layer 4: Bounded Semantic & LLM Disambiguation
+        # Layer 4: Lexical candidates with optional LLM disambiguation
         top_candidates = self._find_top_k_candidates(skill_lower, k=5)
         if top_candidates and self.llm_client and self.llm_client.is_configured:
             disambiguated = self._disambiguate_with_llm(raw_skill, top_candidates, context)
             if disambiguated:
                 return disambiguated
 
-        # If best candidate has decent partial similarity (>= 0.70), return SEMANTIC match
+        # Keep the legacy SEMANTIC label for compatibility; this is a lexical suggestion.
         if top_candidates and top_candidates[0][1] >= 0.70:
             best_entry, best_score = top_candidates[0]
             return NormalizedSkillItem(
@@ -278,7 +289,10 @@ class TaxonomyNormalizer:
                 category=best_entry["category"]
             )
 
-        # Fallback: Unmapped / Custom Skill
+        return self._unknown(raw_skill)
+
+    @staticmethod
+    def _unknown(raw_skill: str) -> NormalizedSkillItem:
         canonical_fallback_id = f"SKILL_CUSTOM_{re.sub(r'[^A-Z0-9]', '_', raw_skill.upper())[:30]}"
         return NormalizedSkillItem(
             raw_name=raw_skill,

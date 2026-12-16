@@ -126,7 +126,9 @@ public class HrDemoAiService implements com.platform.recruitment.job.PublishedJo
     ZonedDateTime base = currentUntil != null && currentUntil.isAfter(ZonedDateTime.now())
         ? currentUntil
         : ZonedDateTime.now();
-    job.setPromotedUntil(base.plusDays(boostDays));
+    ZonedDateTime until = base.plusDays(boostDays);
+    job.setPromotedUntil(until);
+    job.setAiScreeningUntil(until);
   }
 
   private UUID findVerifiedDemoActorId() {
@@ -161,20 +163,38 @@ public class HrDemoAiService implements com.platform.recruitment.job.PublishedJo
       return balance;
     }
     int delta = targetCredits - balance;
-    db.update("UPDATE recruiter_wallets SET credits = ? WHERE company_id = ?", targetCredits, companyId);
     UUID txId = deterministicId("midcv-demo-credit:" + companyId + ":" + targetCredits);
-    db.update(
+    int inserted = db.update(
         """
-        INSERT INTO recruiter_credit_transactions(id, company_id, actor_id, delta, balance_after, reason)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO recruiter_credit_transactions(
+            id, company_id, actor_id, delta, balance_before, balance_after, transaction_type, reason)
+        VALUES (?, ?, ?, ?, ?, ?, 'DEMO_GRANT', ?)
         ON CONFLICT (id) DO NOTHING
         """,
         txId,
         companyId,
         actorId,
         delta,
+        balance,
         targetCredits,
         "Cấp credit demo miễn phí cho doanh nghiệp FPT Software (Demo)");
+    if (inserted == 0) {
+      return balance;
+    }
+    db.update("UPDATE recruiter_wallets SET credits = ? WHERE company_id = ?", targetCredits, companyId);
+    db.update(
+        """
+        INSERT INTO recruiter_credit_lots(id, company_id, source_tx_id, lot_type, original_amount, remaining_amount, expires_at)
+        SELECT ?, ?, ?, 'DEMO_GRANT', ?, ?, NULL
+        WHERE EXISTS (SELECT 1 FROM recruiter_credit_transactions WHERE id = ?)
+        ON CONFLICT (id) DO NOTHING
+        """,
+        deterministicId("midcv-demo-credit-lot:" + companyId + ":" + targetCredits),
+        companyId,
+        txId,
+        delta,
+        delta,
+        txId);
     log.info("HR Demo AI granted {} credits to demo company {} (balance={}).", delta, companyId, targetCredits);
     return targetCredits;
   }
@@ -205,13 +225,15 @@ public class HrDemoAiService implements com.platform.recruitment.job.PublishedJo
         """
         UPDATE jobs
            SET ai_screening_package_code = ?,
-               promoted_until = greatest(coalesce(promoted_until, now()), now()) + (? * interval '1 day')
+               promoted_until = greatest(coalesce(promoted_until, now()), now()) + (? * interval '1 day'),
+               ai_screening_until = greatest(coalesce(ai_screening_until, promoted_until, now()), now()) + (? * interval '1 day')
          WHERE id = ?
            AND company_id = ?
            AND status = 'PUBLISHED'
            AND (ai_screening_package_code IS NULL OR btrim(ai_screening_package_code) = '')
         """,
         packageCode,
+        boostDays,
         boostDays,
         jobId,
         companyId);
@@ -220,13 +242,14 @@ public class HrDemoAiService implements com.platform.recruitment.job.PublishedJo
       db.update(
           """
           INSERT INTO recruiter_credit_transactions(
-              id, company_id, actor_id, delta, balance_after, package_code, job_id, reason)
-          VALUES (?, ?, ?, 0, ?, ?, ?, ?)
+              id, company_id, actor_id, delta, balance_before, balance_after, package_code, job_id, transaction_type, reason)
+          VALUES (?, ?, ?, 0, ?, ?, ?, ?, 'DEMO_GRANT', ?)
           ON CONFLICT (id) DO NOTHING
           """,
           txId,
           companyId,
           actorId,
+          currentBalance,
           currentBalance,
           packageCode,
           jobId,
