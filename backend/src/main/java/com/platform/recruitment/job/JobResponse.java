@@ -22,6 +22,7 @@ public class JobResponse {
     private boolean aiScreeningAvailable;
     private UUID companyId;
     private String companyName;
+    private boolean companyVerified;
     private String title;
     private String industry;
     private String industryOther;

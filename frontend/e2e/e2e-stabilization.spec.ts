@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 const env = process.env;
+// Route only this Chrome session to an isolated QA backend, preserving the FE origin.
+const port = env.MIDCV_QA_BACKEND_PORT;
+if (port) {
+  if (!/^\d{1,5}$/.test(port)) throw Error('Invalid QA port');
+  test.use({launchOptions: {args: ['--host-resolver-rules=MAP localhost:8080 127.0.0.1:' + port]}});
+}
 const job = env.MIDCV_E2E_HR_A_JOB_ID;
 const app = env.MIDCV_E2E_HR_A_APPLICATION_ID;
 const fresh = env.MIDCV_E2E_FRESH_JOB_ID;
@@ -32,7 +38,7 @@ test('01: Trang chủ và đường dẫn tìm việc', async ({page}) => {
 });
 
 test('02: Lọc danh sách theo tiêu đề tin đã đăng', async ({page, request}) => {
-  const res = await request.get('http://localhost:8080/api/v1/jobs?page=0&size=20');
+  const res = await request.get('http://localhost:' + (port || '8080') + '/api/v1/jobs?page=0&size=20');
   const jobs = (await res.json()).data.content;
   const title = jobs[0].title;
   const other = jobs.find((j: {title:string}) => !j.title.includes(title)).title;
@@ -45,7 +51,11 @@ test('02: Lọc danh sách theo tiêu đề tin đã đăng', async ({page, requ
 });
 
 test('03: Chi tiết JD, xác thực công ty và yêu cầu', async ({page}) => {
+  const result = page.waitForResponse(r => r.url().split('?')[0].endsWith('/api/v1/jobs/' + job) && r.request().method() === 'GET');
   await page.goto('/jobs/' + job);
+  const response = await result;
+  expect(response.status()).toBe(200);
+  expect((await response.json()).data).toMatchObject({id:job, companyVerified:true});
   await expect(page.getByText('Doanh nghiệp xác thực')).toBeVisible();
   await expect(page.getByText('Yêu cầu ứng viên')).toBeVisible();
 });
@@ -125,6 +135,7 @@ test.describe('HR', () => {
     const entry = items.find((i:{applicationId:string}) => i.applicationId === app);
     expect(entry.overallScore).toEqual(expect.any(Number));
     const row = page.locator('tbody tr').filter({has: page.locator('a[href*="' + detail + '"]')});
+    await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('#' + entry.rank);
     await expect(row).toContainText(entry.overallScore.toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1}) + '%');
   });

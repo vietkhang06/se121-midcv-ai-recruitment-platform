@@ -19,6 +19,7 @@ $pagination = Get-Content "$Private\hr_pagination_private.json" -Raw | ConvertFr
 
 $env:MIDCV_E2E_WEB_URL = 'http://localhost:3000'
 $env:MIDCV_E2E_API_URL = 'http://localhost:8080'
+if ($env:MIDCV_QA_BACKEND_PORT) { $env:MIDCV_E2E_API_URL = "http://localhost:$env:MIDCV_QA_BACKEND_PORT" }
 $env:MIDCV_E2E_HR_A_EMAIL = $qa.hr_email
 $env:MIDCV_E2E_HR_A_PASSWORD = $qa.hr_password
 $env:MIDCV_E2E_HR_B_EMAIL = $tenantB.hr_email
@@ -43,8 +44,8 @@ if ($Group -in @('C', 'C_OCR')) {
 if ($Group -eq 'C_OCR') { $env:MIDCV_E2E_OCR_CORRECTION = '1' }
 if ($Group -in @('F','STABLE','EARLY')) {
     $authBody = @{ email = $qa.hr_email; password = $qa.hr_password } | ConvertTo-Json
-    $auth = Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/auth/login' -Method Post -ContentType 'application/json' -Body $authBody
-    $jobs = Invoke-RestMethod -Uri 'http://localhost:8080/api/v1/recruiter/jobs?page=0&size=100' -Headers @{ Authorization = "Bearer $($auth.data.accessToken)" }
+    $auth = Invoke-RestMethod -Uri "$env:MIDCV_E2E_API_URL/api/v1/auth/login" -Method Post -ContentType 'application/json' -Body $authBody
+    $jobs = Invoke-RestMethod -Uri "$env:MIDCV_E2E_API_URL/api/v1/recruiter/jobs?page=0&size=100" -Headers @{ Authorization = "Bearer $($auth.data.accessToken)" }
     $fresh = $jobs.data.content | Where-Object { $_.title -like 'GK UI QA*' -and $_.status -eq 'PUBLISHED' } | Select-Object -First 1
     if (-not $fresh) { throw 'A published GK UI QA job is required for the screen matrix.' }
     $env:MIDCV_E2E_FRESH_JOB_ID = $fresh.id

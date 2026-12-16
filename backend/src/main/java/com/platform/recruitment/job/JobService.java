@@ -539,6 +539,7 @@ public class JobService {
                 .applicationRevision(com.platform.recruitment.embedding.VersionedEmbeddingLifecycle.applicationRevision(job))
                 .companyId(job.getCompany().getId())
                 .companyName(job.getCompany().getName())
+                .companyVerified(job.getCompany().getVerificationStatus() == CompanyVerification.VERIFIED)
                 .title(job.getTitle())
                 .industry(job.getIndustry())
                 .industryOther(job.getIndustryOther())
