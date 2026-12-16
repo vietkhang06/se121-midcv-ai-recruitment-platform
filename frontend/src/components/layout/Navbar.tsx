@@ -4,6 +4,7 @@ import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { AccountTools } from '@/components/inbox/AccountTools';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { JobNavigation } from './JobNavigation';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -19,7 +20,6 @@ import {
   FileText,
   User as UserIcon,
   GitCompare,
-  Search,
   Globe,
   HelpCircle,
   Menu,
@@ -60,7 +60,11 @@ export const Navbar: React.FC = () => {
   }, [isCandidate, cvQuotaKey]);
 
   const cvCreationLocked = !cvQuotaLoaded || cvQuota?.canUpload !== true;
-  const cvLockLabel = locale === 'vi' ? 'Hết hạn mức CV' : 'CV quota reached';
+  const cvLockLabel = !cvQuotaLoaded
+    ? (locale === 'vi' ? 'Đang tải hạn mức CV' : 'Checking CV quota')
+    : !cvQuota
+      ? (locale === 'vi' ? 'Chưa tải được hạn mức CV' : 'CV quota unavailable')
+      : (locale === 'vi' ? 'Đã hết hạn mức tạo CV' : 'CV quota reached');
 
   // Handle escape key to close mobile menu
   useEffect(() => {
@@ -116,71 +120,33 @@ export const Navbar: React.FC = () => {
         {/* Desktop Navigation Menus (Strictly segregated by Role, no text compression) */}
         <nav className="hidden lg:flex items-center gap-1 xl:gap-2 text-xs xl:text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap shrink-0">
 
-          {/* 1. Việc làm + menu danh mục theo đúng Industry enum/API hiện có */}
-          <div className="group relative shrink-0 py-2.5">
-            <Link
-              href="/jobs"
-              aria-haspopup="true"
-              className={`flex items-center gap-1 rounded-xl px-3 py-1.5 transition-colors hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 ${isTabActive('/jobs') ? 'bg-[var(--primary-light)] font-semibold text-[var(--primary-hover)] dark:text-blue-300' : ''}`}
-            >
-              <span>{locale === 'vi' ? 'Việc làm' : 'Jobs'}</span>
-              <ChevronDown className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
-            </Link>
-            <div className="invisible absolute left-0 top-full z-50 grid w-[min(92vw,560px)] translate-y-1 grid-cols-2 gap-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 opacity-0 shadow-lg transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
-              <div>
-                <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">{locale === 'vi' ? 'Khám phá việc làm' : 'Explore jobs'}</p>
-                <div className="space-y-1">
-                  {[
-                    ['Technology', locale === 'vi' ? 'Công nghệ thông tin' : 'Technology'],
-                    ['Marketing', 'Marketing'],
-                    ['Design', locale === 'vi' ? 'Thiết kế' : 'Design'],
-                    ['Finance', locale === 'vi' ? 'Tài chính' : 'Finance'],
-                  ].map(([industry, label]) => <Link key={industry} href={`/jobs?industry=${industry}`} className="block rounded-lg px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300">{label}</Link>)}
-                </div>
-              </div>
-              <div>
-                <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">{locale === 'vi' ? 'Theo nhóm ngành' : 'More categories'}</p>
-                <div className="space-y-1">
-                  {[
-                    ['HR', locale === 'vi' ? 'Nhân sự & Tuyển dụng' : 'Human Resources'],
-                    ['Sales', locale === 'vi' ? 'Kinh doanh & Bán hàng' : 'Sales'],
-                    ['OTHER', locale === 'vi' ? 'Ngành nghề khác' : 'Other industries'],
-                  ].map(([industry, label]) => <Link key={industry} href={`/jobs?industry=${industry}`} className="block rounded-lg px-3 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300">{label}</Link>)}
-                </div>
-                <Link href="/jobs" className="mt-3 inline-flex items-center rounded-xl bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]">{locale === 'vi' ? 'Xem tất cả việc làm' : 'Browse all jobs'} <span aria-hidden="true" className="ml-1">→</span></Link>
-              </div>
-            </div>
-          </div>
+          <JobNavigation active={isTabActive('/jobs')} candidate={isCandidate} />
 
           {isCandidate && (
             /* CANDIDATE Desktop Links */
             <>
-              {/* Tạo CV Dropdown */}
-              <div className="relative group py-2.5 shrink-0">
-                <Link
-                  href="/candidate/cvs"
-                  className={`flex items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 transition-colors whitespace-nowrap shrink-0 ${
-                    isTabActive('/candidate/cvs') ? 'bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300 font-semibold' : ''
-                  }`}
-                >
-                  <span className="whitespace-nowrap">{locale === 'vi' ? 'Tạo CV' : 'Create CV'}</span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-60 group-hover:rotate-180 transition-transform duration-150 shrink-0" />
-                </Link>
-
-                <div className="absolute top-full left-0 hidden group-hover:block bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg py-2 w-60 z-50">
-                  <Link href="/candidate/cvs" className="block px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 whitespace-nowrap">
-                    {locale === 'vi' ? 'Thư viện CV của tôi' : 'My CV Repository'}
+              <Link href="/candidate" aria-current={pathname === '/candidate' ? 'page' : undefined}
+                className="rounded-xl px-3 py-1.5 hover:bg-[var(--primary-light)] aria-[current=page]:bg-[var(--primary-light)]">
+                {locale === 'vi' ? 'Trang ứng viên' : 'Candidate dashboard'}
+              </Link>
+              <details key={pathname} className="relative group shrink-0">
+                <summary className={`flex cursor-pointer list-none items-center gap-1 rounded-xl px-3 py-2 hover:bg-[var(--primary-light)] [&::-webkit-details-marker]:hidden ${isTabActive('/candidate/cvs') ? 'bg-[var(--primary-light)] font-semibold' : ''}`}>
+                  {locale === 'vi' ? 'Tạo CV' : 'Create CV'}
+                  <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
+                </summary>
+                <div className="absolute left-0 top-full z-50 w-64 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-xl">
+                  <Link href="/candidate/cvs" className="block rounded-lg px-3 py-2 text-xs font-medium hover:bg-[var(--primary-light)]">
+                    {locale === 'vi' ? 'Thư viện CV của tôi' : 'My CV library'}
                   </Link>
-                  <Link href="/candidate/cvs" aria-disabled={cvCreationLocked} onClick={(event) => { if (cvCreationLocked) event.preventDefault(); }} className={`flex items-center justify-between gap-3 px-4 py-2 text-xs font-medium whitespace-nowrap ${cvCreationLocked ? 'cursor-not-allowed text-[var(--text-muted)]' : 'text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300'}`}>
-                    <span>{locale === 'vi' ? 'Tải lên CV & Trích xuất AI' : 'Upload CV & AI Parser'}</span>
-                    {cvCreationLocked && <span className="text-[10px] font-semibold">{!cvQuotaLoaded ? '…' : cvLockLabel}</span>}
-                  </Link>
-                  <Link href="/candidate/cvs/builder" aria-disabled={cvCreationLocked} onClick={(event) => { if (cvCreationLocked) event.preventDefault(); }} className={`flex items-center justify-between gap-3 px-4 py-2 text-xs font-medium whitespace-nowrap ${cvCreationLocked ? 'cursor-not-allowed text-[var(--text-muted)]' : 'text-[var(--text-primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300'}`}>
-                    <span>{locale === 'vi' ? 'Trình tạo CV chuẩn ATS' : 'ATS Resume Studio'}</span>
-                    {cvCreationLocked && <span className="text-[10px] font-semibold">{!cvQuotaLoaded ? '…' : cvLockLabel}</span>}
-                  </Link>
+                  {cvCreationLocked ? (
+                    <p role="status" className="px-3 py-2 text-xs whitespace-normal text-[var(--text-secondary)]">{cvLockLabel}</p>
+                  ) : (
+                    <Link href="/candidate/cvs/builder" className="block rounded-lg px-3 py-2 text-xs font-medium hover:bg-[var(--primary-light)]">
+                      {locale === 'vi' ? 'Tạo CV mới' : 'Build a CV'}
+                    </Link>
+                  )}
                 </div>
-              </div>
+              </details>
 
               {/* Công cụ Dropdown */}
               <div className="relative group py-2.5 shrink-0">
@@ -374,16 +340,13 @@ export const Navbar: React.FC = () => {
               </>
             ) : (
               <>
-                {/* 1. Tìm việc / Find Jobs */}
-                <Link
-                  href="/jobs"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition ${isTabActive('/jobs') ? 'bg-[var(--surface-secondary)] dark:bg-[var(--surface)] text-[var(--primary)] dark:text-[var(--retro-sky)] font-bold' : 'text-[var(--heading)] dark:text-[var(--text-secondary)] hover:bg-[var(--surface)] dark:hover:bg-[var(--surface)]'}`}
-                >
-                  <Search className="w-4 h-4 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
-                  <span>{t('nav.searchJobs', 'Tìm Việc Làm')}</span>
-                </Link>
-
+                <JobNavigation mobile candidate={isCandidate} active={isTabActive('/jobs')} onNavigate={() => setIsMobileMenuOpen(false)} />
+                {isCandidate && <>
+                  <Link href="/candidate" aria-current={pathname === '/candidate' ? 'page' : undefined}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="block rounded-xl px-3 py-2.5 text-xs font-semibold aria-[current=page]:bg-[var(--primary-light)]">
+                    {locale === 'vi' ? 'Trang ứng viên' : 'Candidate dashboard'}
+                  </Link>
                 {/* 2. Đối sánh / Match Reports */}
                 <Link
                   href="/candidate/applications"
@@ -413,6 +376,7 @@ export const Navbar: React.FC = () => {
                   <UserIcon className="w-4 h-4 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
                   <span>{locale === 'vi' ? 'Hồ sơ cá nhân' : 'Profile'}</span>
                 </Link>
+                </>}
 
                 {!isCandidate && (
                   <Link

@@ -15,11 +15,11 @@ IT_SAMPLES = [
     ("js", "JavaScript"),
     ("TypeScript", "TypeScript"),
     ("ts", "TypeScript"),
-    ("Spring Framework", "Spring Boot"),
+    ("Spring Framework", "Spring Framework"),
     ("springboot", "Spring Boot"),
     ("PostgreSQL", "PostgreSQL"),
     ("postgres", "PostgreSQL"),
-    ("pgvector", "PostgreSQL"),
+    ("pgvector", "Pgvector"),
     ("MySQL", "MySQL"),
     ("mariadb", "MySQL"),
     ("Kubernetes", "Kubernetes"),
@@ -79,7 +79,7 @@ def test_cross_industry_50_plus_skill_samples():
         assert isinstance(normalized, str) and len(normalized.strip()) > 0
 
     # Verify key canonical aliases & non-merging invariants
-    assert normalize_skill_name("Spring Framework") == "Spring Boot"
+    assert normalize_skill_name("Spring Framework") == "Spring Framework"
     assert normalize_skill_name("postgres") == "PostgreSQL"
     assert normalize_skill_name("k8s") == "Kubernetes"
     assert normalize_skill_name("GA4") == "Google Analytics 4"

@@ -133,6 +133,9 @@ public class OAuthService {
             if (linked.isPresent() && !linked.get().getUser().getId().equals(row.getLinkUser().getId())) {
                 return new CallbackResult(row.getReturnTo(), null, true, false, provider, "account_conflict");
             }
+            if (linked.isEmpty() && accounts.existsByProviderAndUserId(provider, row.getLinkUser().getId())) {
+                return new CallbackResult(row.getReturnTo(), null, true, false, provider, "account_conflict");
+            }
             if (linked.isEmpty()) { OAuthAccount account = new OAuthAccount(); account.setProvider(provider); account.setProviderSubject(identity.subject()); account.setProviderEmail(identity.email()); account.setProviderLogin(identity.login()); account.setUser(row.getLinkUser()); accounts.save(account); }
             return new CallbackResult(row.getReturnTo(), null, true, false, provider, null);
         }
@@ -320,9 +323,16 @@ public class OAuthService {
         try {
             String body = form.entrySet().stream().map(e -> enc(e.getKey()) + "=" + enc(e.getValue())).reduce((a,b) -> a + "&" + b).orElse("");
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).timeout(java.time.Duration.ofSeconds(12)).header("Accept", "application/json").header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body));
-            return parseResponse(httpClient().send(request.build(), HttpResponse.BodyHandlers.ofString()));
+            JsonNode response = parseResponse(httpClient().send(request.build(), HttpResponse.BodyHandlers.ofString()));
+            if (!response.isObject()) {
+                throw failure("provider_error", "Nhà cung cấp trả về phản hồi xác thực không hợp lệ.");
+            }
+            return response;
+        } catch (OAuthFlowException e) {
+            throw e;
         } catch (Exception e) {
             logProviderFailure(url, e);
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             throw failure("provider_unavailable", "Không thể kết nối nhà cung cấp đăng nhập. Vui lòng thử lại sau.");
         }
     }
@@ -331,19 +341,32 @@ public class OAuthService {
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).timeout(java.time.Duration.ofSeconds(12)).header("Accept", "application/json");
             if (bearer != null) request.header("Authorization", "Bearer " + bearer);
             return parseResponse(httpClient().send(request.GET().build(), HttpResponse.BodyHandlers.ofString()));
+        } catch (OAuthFlowException e) {
+            throw e;
         } catch (Exception e) {
             logProviderFailure(url, e);
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             throw failure("provider_unavailable", "Không thể xác minh tài khoản với nhà cung cấp. Vui lòng thử lại sau.");
         }
     }
     private JsonNode parseResponse(HttpResponse<String> response) throws Exception {
+        int status = response.statusCode();
         System.err.printf("[OAuth] %s%s -> HTTP %d, Content-Type=%s%n",
-                response.uri().getHost(), response.uri().getPath(), response.statusCode(),
+                response.uri().getHost(), response.uri().getPath(), status,
                 response.headers().firstValue("Content-Type").orElse("(missing)"));
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException();
+        if (status == 408 || status == 429 || status >= 500) {
+            throw failure("provider_unavailable", "Nhà cung cấp đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau.");
         }
-        return mapper.readTree(response.body());
+        if (status < 200 || status >= 300) {
+            throw failure("provider_error", "Nhà cung cấp từ chối yêu cầu xác thực. Vui lòng bắt đầu lại.");
+        }
+        try {
+            JsonNode body = mapper.readTree(response.body());
+            if (body != null && body.isContainerNode()) return body;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+            // Provider bodies can contain authorization material.
+        }
+        throw failure("provider_error", "Nhà cung cấp trả về phản hồi xác thực không hợp lệ.");
     }
 
     private static void logProviderFailure(String url, Exception error) {

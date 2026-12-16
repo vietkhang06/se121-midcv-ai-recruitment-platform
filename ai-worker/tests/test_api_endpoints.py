@@ -46,7 +46,7 @@ def test_health_check_endpoint_is_degraded_when_no_llm_provider_is_reachable(mon
     assert response.status_code == 200
     assert response.json()["status"] == "DEGRADED"
 
-def test_extract_jd_endpoint():
+def test_extract_jd_endpoint(complete_java_jd_provider):
     payload = {
         "job_id": "job-101",
         "title": "Java Spring Developer",
@@ -58,7 +58,7 @@ def test_extract_jd_endpoint():
     data = response.json()
     assert data["job_id"] == "job-101"
     assert data["status"] == "SUCCESS"
-    assert len(data["required_skills"]) > 0
+    assert {skill["normalized_name"] for skill in data["required_skills"]} == {"Java", "Spring Boot", "PostgreSQL"}
 
 def test_extract_cv_endpoint():
     payload = {

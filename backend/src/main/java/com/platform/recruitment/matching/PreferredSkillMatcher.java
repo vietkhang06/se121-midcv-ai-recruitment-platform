@@ -16,6 +16,7 @@ public class PreferredSkillMatcher {
         this.skillNormalizer = new SkillNormalizer();
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
     public PreferredSkillMatcher(SkillNormalizer skillNormalizer) {
         this.skillNormalizer = skillNormalizer != null ? skillNormalizer : new SkillNormalizer();
     }

@@ -33,7 +33,7 @@ def test_extraction_precision_recall_f1_metrics():
     )
     jd_res = jd_parser.parse_job_description(jd_req)
 
-    ground_truth_required = {"Java", "Spring Boot", "PostgreSQL"}
+    ground_truth_required = {"Java", "Spring Framework", "PostgreSQL"}
 
     extracted_req = {s.normalized_name for s in jd_res.required_skills}
 

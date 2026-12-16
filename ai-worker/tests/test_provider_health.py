@@ -90,6 +90,55 @@ def test_check_primary_provider_model_resolution(monkeypatch):
             assert info3["model_resolved"] is False
 
 
+def test_recent_inference_survives_discovery_timeout_but_expires(monkeypatch):
+    import httpx
+    from app.services import provider_health
+
+    monkeypatch.setattr(settings, "LLM_PRIMARY_ENABLED", True)
+    monkeypatch.setattr(settings, "LLM_PRIMARY_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setattr(settings, "LLM_PRIMARY_API_KEY", "unit-test-key")
+    monkeypatch.setattr(settings, "LLM_PRIMARY_MODEL", "configured-alias")
+    with patch.object(provider_health.time, "monotonic", return_value=1000.0) as clock:
+        note_primary_chat_success(settings.LLM_PRIMARY_BASE_URL, settings.LLM_PRIMARY_MODEL)
+        try:
+            with patch("httpx.Client.get", side_effect=httpx.ReadTimeout("discovery")):
+                info = check_primary_provider()
+                assert info["reason"] == "READY"
+                assert info["discovery_reason"] == "TIMEOUT"
+                assert info["verification"] == "RECENT_INFERENCE"
+                clock.return_value += provider_health.INFERENCE_EVIDENCE_TTL_SECONDS
+                assert check_primary_provider()["reason"] == "TIMEOUT"
+            clock.return_value = 1000.0
+            with patch("httpx.Client.get", return_value=Mock(status_code=401)):
+                assert check_primary_provider()["reason"] == "AUTHENTICATION_REJECTED"
+        finally:
+            note_primary_chat_failure(settings.LLM_PRIMARY_BASE_URL, settings.LLM_PRIMARY_MODEL)
+
+
+def test_terminal_chat_timeout_invalidates_recent_inference(monkeypatch):
+    import httpx
+    from app.services.llm.openai_compatible_client import OpenAICompatibleClient
+    from app.services.llm.types import LLMTimeoutError
+
+    base = "https://provider.example/v1"
+    model = "configured-alias"
+    monkeypatch.setattr(settings, "LLM_PRIMARY_ENABLED", True)
+    monkeypatch.setattr(settings, "LLM_PRIMARY_BASE_URL", base)
+    monkeypatch.setattr(settings, "LLM_PRIMARY_API_KEY", "unit-test-key")
+    monkeypatch.setattr(settings, "LLM_PRIMARY_MODEL", model)
+    client = OpenAICompatibleClient(base, "unit-test-key", model, max_retries=0)
+    note_primary_chat_success(base, model)
+    try:
+        with patch("httpx.Client.post", side_effect=httpx.ReadTimeout("inference")):
+            with pytest.raises(LLMTimeoutError):
+                client.chat_sync([{"role": "user", "content": "ping"}])
+        with patch("httpx.Client.get", side_effect=httpx.ReadTimeout("discovery")):
+            assert check_primary_provider()["reason"] == "TIMEOUT"
+            assert check_primary_provider()["verification"] is None
+    finally:
+        note_primary_chat_failure(base, model)
+
+
 def test_health_check_endpoint_contract_and_speed():
     client = TestClient(app)
     with patch("app.services.provider_health._cached_provider_health", None), \
@@ -116,3 +165,25 @@ def test_nonexistent_endpoint_returns_404():
     client = TestClient(app)
     resp = client.get("/internal/ai/nonexistent-route-health-check")
     assert resp.status_code == 404
+
+
+@pytest.mark.parametrize(("status", "reason"), [
+    (401, "AUTHENTICATION_REJECTED"),
+    (403, "AUTHENTICATION_REJECTED"),
+    (429, "RATE_LIMITED"),
+    (503, "PROVIDER_HTTP_ERROR"),
+])
+def test_hosted_probe_reports_http_failure_without_direct_tcp_gate(monkeypatch, status, reason):
+    monkeypatch.setattr(settings, "LLM_PRIMARY_ENABLED", True)
+    monkeypatch.setattr(settings, "LLM_PRIMARY_BASE_URL", "https://provider.example.test/v1/")
+    monkeypatch.setattr(settings, "LLM_PRIMARY_API_KEY", "unit-test-key")
+    monkeypatch.setattr(settings, "LLM_PRIMARY_MODEL", "unit-test-model")
+    with patch("app.services.provider_health.is_tcp_reachable", return_value=False) as tcp, \
+         patch("httpx.Client.get", return_value=Mock(status_code=status)) as get:
+        result = check_primary_provider()
+    tcp.assert_not_called()
+    assert get.call_args.args[0] == "https://provider.example.test/v1/models"
+    assert result["reachable"] is False
+    assert result["reason"] == reason
+    assert result["http_status"] == status
+    assert settings.LLM_PRIMARY_API_KEY not in repr(result)

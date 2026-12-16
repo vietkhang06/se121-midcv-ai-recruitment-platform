@@ -13,7 +13,7 @@ from app.schemas.cv import (
 from app.schemas.document import DocumentExtractRequest, PageSegment
 from app.services.llm_client import LLMClient
 from app.services.document_extractor import DocumentExtractor
-from app.services.normalizer import normalize_skill_name
+from app.services.normalizer import find_skill_evidence, normalize_skill_name
 from app.config import settings
 from app.services.llm.types import LLMClientProtocol
 from app.services.llm.provider import configured_chat_client
@@ -353,10 +353,8 @@ OUTPUT JSON SCHEMA:
                 continue
 
             # Grounding check: Skill keyword must appear in raw_text
-            matched_snippet, locator = self._find_verbatim_evidence(s_name, raw_text, pages)
-            if not matched_snippet:
-                norm_cand = normalize_skill_name(s_name)
-                matched_snippet, locator = self._find_verbatim_evidence(norm_cand, raw_text, pages)
+            occurrence = find_skill_evidence(s_name, raw_text)
+            matched_snippet, locator = self._find_verbatim_evidence(s_name, raw_text, pages, occurrence) if occurrence else (None, {})
 
             if matched_snippet:
                 norm = normalize_skill_name(s_name)
@@ -398,23 +396,27 @@ OUTPUT JSON SCHEMA:
 
         # 8. Grounded Work Experiences
         experiences: List[ExtractedExperience] = []
-        raw_exps = raw_json.get("experiences", [])
+        raw_exps = raw_json.get("experiences") or []
         for exp in raw_exps:
-            c_name = exp.get("company_name", "").strip()
-            pos = exp.get("position", "").strip()
+            if not isinstance(exp, dict):
+                continue
+            company = exp.get("company_name")
+            position = exp.get("position")
+            c_name = company.strip() if isinstance(company, str) else ""
+            pos = position.strip() if isinstance(position, str) else ""
 
             c_snip, c_loc = self._find_verbatim_evidence(c_name, raw_text, pages) if c_name else (None, {})
             p_snip, p_loc = self._find_verbatim_evidence(pos, raw_text, pages) if pos else (None, {})
 
             if c_snip or p_snip:
-                techs = [t for t in exp.get("technologies", []) if t.lower() in lower_text]
+                techs = [t for t in (exp.get("technologies") or []) if isinstance(t, str) and t.lower() in lower_text]
                 experiences.append(ExtractedExperience(
                     company_name=c_name,
                     position=pos,
                     start_date=exp.get("start_date"),
                     end_date=exp.get("end_date"),
                     is_current=bool(exp.get("is_current", False)),
-                    description=exp.get("description", ""),
+                    description=exp.get("description") or "",
                     technologies=techs
                 ))
 
@@ -666,7 +668,7 @@ OUTPUT JSON SCHEMA:
 
         return None
 
-    def _find_verbatim_evidence(self, query: str, raw_text: str, pages: List[PageSegment]) -> Tuple[Optional[str], dict]:
+    def _find_verbatim_evidence(self, query: str, raw_text: str, pages: List[PageSegment], occurrence: re.Match[str] | None = None) -> Tuple[Optional[str], dict]:
         """
         Locates a verbatim query substring in raw_text and matches it against page segments.
         Returns (snippet, locator_dict).
@@ -674,12 +676,12 @@ OUTPUT JSON SCHEMA:
         if not query or len(query.strip()) < 2:
             return None, {}
 
-        q_clean = query.strip()
+        q_clean = occurrence.group(0) if occurrence else query.strip()
         q_lower = q_clean.lower()
         r_lower = raw_text.lower()
 
         # Find character offset in raw_text
-        idx = r_lower.find(q_lower)
+        idx = occurrence.start() if occurrence else r_lower.find(q_lower)
         if idx == -1:
             return None, {}
 
@@ -714,6 +716,7 @@ OUTPUT JSON SCHEMA:
             ("PostgreSQL", "PostgreSQL"),
             ("Docker", "Docker"),
             ("Kubernetes", "Kubernetes"),
+            ("RESTful API", "RESTful API"),
             ("Python", "Python"),
             ("FastAPI", "FastAPI"),
             ("React", "React"),
@@ -726,13 +729,11 @@ OUTPUT JSON SCHEMA:
         ]
         fallback_skills = []
         fallback_evidences = []
-        lower_text = raw_text.lower()
-
         for kw, norm in catalog:
-            pattern = r"\b" + re.escape(kw.lower()) + r"\b"
-            if re.search(pattern, lower_text) and norm not in seen_skills:
+            occurrence = find_skill_evidence(kw, raw_text)
+            if occurrence and norm not in seen_skills:
                 seen_skills.add(norm)
-                snip, loc = self._find_verbatim_evidence(kw, raw_text, pages)
+                snip, loc = self._find_verbatim_evidence(kw, raw_text, pages, occurrence)
                 fallback_skills.append(ExtractedSkill(
                     skill_name=kw,
                     normalized_name=norm,

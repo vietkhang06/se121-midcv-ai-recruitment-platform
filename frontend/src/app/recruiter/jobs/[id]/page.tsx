@@ -112,7 +112,7 @@ export default function HRJobDetailPage({ params }: { params: Promise<{ id: stri
                 {job.vacancyCount != null && <span>{isVi ? 'Số lượng tuyển' : 'Openings'}{' · '}{job.vacancyCount}</span>}
                 {job.applicationDeadline && <span>{isVi ? 'Hạn nộp' : 'Deadline'}{' · '}{formatJobDeadline(job.applicationDeadline, locale)}</span>}
                 <span>
-                  {locale === 'vi' ? 'Lương' : 'Salary'}: {formatSalary(job.salaryMin, job.salaryMax, job.salaryRange, locale, job.salaryNegotiable, job.salaryCurrency)}
+                  {locale === 'vi' ? 'Lương' : 'Salary'}: {formatSalary(job.salaryMin, job.salaryMax, job.salaryRange, locale, job.salaryNegotiable, job.salaryCurrency, job.salaryPeriod, job.salaryBasis, job.salaryMode)}
                 </span>
               </div>
             </div>

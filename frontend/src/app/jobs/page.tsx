@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Job } from '@/types';
+import { TAXONOMY_INDUSTRIES } from '@/lib/taxonomyCatalog';
 import { fetchCandidateProfile, fetchJobCatalog } from '@/lib/api';
 import { isJobExpired } from '@/lib/jobDeadline';
 import { JobCard } from '@/components/jobs/JobCard';
@@ -10,7 +11,7 @@ import { QuickApplyModal } from '@/components/application/QuickApplyModal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { translateIndustry, translateSeniority, translateWorkMode } from '@/lib/i18n';
+import { SALARY_PERIODS, translateIndustry, translateSeniority, translateWorkMode } from '@/lib/i18n';
 import {
   SlidersHorizontal,
   RotateCcw,
@@ -19,7 +20,32 @@ import {
   X,
 } from 'lucide-react';
 
-const VALID_INDUSTRIES = ['Technology', 'Marketing', 'Design', 'Finance', 'HR', 'Sales', 'OTHER'];
+const VALID_INDUSTRIES = [
+  ...TAXONOMY_INDUSTRIES.filter(({ active }) => active).map(({ id }) => id),
+  'Technology', 'Marketing', 'Design', 'Finance', 'HR', 'Sales', 'OTHER',
+];
+
+const SALARY_CURRENCIES = ['VND', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'KRW', 'SGD', 'AUD', 'CAD'];
+
+function readJobFilters(params: URLSearchParams) {
+  const industry = params.getAll('industry');
+  const sector = params.get('sector');
+  const currency = params.get('salaryCurrency') ?? 'VND';
+  const period = params.get('salaryPeriod') ?? 'MONTH';
+  const minimum = Number(params.get('minSalary') ?? 0);
+  return {
+    keyword: params.get('keyword') ?? '',
+    location: params.get('location') ?? '',
+    sectors: [...new Set([...industry, ...(sector ? [sector] : [])])].filter((value) => VALID_INDUSTRIES.includes(value)),
+    modes: params.getAll('mode'),
+    levels: params.getAll('level'),
+    skill: params.get('skill') ?? '',
+    minSalary: Number.isFinite(minimum) && minimum > 0 ? minimum : 0,
+    currency: SALARY_CURRENCIES.includes(currency) ? currency : 'VND',
+    period: (Object.hasOwn(SALARY_PERIODS, period) ? period : 'MONTH') as keyof typeof SALARY_PERIODS,
+    sort: params.get('sort') === 'salary_high' ? 'salary_high' : 'newest',
+  };
+}
 
 export default function JobsPage() {
   return (
@@ -43,40 +69,63 @@ function JobsPageContent() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
-  // Filters state
-  const [searchKeyword, setSearchKeyword] = useState<string>(() => searchParams.get('keyword') ?? '');
-  const [locationKeyword, setLocationKeyword] = useState<string>(() => searchParams.get('location') ?? '');
-  const [selectedSectors, setSelectedSectors] = useState<string[]>(() => {
-    const industry = searchParams.get('industry') || searchParams.get('sector');
-    return industry && VALID_INDUSTRIES.includes(industry) ? [industry] : [];
-  });
-  const [selectedModes, setSelectedModes] = useState<string[]>([]);
-  const [selectedLevels, setSelectedLevels] = useState<string[]>([]);
-  const [minSalary, setMinSalary] = useState<number>(0);
-  const [salaryCurrencyFilter, setSalaryCurrencyFilter] = useState('VND');
-  const [skillFilter, setSkillFilter] = useState<string>('');
+  const urlKey = searchParams.toString();
+  const filters = useMemo(() => readJobFilters(new URLSearchParams(urlKey)), [urlKey]);
+  const [searchKeyword, setSearchKeyword] = useState(filters.keyword);
+  const [locationKeyword, setLocationKeyword] = useState(filters.location);
+  const [selectedSectors, setSelectedSectors] = useState(filters.sectors);
+  const [selectedModes, setSelectedModes] = useState(filters.modes);
+  const [selectedLevels, setSelectedLevels] = useState(filters.levels);
+  const [minSalary, setMinSalary] = useState(filters.minSalary);
+  const [salaryCurrencyFilter, setSalaryCurrencyFilter] = useState(filters.currency);
+  const [salaryPeriodFilter, setSalaryPeriodFilter] = useState(filters.period);
+  const [skillFilter, setSkillFilter] = useState(filters.skill);
   const [onlyTargetIndustries, setOnlyTargetIndustries] = useState<boolean>(false);
   const [candidateIndustries, setCandidateIndustries] = useState<string[]>([]);
   const [candidateLocation, setCandidateLocation] = useState<string>('');
   const [prioritizeProfileLocation, setPrioritizeProfileLocation] = useState<boolean>(false);
 
-  const [sortBy, setSortBy] = useState<string>('newest');
+  const [sortBy, setSortBy] = useState(filters.sort);
   const [applyJob, setApplyJob] = useState<Job | null>(null);
 
-  // Sync URL search params when navigating from Navbar or HomePage (render-time adjustment)
-  const urlKeyword = searchParams.get('keyword') ?? '';
-  const urlLocation = searchParams.get('location') ?? '';
-  const urlIndustry = searchParams.get('industry') || searchParams.get('sector') || '';
-  const urlKey = `${urlKeyword}|${urlLocation}|${urlIndustry}`;
   const [prevUrlKey, setPrevUrlKey] = useState(urlKey);
   if (prevUrlKey !== urlKey) {
     setPrevUrlKey(urlKey);
-    setSearchKeyword(urlKeyword);
-    setLocationKeyword(urlLocation);
-    setSelectedSectors(
-      urlIndustry && VALID_INDUSTRIES.includes(urlIndustry) ? [urlIndustry] : [],
-    );
+    setSearchKeyword(filters.keyword);
+    setLocationKeyword(filters.location);
+    setSelectedSectors(filters.sectors);
+    setSelectedModes(filters.modes);
+    setSelectedLevels(filters.levels);
+    setMinSalary(filters.minSalary);
+    setSalaryCurrencyFilter(filters.currency);
+    setSalaryPeriodFilter(filters.period);
+    setSkillFilter(filters.skill);
+    setSortBy(filters.sort);
   }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const recognized = ['keyword', 'location', 'industry', 'sector', 'mode', 'level', 'skill', 'minSalary', 'salaryCurrency', 'salaryPeriod', 'sort'];
+      for (const key of recognized) params.delete(key);
+      if (searchKeyword.trim()) params.set('keyword', searchKeyword.trim());
+      if (locationKeyword.trim()) params.set('location', locationKeyword.trim());
+      if (skillFilter.trim()) params.set('skill', skillFilter.trim());
+      for (const industry of selectedSectors) params.append('industry', industry);
+      for (const mode of selectedModes) params.append('mode', mode);
+      for (const level of selectedLevels) params.append('level', level);
+      if (minSalary > 0) params.set('minSalary', String(minSalary));
+      if (salaryCurrencyFilter !== 'VND') params.set('salaryCurrency', salaryCurrencyFilter);
+      if (salaryPeriodFilter !== 'MONTH') params.set('salaryPeriod', salaryPeriodFilter);
+      if (sortBy !== 'newest') params.set('sort', sortBy);
+      if (params.toString() !== new URLSearchParams(window.location.search).toString()) {
+        params.delete('page');
+        window.history.replaceState(null, '', params.size ? `/jobs?${params}` : '/jobs');
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [searchKeyword, locationKeyword, skillFilter, selectedSectors, selectedModes, selectedLevels,
+    minSalary, salaryCurrencyFilter, salaryPeriodFilter, sortBy]);
 
   const [serverSearch, setServerSearch] = useState({ query: searchKeyword, location: locationKeyword });
   useEffect(() => {
@@ -166,7 +215,8 @@ function JobsPageContent() {
         (j) =>
           (j.title && j.title.toLowerCase().includes(k)) ||
           (j.description && j.description.toLowerCase().includes(k)) ||
-          (j.companyName && j.companyName.toLowerCase().includes(k)),
+          (j.companyName && j.companyName.toLowerCase().includes(k)) ||
+          j.requirements?.some((requirement) => requirement.skillName.toLowerCase().includes(k)),
       );
     }
 
@@ -179,7 +229,7 @@ function JobsPageContent() {
       result = result.filter(
         (j) =>
           j.industry &&
-          selectedSectors.some((sec) => sec.toLowerCase() === j.industry.toLowerCase()),
+          selectedSectors.some((sec) => sec.toLowerCase() === (j.industryOther ? 'OTHER' : j.industry).toLowerCase()),
       );
     }
 
@@ -216,7 +266,9 @@ function JobsPageContent() {
       result = result.filter(
         (j) =>
           (j.salaryCurrency || 'VND') === salaryCurrencyFilter &&
-          (j.salaryMax != null ? j.salaryMax >= minSalary : true),
+          (j.salaryPeriod || 'MONTH') === salaryPeriodFilter &&
+          j.salaryMode !== 'STIPEND' &&
+          (j.salaryMax ?? j.salaryMin ?? -1) >= minSalary,
       );
     }
 
@@ -233,14 +285,13 @@ function JobsPageContent() {
       );
     }
 
-    if (sortBy === 'newest') {
-      result.sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''));
-    } else if (sortBy === 'salary_high') {
-      result.sort(
-        (a, b) =>
-          (a.salaryCurrency || 'VND').localeCompare(b.salaryCurrency || 'VND') ||
-          (b.salaryMax || 0) - (a.salaryMax || 0),
-      );
+    if (sortBy === 'salary_high') {
+      const comparableAmount = (job: Job) => (
+        (job.salaryCurrency || 'VND') === salaryCurrencyFilter
+        && (job.salaryPeriod || 'MONTH') === salaryPeriodFilter
+        && job.salaryMode !== 'STIPEND'
+      ) ? (job.salaryMax ?? job.salaryMin ?? -1) : -1;
+      result.sort((a, b) => comparableAmount(b) - comparableAmount(a));
     }
 
     return result;
@@ -257,6 +308,7 @@ function JobsPageContent() {
     selectedLevels,
     minSalary,
     salaryCurrencyFilter,
+    salaryPeriodFilter,
     skillFilter,
     sortBy,
   ]);
@@ -268,6 +320,9 @@ function JobsPageContent() {
     setSelectedModes([]);
     setSelectedLevels([]);
     setMinSalary(0);
+    setSalaryCurrencyFilter('VND');
+    setSalaryPeriodFilter('MONTH');
+    setSortBy('newest');
     setSkillFilter('');
     setOnlyTargetIndustries(false);
     setPrioritizeProfileLocation(false);
@@ -332,7 +387,7 @@ function JobsPageContent() {
       }).format(minSalary);
       chips.push({
         key: 'salary',
-        label: `${isVi ? 'Lương từ' : 'Min salary'}: ${formatted}`,
+        label: `${isVi ? 'Lương từ' : 'Min salary'}: ${formatted}/${SALARY_PERIODS[salaryPeriodFilter][locale]}`,
         onRemove: () => setMinSalary(0),
       });
     }
@@ -360,6 +415,7 @@ function JobsPageContent() {
     selectedLevels,
     minSalary,
     salaryCurrencyFilter,
+    salaryPeriodFilter,
     onlyTargetIndustries,
     prioritizeProfileLocation,
     isVi,
@@ -521,7 +577,7 @@ function JobsPageContent() {
               ? `${new Intl.NumberFormat(isVi ? 'vi-VN' : 'en-US', {
                   style: 'currency',
                   currency: salaryCurrencyFilter,
-                }).format(minSalary)}${isVi ? '/tháng' : '/mo'}`
+                }).format(minSalary)}${'/' + SALARY_PERIODS[salaryPeriodFilter][locale]}`
               : isVi
                 ? 'Tất cả'
                 : 'Any'}
@@ -534,7 +590,7 @@ function JobsPageContent() {
             onChange={(e) => setSalaryCurrencyFilter(e.target.value)}
             className="mt-1 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--input-focus-border)] focus:outline-none"
           >
-            {['VND', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'KRW', 'SGD', 'AUD', 'CAD'].map(
+            {SALARY_CURRENCIES.map(
               (code) => (
                 <option key={code} value={code}>
                   {code}
@@ -543,15 +599,17 @@ function JobsPageContent() {
             )}
           </select>
         </label>
-        <input
-          type="range"
-          min={0}
-          max={100000000}
-          step={5000000}
-          value={minSalary}
-          onChange={(e) => setMinSalary(parseInt(e.target.value, 10) || 0)}
+        <label className="block text-xs text-[var(--text-secondary)]">
+          {isVi ? 'Kỳ trả lương' : 'Pay period'}
+          <select value={salaryPeriodFilter} onChange={event => setSalaryPeriodFilter(event.target.value as typeof salaryPeriodFilter)}
+            className="mt-1 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs">
+            {Object.entries(SALARY_PERIODS).map(([code, labels]) => <option key={code} value={code}>{labels[locale]}</option>)}
+          </select>
+        </label>
+        <input type="number" min={0} step="any" inputMode="decimal" value={minSalary || ''}
+          onChange={event => setMinSalary(Math.max(0, event.target.valueAsNumber || 0))}
           aria-label={isVi ? 'Mức lương tối thiểu' : 'Minimum salary'}
-          className="w-full cursor-pointer"
+          className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs"
         />
       </div>
     </div>
@@ -604,7 +662,7 @@ function JobsPageContent() {
 
           {/* Keyword & Location Search Bar */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="relative flex items-center">
+            <div className="midcv-search-field relative flex items-center rounded-xl">
               <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
               <input
                 type="text"
@@ -612,7 +670,7 @@ function JobsPageContent() {
                 onChange={(e) => setSearchKeyword(e.target.value)}
                 placeholder={isVi ? 'Từ khóa chức danh, kỹ năng, công ty...' : 'Job title, skill, company...'}
                 aria-label={isVi ? 'Từ khóa tìm kiếm' : 'Search keyword'}
-                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--input-focus-border)] focus:outline-none"
+                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] "
               />
               {searchKeyword && (
                 <button
@@ -626,7 +684,7 @@ function JobsPageContent() {
               )}
             </div>
 
-            <div className="relative flex items-center">
+            <div className="midcv-search-field relative flex items-center rounded-xl">
               <MapPin className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
               <input
                 type="text"
@@ -634,7 +692,7 @@ function JobsPageContent() {
                 onChange={(e) => setLocationKeyword(e.target.value)}
                 placeholder={isVi ? 'Địa điểm (Hà Nội, TP.HCM, Remote...)' : 'Location (City, Remote...)'}
                 aria-label={isVi ? 'Địa điểm tìm kiếm' : 'Search location'}
-                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--input-focus-border)] focus:outline-none"
+                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] "
               />
               {locationKeyword && (
                 <button

@@ -6,13 +6,13 @@ async function fixture(page: Page, role: 'CANDIDATE' | 'RECRUITER') {
   const jpg = await readFile('public/images/auth/candidate-auth-hero.jpg');
   let avatarId: string | null = null;
   let fullName = role === 'CANDIDATE' ? 'Ứng viên Kiểm thử' : 'Tuyển dụng Kiểm thử';
-  let industries = ['Technology'];
-  await page.addInitScript(({ token, role }) => {
+  let phone = '';
+  await page.addInitScript(({ token, role, fullName }) => {
     localStorage.setItem('midcv_lang', 'vi');
     localStorage.setItem('midcv_theme', role === 'RECRUITER' ? 'dark' : 'light');
     localStorage.setItem('auth_token', token);
-    localStorage.setItem('auth_user', JSON.stringify({ id: 'fixture', fullName: 'session', email: 'demo@example.test', role }));
-  }, { token, role });
+    localStorage.setItem('auth_user', JSON.stringify({ id: 'fixture', fullName, email: 'demo@example.test', role }));
+  }, { token, role, fullName });
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     const method = route.request().method();
@@ -32,9 +32,13 @@ async function fixture(page: Page, role: 'CANDIDATE' | 'RECRUITER') {
       if (method === 'PUT') {
         const draft = route.request().postDataJSON();
         fullName = draft.fullName;
-        industries = draft.targetIndustries;
+        phone = draft.phone;
       }
-      return json({ id: 'candidate', fullName, targetIndustry: industries[0], targetIndustries: industries });
+      return json({ id: 'candidate', fullName, phone, targetIndustry: 'Technology', targetIndustries: ['Technology'] });
+    }
+    if (path.endsWith('/auth/oauth/connections')) {
+      const connection = { connected: false, available: false };
+      return json({ github: connection, google: connection, linkedin: connection });
     }
     if (path.endsWith('/recruiter/company')) return json({ id: 'company', name: 'MidCV Demo', verificationStatus: 'VERIFIED' });
     if (path.endsWith('/unread')) return json({ notifications: 0, messages: 0 });
@@ -56,12 +60,12 @@ test('candidate saves profile and avatar propagates to the menu and survives rel
   await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(menu.locator('img[data-account-avatar]')).toBeVisible();
   await page.getByLabel('Họ và tên', { exact: false }).fill('Nguyễn Minh An');
-  await page.getByRole('button', { name: 'Marketing', exact: true }).click();
-  await page.getByRole('button', { name: 'Lưu thông tin' }).click();
+  await page.getByLabel('Số điện thoại', { exact: false }).fill('0900000123');
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
   await expect(card.getByRole('heading', { name: 'Nguyễn Minh An' })).toBeVisible();
   await page.reload();
   await expect(card.getByRole('heading', { name: 'Nguyễn Minh An' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Marketing', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Số điện thoại', { exact: false })).toHaveValue('0900000123');
   await expect(menu.locator('img[data-account-avatar]')).toBeVisible();
   await page.screenshot({ path: info.outputPath('ho-so-ung-vien.png'), fullPage: true });
   await card.getByRole('button', { name: 'Xóa ảnh' }).click();

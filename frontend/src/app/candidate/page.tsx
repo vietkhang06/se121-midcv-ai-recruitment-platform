@@ -15,7 +15,6 @@ import {
   Building2,
   CheckCircle2,
   ChevronRight,
-  Clock3,
   FileCheck2,
   FileText,
   MapPin,
@@ -26,7 +25,6 @@ import {
   Sparkles,
   Target,
   UploadCloud,
-  UserRound,
   Zap,
   ExternalLink,
   X,
@@ -288,8 +286,10 @@ export default function CandidateDashboardPage() {
   const industryStats = useMemo(() => {
     const counts = new Map<string, { industry: Industry; count: number }>();
     for (const job of jobs) {
-      const existing = counts.get(job.industry);
-      counts.set(job.industry, { industry: job.industry, count: (existing?.count ?? 0) + 1 });
+      const industry = job.industryOther ? 'OTHER' : job.industry;
+      if (!industry) continue;
+      const existing = counts.get(industry);
+      counts.set(industry, { industry, count: (existing?.count ?? 0) + 1 });
     }
     return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 6);
   }, [jobs]);
@@ -302,9 +302,7 @@ export default function CandidateDashboardPage() {
     .sort((a, b) => (Date.parse(b.updatedAt || '') || 0) - (Date.parse(a.updatedAt || '') || 0))
     .slice(0, 3), [cvs]);
 
-  const quotaPercent = quota && quota.maxLimit > 0
-    ? Math.min(100, Math.round((quota.currentCount / quota.maxLimit) * 100))
-    : 0;
+  const canCreateCv = quota?.canUpload === true;
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -354,7 +352,7 @@ export default function CandidateDashboardPage() {
 
   return (
     <div className="min-h-screen overflow-hidden bg-[var(--surface)] pb-16 text-slate-800 transition-colors dark:bg-[var(--surface)] dark:text-slate-100">
-      <main className="mx-auto max-w-[1440px] space-y-12 px-4 py-5 sm:space-y-16 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto max-w-[1440px] space-y-7 px-4 py-5 sm:space-y-9 sm:px-6 sm:py-8 lg:px-8">
         {/* HERO: visual structure inspired by the reference; all data remains MidCV-owned. */}
         <Reveal duration={520}>
           <section className="relative isolate overflow-hidden rounded-xl border border-blue-100 bg-gradient-to-br from-[var(--surface-secondary)] via-[var(--surface)] to-[var(--surface-secondary)] shadow-lg dark:border-[var(--border)] dark:from-[var(--surface)] dark:via-[var(--surface)] dark:to-[var(--surface)]">
@@ -363,7 +361,7 @@ export default function CandidateDashboardPage() {
             <div className="relative grid items-center gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] lg:p-10">
               <div className="space-y-5">
                 <div className="max-w-3xl space-y-3">
-                  <h1 className="text-3xl font-black leading-[1.12] tracking-tight text-[var(--heading)] dark:text-white sm:text-4xl lg:text-[46px]">
+                  <h1 className="wrap-anywhere text-3xl font-black leading-[1.12] tracking-tight text-[var(--heading)] dark:text-white sm:text-4xl lg:text-[46px]">
                     {isVi ? 'Tìm việc làm' : 'Find jobs'}
                   </h1>
                   <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
@@ -372,12 +370,12 @@ export default function CandidateDashboardPage() {
                 </div>
 
                 <form onSubmit={submitSearch} className="grid gap-2 rounded-xl border border-blue-100 bg-white p-2 shadow-lg dark:border-[var(--border)] dark:bg-[var(--surface)] sm:grid-cols-[minmax(0,1fr)_180px] lg:grid-cols-[minmax(0,1fr)_170px_170px_auto] lg:rounded-xl lg:pl-5">
-                  <label className="flex min-w-0 items-center gap-3 px-3 py-2 lg:px-0">
+                  <label className="midcv-search-field rounded-lg flex min-w-0 items-center gap-3 px-3 py-2 lg:px-0">
                     <Search className="h-5 w-5 shrink-0 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
                     <span className="sr-only">{isVi ? 'Từ khóa' : 'Keywords'}</span>
                     <input value={searchKeyword} onChange={(event) => setSearchKeyword(event.target.value)} placeholder={isVi ? 'Vị trí, kỹ năng hoặc công ty...' : 'Role, skill, or company...'} className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white" />
                   </label>
-                  <label className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 dark:border-[var(--border)] sm:border-l sm:border-t-0 lg:border-l">
+                  <label className="midcv-search-field rounded-lg flex items-center gap-2 border-t border-slate-100 px-3 py-2 dark:border-[var(--border)] sm:border-l sm:border-t-0 lg:border-l">
                     <MapPin className="h-4 w-4 shrink-0 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
                     <span className="sr-only">{isVi ? 'Địa điểm' : 'Location'}</span>
                     <select value={selectedLocation} onChange={(event) => setSelectedLocation(event.target.value)} className="w-full min-w-0 bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
@@ -385,7 +383,7 @@ export default function CandidateDashboardPage() {
                       {LOCATIONS.map((location) => <option key={location} value={location} className="text-slate-900">{location}</option>)}
                     </select>
                   </label>
-                  <label className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 dark:border-[var(--border)] sm:border-l sm:border-t-0 lg:border-l">
+                  <label className="midcv-search-field rounded-lg flex items-center gap-2 border-t border-slate-100 px-3 py-2 dark:border-[var(--border)] sm:border-l sm:border-t-0 lg:border-l">
                     <Briefcase className="h-4 w-4 shrink-0 text-[var(--primary)] dark:text-[var(--retro-sky)]" />
                     <span className="sr-only">{isVi ? 'Ngành nghề' : 'Industry'}</span>
                     <select value={selectedIndustry} onChange={(event) => setSelectedIndustry(event.target.value)} className="w-full min-w-0 bg-transparent text-xs text-slate-700 outline-none dark:text-slate-200">
@@ -398,22 +396,25 @@ export default function CandidateDashboardPage() {
                   </button>
                 </form>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="mr-1 font-semibold text-slate-600 dark:text-slate-300">{isVi ? 'Tìm nhanh:' : 'Quick search:'}</span>
-                  {['Frontend', 'Backend', 'Java', 'Data', 'DevOps'].map((term, index) => (
-                    <button key={term} type="button" onClick={() => chooseQuickSearch(term)} style={{ animationDelay: `${index * 55}ms` }} className="animate-chip-in rounded-xl border border-blue-100 bg-white/85 px-3 py-1.5 font-medium text-[var(--primary)] transition hover:border-[var(--border)] hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border)] dark:border-[var(--border)] dark:bg-[var(--surface)]/90 dark:text-blue-200 dark:hover:bg-[var(--surface)] motion-reduce:animate-none">
-                      {term}
-                    </button>
-                  ))}
-                </div>
+                {profile?.skills?.length ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="mr-1 font-semibold text-[var(--text-secondary)]">{isVi ? 'Tìm theo kỹ năng trong hồ sơ' : 'Search by profile skills'}</span>
+                    {[...new Set(profile.skills)].filter(Boolean).slice(0, 5).map((skill) => (
+                      <button key={skill} type="button" onClick={() => chooseQuickSearch(skill)}
+                        className="max-w-full wrap-anywhere rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-medium text-[var(--heading)] hover:bg-[var(--primary-light)] focus-visible:outline-2">
+                        {skill}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
 
                 <div className="flex flex-wrap gap-3 pt-1">
-                  <button type="button" onClick={() => setUploadOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[var(--heading)] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border)] dark:bg-[var(--surface)] dark:text-white motion-reduce:transform-none">
+                  <button type="button" disabled={!canCreateCv} onClick={() => setUploadOpen(true)} className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[var(--heading)] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border)] dark:bg-[var(--surface)] dark:text-white motion-reduce:transform-none">
                     <UploadCloud className="h-4 w-4 text-[var(--primary)] dark:text-[var(--retro-sky)]" />{isVi ? 'Tải CV lên' : 'Upload CV'}
                   </button>
-                  <Link href="/candidate/cvs/builder" className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs font-bold text-[var(--primary)] transition hover:bg-blue-100 dark:border-[var(--border)] dark:bg-[var(--surface)] dark:text-blue-200 dark:hover:bg-[var(--surface)]">
+                  {canCreateCv && <Link href="/candidate/cvs/builder" className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs font-bold text-[var(--primary)] transition hover:bg-blue-100 dark:border-[var(--border)] dark:bg-[var(--surface)] dark:text-blue-200 dark:hover:bg-[var(--surface)]">
                     <Plus className="h-4 w-4" />{isVi ? 'Tạo CV mới' : 'Build a CV'}
-                  </Link>
+                  </Link>}
                 </div>
               </div>
 
@@ -428,13 +429,14 @@ export default function CandidateDashboardPage() {
                         <p className="mt-0.5 max-w-[200px] truncate text-sm font-extrabold text-[var(--heading)] dark:text-white">{displayName}</p>
                       </div>
                     </div>
-                    <span className="rounded-xl bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{quota?.plan || 'STANDARD'}</span>
+                    <span className="rounded-xl bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{quota?.plan || '—'}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-3 py-4">
                     <div className="rounded-xl bg-slate-50 p-3.5 dark:bg-[var(--surface)]">
                       <div className="flex items-center justify-between"><FileText className="h-4 w-4 text-[var(--primary)] dark:text-[var(--retro-sky)]" /><span className="text-[10px] text-slate-400">CV</span></div>
                       <p className="mt-3 text-2xl font-black tracking-tight text-[var(--heading)] dark:text-white">{quota ? `${quota.currentCount}/${quota.maxLimit}` : '—'}</p>
                       <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{isVi ? 'CV đã lưu / giới hạn' : 'CVs used / limit'}</p>
+                      {quota && !canCreateCv && <p className="mt-2 text-xs text-[var(--text-secondary)]">{isVi ? 'Đã hết hạn mức tạo CV' : 'CV quota reached'}</p>}
                       {sectionErrors.quota ? renderSectionError(sectionErrors.quota) : null}
                     </div>
                     <div className="rounded-xl bg-slate-50 p-3.5 dark:bg-[var(--surface)]">
@@ -483,7 +485,7 @@ export default function CandidateDashboardPage() {
             <div className="group rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/5 dark:border-[var(--border)] dark:bg-[var(--surface)] dark:hover:border-[var(--border)] sm:p-5">
               <div className="flex items-center justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-300"><Award className="h-5 w-5" /></span><span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">PLAN</span></div>
               <p className="mt-4 text-2xl font-black text-[var(--heading)] dark:text-white">{quota ? `${quota.remainingSlots}` : '—'}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{isVi ? 'Lượt tạo CV còn lại' : 'CV slots remaining'}</p>
-              <button type="button" onClick={() => setUploadOpen(true)} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] dark:text-[var(--retro-sky)]">{isVi ? 'Thêm CV' : 'Add a CV'}<ChevronRight className="h-3.5 w-3.5" /></button>
+              <button type="button" disabled={!canCreateCv} onClick={() => setUploadOpen(true)} className="disabled:opacity-50 disabled:cursor-not-allowed mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] dark:text-[var(--retro-sky)]">{isVi ? 'Thêm CV' : 'Add a CV'}<ChevronRight className="h-3.5 w-3.5" /></button>
             </div>
           </section>
         </Reveal>
@@ -555,29 +557,7 @@ export default function CandidateDashboardPage() {
         </Reveal>
 
         {/* CAREER CTA: functional upload and CV builder; no invented employer promotions. */}
-        <Reveal duration={520}>
-          <section className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[var(--retro-deep)] via-[var(--retro-deep)] to-[var(--primary)] p-6 text-white shadow-lg sm:p-9 lg:p-10">
-            <div aria-hidden="true" className="absolute -right-14 -top-20 h-72 w-72 rounded-xl border-[36px] border-white/5" />
-            <div aria-hidden="true" className="absolute bottom-0 right-[25%] h-24 w-24 rounded-xl bg-[var(--success)]/20 opacity-0" />
-            <div className="relative grid items-center gap-7 lg:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="max-w-3xl">
-                <h2 className="mt-4 text-2xl font-black tracking-tight sm:text-3xl">{isVi ? 'Thêm CV' : 'Add a CV'}</h2>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">{isVi ? 'Tải CV có sẵn để hệ thống trích xuất và rà soát, hoặc tạo CV mới bằng công cụ hiện có của midCV.' : 'Upload an existing CV for extraction and review, or create a new one using the current midCV builder.'}</p>
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <button type="button" onClick={() => setUploadOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-extrabold text-[var(--heading)] transition hover:bg-blue-50 active:scale-[0.98]"><UploadCloud className="h-4 w-4 text-[var(--primary)]" />{isVi ? 'Tải CV từ thiết bị' : 'Upload a CV'}</button>
-                  <Link href="/candidate/cvs/builder" className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-3 text-sm font-bold text-white transition hover:bg-white/15"><Plus className="h-4 w-4" />{isVi ? 'Mở trình tạo CV' : 'Open CV builder'}</Link>
-                </div>
-              </div>
-              <div className="min-w-[220px] rounded-xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm">
-                <div className="flex items-center justify-between gap-4"><span className="text-xs font-semibold text-blue-100">{isVi ? 'Hạn mức CV' : 'CV quota'}</span><FileText className="h-4 w-4 text-blue-100" /></div>
-                <p className="mt-3 text-3xl font-black">{quota ? `${quota.currentCount} / ${quota.maxLimit}` : `${cvs.length}`}</p>
-                <div className="mt-3 h-2 overflow-hidden rounded-xl bg-white/20"><div className="h-full rounded-xl bg-[var(--success)] transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${quotaPercent}%` }} /></div>
-                <p className="mt-2 text-[11px] text-blue-100">{quota ? (isVi ? `Còn ${quota.remainingSlots} lượt tạo CV` : `${quota.remainingSlots} CV slots remaining`) : (isVi ? 'Chưa lấy được hạn mức từ máy chủ' : 'Quota unavailable')}</p>
-                <Link href="/candidate/cvs" className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-white underline decoration-white/50 underline-offset-4">{isVi ? 'Xem thư viện CV' : 'View CV library'}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
-              </div>
-            </div>
-          </section>
-        </Reveal>
+
 
         {/* APPLICATIONS + CV LIBRARY: preserve the current working routes and live data. */}
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
@@ -621,7 +601,7 @@ export default function CandidateDashboardPage() {
                   <FileText className="mx-auto h-7 w-7 text-slate-400" />
                   <p className="mt-3 text-sm font-bold text-slate-700 dark:text-slate-200">{isVi ? 'Chưa có CV trong thư viện' : 'Your CV library is empty'}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{isVi ? 'Tải lên CV hoặc tạo bản mới; dữ liệu chỉ được hiển thị sau khi máy chủ lưu thành công.' : 'Upload or create a CV. It will appear here after the server saves it successfully.'}</p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setUploadOpen(true)} className="rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-bold text-white hover:bg-[var(--primary)]">{isVi ? 'Tải CV lên' : 'Upload CV'}</button><Link href="/candidate/cvs/builder" className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-[var(--primary)] hover:bg-blue-50 dark:border-[var(--border)] dark:text-[var(--retro-sky)] dark:hover:bg-[var(--surface)]">{isVi ? 'Tạo CV mới' : 'Create CV'}</Link></div>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2"><button type="button" disabled={!canCreateCv} onClick={() => setUploadOpen(true)} className="disabled:opacity-50 disabled:cursor-not-allowed rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-bold text-white hover:bg-[var(--primary)]">{isVi ? 'Tải CV lên' : 'Upload CV'}</button><Link href="/candidate/cvs/builder" className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-[var(--primary)] hover:bg-blue-50 dark:border-[var(--border)] dark:text-[var(--retro-sky)] dark:hover:bg-[var(--surface)]">{isVi ? 'Tạo CV mới' : 'Create CV'}</Link></div>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -633,7 +613,7 @@ export default function CandidateDashboardPage() {
                       <Link href={`/candidate/cvs/builder?edit=${encodeURIComponent(cv.id)}`} aria-label={isVi ? `Chỉnh sửa ${cv.title}` : `Edit ${cv.title}`} className="rounded-xl p-2 text-[var(--primary)] transition hover:bg-blue-50 dark:text-[var(--retro-sky)] dark:hover:bg-[var(--surface)]"><ArrowUpRight className="h-4 w-4" /></Link>
                     </div>
                   ))}
-                  <button type="button" onClick={() => setUploadOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 px-3.5 py-2.5 text-xs font-bold text-[var(--primary)] transition hover:bg-blue-50 dark:border-[var(--border)] dark:text-[var(--retro-sky)] dark:hover:bg-[var(--surface)]"><Plus className="h-3.5 w-3.5" />{isVi ? 'Thêm CV' : 'Add CV'}</button>
+                  <button type="button" disabled={!canCreateCv} onClick={() => setUploadOpen(true)} className="disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 rounded-xl border border-blue-200 px-3.5 py-2.5 text-xs font-bold text-[var(--primary)] transition hover:bg-blue-50 dark:border-[var(--border)] dark:text-[var(--retro-sky)] dark:hover:bg-[var(--surface)]"><Plus className="h-3.5 w-3.5" />{isVi ? 'Thêm CV' : 'Add CV'}</button>
                 </div>
               )}
             </section>
@@ -675,19 +655,6 @@ export default function CandidateDashboardPage() {
                 <Link href="/candidate/cvs" className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 transition hover:border-blue-100 hover:bg-blue-50/50 dark:border-[var(--border)] dark:hover:border-[var(--border)] dark:hover:bg-[var(--surface)]"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[var(--primary)] dark:bg-[var(--surface)] dark:text-[var(--retro-sky)]"><FileCheck2 className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[var(--heading)] dark:text-white">{isVi ? 'CV và phiên bản' : 'CVs and versions'}</span><span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">{isVi ? 'Xem tài liệu và trạng thái hiện có' : 'Review your saved documents and status'}</span></span><ChevronRight className="h-4 w-4 text-slate-400" /></Link>
                 <Link href="/candidate/applications" className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 transition hover:border-blue-100 hover:bg-blue-50/50 dark:border-[var(--border)] dark:hover:border-[var(--border)] dark:hover:bg-[var(--surface)]"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[var(--success)] dark:bg-emerald-950/40 dark:text-emerald-300"><TrendingUpIcon /></span><span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[var(--heading)] dark:text-white">{isVi ? 'Lịch sử ứng tuyển' : 'Application history'}</span><span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">{isVi ? 'Theo dõi trạng thái và điểm đối sánh đã ghi nhận' : 'Track statuses and recorded match scores'}</span></span><ChevronRight className="h-4 w-4 text-slate-400" /></Link>
               </div>
-            </div>
-          </section>
-        </Reveal>
-
-        {/* TOOLKIT: every tile links to an existing route. */}
-        <Reveal duration={520}>
-          <section>
-            <SectionHeading eyebrow={isVi ? 'Công cụ midCV' : 'MidCV tools'} title={isVi ? 'Mọi thứ cần thiết cho hành trình tìm việc' : 'Tools for your job-search journey'} description={isVi ? 'Truy cập nhanh các chức năng đang có trong hệ thống.' : 'Quick access to capabilities currently available in the platform.'} />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Link href="/candidate/cvs/builder" className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg dark:border-[var(--border)] dark:bg-[var(--surface)] dark:hover:border-[var(--border)] motion-reduce:transform-none motion-reduce:transition-none"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[var(--primary)] group-hover:bg-[var(--primary)] group-hover:text-white dark:bg-[var(--surface)] dark:text-[var(--retro-sky)] dark:group-hover:bg-[var(--primary)]"><Plus className="h-5 w-5" /></span><span><span className="block text-sm font-extrabold text-[var(--heading)] dark:text-white">{isVi ? 'Trình tạo CV' : 'CV builder'}</span><span className="mt-1.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{isVi ? 'Tạo và chỉnh sửa nội dung CV của bạn.' : 'Create and edit your CV content.'}</span><span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] dark:text-[var(--retro-sky)]">{isVi ? 'Mở công cụ' : 'Open tool'}<ArrowUpRight className="h-3.5 w-3.5" /></span></span></Link>
-              <Link href="/candidate/cvs" className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg dark:border-[var(--border)] dark:bg-[var(--surface)] dark:hover:border-[var(--border)] motion-reduce:transform-none motion-reduce:transition-none"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[var(--success)] group-hover:bg-[var(--success)] group-hover:text-white dark:bg-emerald-950/40 dark:text-emerald-300 dark:group-hover:bg-[var(--surface)]"><FileText className="h-5 w-5" /></span><span><span className="block text-sm font-extrabold text-[var(--heading)] dark:text-white">{isVi ? 'Quản lý CV' : 'CV management'}</span><span className="mt-1.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{isVi ? 'Quản lý thư viện, phiên bản và CV mặc định.' : 'Manage your library, versions, and default CV.'}</span><span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] dark:text-[var(--retro-sky)]">{isVi ? 'Mở thư viện' : 'Open library'}<ArrowUpRight className="h-3.5 w-3.5" /></span></span></Link>
-              <Link href="/candidate/applications" className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg dark:border-[var(--border)] dark:bg-[var(--surface)] dark:hover:border-[var(--border)] motion-reduce:transform-none motion-reduce:transition-none"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 group-hover:bg-amber-500 group-hover:text-white dark:bg-amber-950/40 dark:text-amber-300 dark:group-hover:bg-amber-600"><Clock3 className="h-5 w-5" /></span><span><span className="block text-sm font-extrabold text-[var(--heading)] dark:text-white">{isVi ? 'Theo dõi ứng tuyển' : 'Application tracking'}</span><span className="mt-1.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{isVi ? 'Xem trạng thái của các đơn đã gửi.' : 'Review the status of applications you submitted.'}</span><span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] dark:text-[var(--retro-sky)]">{isVi ? 'Xem tiến trình' : 'View progress'}<ArrowUpRight className="h-3.5 w-3.5" /></span></span></Link>
-              <Link href="/candidate/profile" className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg dark:border-[var(--border)] dark:bg-[var(--surface)] dark:hover:border-[var(--border)] motion-reduce:transform-none motion-reduce:transition-none"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white dark:bg-purple-950/40 dark:text-purple-300"><UserRound className="h-5 w-5" /></span><span><span className="block text-sm font-extrabold text-[var(--heading)] dark:text-white">{isVi ? 'Hồ sơ năng lực' : 'Candidate profile'}</span><span className="mt-1.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{isVi ? 'Cập nhật thông tin, kỹ năng và liên kết GitHub.' : 'Update your details, skills, and GitHub link.'}</span><span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] dark:text-[var(--retro-sky)]">{isVi ? 'Chỉnh sửa hồ sơ' : 'Edit profile'}<ArrowUpRight className="h-3.5 w-3.5" /></span></span></Link>
             </div>
           </section>
         </Reveal>

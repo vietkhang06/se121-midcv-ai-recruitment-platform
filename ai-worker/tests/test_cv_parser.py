@@ -39,3 +39,26 @@ def test_section_heading_alias_mapping():
     assert map_heading_to_canonical_section("Academic Background") == "EDUCATION"
     assert map_heading_to_canonical_section("Selected Projects") == "PROJECTS"
     assert map_heading_to_canonical_section("Spoken Languages") == "LANGUAGES"
+
+
+def test_provider_null_company_preserves_grounded_position(monkeypatch):
+    parser = CVParser()
+    monkeypatch.setattr(parser, "_call_llm_with_retry", lambda *_: {
+        "experiences": [
+            {"company_name": None, "position": "Software engineer", "description": None, "technologies": None},
+            {"company_name": None, "position": None},
+        ],
+    })
+    result = parser.parse_cv_document(CVExtractRequest(
+        cv_id="cv-fixture",
+        cv_version_id="cv-version-fixture",
+        file_type="TEXT",
+        raw_text="Software engineer\nBuilt Java APIs using PostgreSQL and Docker.",
+    ))
+
+    assert result.status == "SUCCESS"
+    assert len(result.experiences) == 1
+    assert result.experiences[0].company_name == ""
+    assert result.experiences[0].position == "Software engineer"
+    assert not result.experiences[0].technologies
+    assert any(e.snippet and e.section == "EXPERIENCE" for e in result.evidences)

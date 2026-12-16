@@ -42,10 +42,10 @@ export default function RootLayout({
                 <main className="flex-1">
                   {children}
                 </main>
+                <FeedbackWidget />
                 <Footer />
                 <FirstVisitModal />
                 <AuthModal />
-                <FeedbackWidget />
               </AuthProvider>
             </LanguageProvider>
           </ThemeProvider>

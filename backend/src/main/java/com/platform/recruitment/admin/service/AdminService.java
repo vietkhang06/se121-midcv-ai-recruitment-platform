@@ -657,6 +657,7 @@ public class AdminService {
         try {
             AccountPlan plan = AccountPlan.valueOf(planStr.trim().toUpperCase());
             user.setAccountPlan(plan);
+            user.setCandidateProUntil(null);
             userRepository.save(user);
             log.info("Admin updated user {} account plan to {}", userId, plan);
         } catch (IllegalArgumentException e) {

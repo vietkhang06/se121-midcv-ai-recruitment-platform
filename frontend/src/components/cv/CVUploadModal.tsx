@@ -192,7 +192,10 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
     if (signal.aborted) return;
     if ([result.status, result.stage, result.step, result.code].some(value => ['FAILED', 'JOB_FAILED', 'CANCELLED', 'JOB_CANCELLED'].includes(value?.toUpperCase() || ''))) {
       setStatus('FAILED');
-      setErrorMessage(result.message || 'Quá trình trích xuất hồ sơ gặp sự cố.');
+      const message = result.message || 'Quá trình trích xuất hồ sơ gặp sự cố.';
+      const requestId = 'correlationId' in result && typeof result.correlationId === 'string'
+        ? result.correlationId : '';
+      setErrorMessage(requestId ? `${message} (${t('common.requestId', 'Mã yêu cầu')}: ${requestId})` : message);
       return;
     }
     setProcessingProgress(100);

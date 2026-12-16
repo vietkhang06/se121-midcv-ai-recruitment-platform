@@ -136,6 +136,7 @@ public class MatchingEngineService {
         UUID jobId = job.getId(), candidateId = candidate.getId();
         com.platform.recruitment.cv.ConfirmedCvInput.requireConfirmed(inputVersion, candidateId);
         String cvRawText = com.platform.recruitment.cv.ConfirmedCvInput.text(inputVersion);
+        String skillText = com.platform.recruitment.cv.ConfirmedCvInput.skillEvidenceText(inputVersion);
         if (persist && application.getAiPolicySnapshot() != null && applicationSnapshots != null) {
             var snapshot = applicationSnapshots.findByApplicationId(application.getId())
                     .orElseThrow(() -> new com.platform.recruitment.common.CustomException(
@@ -190,7 +191,7 @@ public class MatchingEngineService {
         int reqTotal = requiredSkills.size();
         int reqMatched = 0;
         for (JobRequirement req : requiredSkills) {
-            if (skillNormalizer.matchesSkill(req.getSkillName(), cvRawText)) {
+            if (skillNormalizer.matchesSkill(req.getSkillName(), skillText)) {
                 reqMatched++;
             }
         }
@@ -199,15 +200,15 @@ public class MatchingEngineService {
         int prefTotal = preferredSkills.size();
         int prefMatched = 0;
         for (JobRequirement pref : preferredSkills) {
-            if (skillNormalizer.matchesSkill(pref.getSkillName(), cvRawText)) {
+            if (skillNormalizer.matchesSkill(pref.getSkillName(), skillText)) {
                 prefMatched++;
             }
         }
         int prefMissing = prefTotal - prefMatched;
 
         // 2. Component Sub-scores
-        BigDecimal reqSkillScore = requiredSkillMatcher.evaluateRequiredSkills(requiredSkills, cvRawText);
-        BigDecimal prefSkillScore = preferredSkillMatcher.evaluatePreferredSkills(preferredSkills, cvRawText);
+        BigDecimal reqSkillScore = requiredSkillMatcher.evaluateRequiredSkills(requiredSkills, skillText);
+        BigDecimal prefSkillScore = preferredSkillMatcher.evaluatePreferredSkills(preferredSkills, skillText);
 
         // SkillScore = 0.80 * Required + 0.20 * Preferred
         double skillScoreVal = Math.max(0.0, Math.min(100.0, (0.80 * reqSkillScore.doubleValue()) + (0.20 * prefSkillScore.doubleValue())));
@@ -525,13 +526,11 @@ public class MatchingEngineService {
         // 7. Save Grounded Evidences into PostgreSQL evidences table
         if (evidenceRepository != null) {
             for (JobRequirement req : allReqs) {
-                if (skillNormalizer.matchesSkill(req.getSkillName(), cvRawText)) {
-                    String grounded = extractGroundedSnippet(cvRawText, req.getSkillName());
-                    // No quotation can be marked VERIFIED unless it occurs in the reviewed CV text.
-                    if (grounded == null || !cvRawText.contains(grounded)) continue;
-                    String snippetText = grounded;
-                    int quoteOffset = cvRawText.indexOf(snippetText);
-                    if (quoteOffset < 0) continue;
+                var grounded = skillNormalizer.findEvidenceWithOffset(req.getSkillName(), skillText);
+                if (grounded.isPresent()) {
+                    String snippetText = grounded.get().quote();
+                    int quoteOffset = grounded.get().start();
+                    if (!cvRawText.startsWith(snippetText, quoteOffset)) continue;
                     Evidence skillEvidence = Evidence.builder()
                             .matchResult(savedResult)
                             .sourceType("CV")
@@ -539,7 +538,7 @@ public class MatchingEngineService {
                             .section("SKILLS")
                             .requirementId(req.getId() != null ? req.getId().toString() : null)
                             .requirementText(req.getSkillName())
-                            .candidateValue(req.getSkillName())
+                            .candidateValue(snippetText)
                             .matchStatus("VERIFIED")
                             .snippet(snippetText)
                             .sourceVersionId(cvDocVersionId)
@@ -621,7 +620,7 @@ public class MatchingEngineService {
         List<JobRequirement> allReqs = pinnedJd.requirements();
 
         com.platform.recruitment.cv.ConfirmedCvInput.requireConfirmed(application.getAppliedCvVersion(), candidateId);
-        String cvRawText = com.platform.recruitment.cv.ConfirmedCvInput.text(application.getAppliedCvVersion());
+        String skillText = com.platform.recruitment.cv.ConfirmedCvInput.skillEvidenceText(application.getAppliedCvVersion());
 
         List<Evidence> persistedEvidences = evidenceRepository != null
                 ? evidenceRepository.findByMatchResultId(result.getId())
@@ -653,8 +652,8 @@ public class MatchingEngineService {
                         ? persistedSkillEv.getSnippet()
                         : null;
             } else {
-                matched = skillNormalizer.matchesSkill(req.getSkillName(), cvRawText);
-                String grounded = matched ? extractGroundedSnippet(cvRawText, req.getSkillName()) : null;
+                matched = skillNormalizer.matchesSkill(req.getSkillName(), skillText);
+                String grounded = matched ? extractGroundedSnippet(skillText, req.getSkillName()) : null;
                 evidenceText = grounded;
             }
 

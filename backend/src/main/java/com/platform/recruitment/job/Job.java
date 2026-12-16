@@ -33,6 +33,8 @@ public class Job extends BaseEntity {
 
     @Column(name = "promoted_until")
     private ZonedDateTime promotedUntil;
+    @Column(name = "ai_screening_until")
+    private ZonedDateTime aiScreeningUntil;
     @Column(name = "ai_screening_policy_version")
     private Integer aiScreeningPolicyVersion;
     @Column(name = "ai_screening_package_code", length = 40)
@@ -72,6 +74,30 @@ public class Job extends BaseEntity {
     @Builder.Default
     @Column(name = "salary_currency", nullable = false, length = 3)
     private String salaryCurrency = "VND";
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "salary_mode")
+    private JobCompensation.Mode salaryMode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "salary_period", nullable = false)
+    @Builder.Default
+    private JobCompensation.Period salaryPeriod = JobCompensation.Period.MONTH;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "salary_basis", nullable = false)
+    @Builder.Default
+    private JobCompensation.Basis salaryBasis = JobCompensation.Basis.UNSPECIFIED;
+
+    @Column(name = "bonus_description", length = 500)
+    private String bonusDescription;
+
+    @Column(name = "commission_description", length = 500)
+    private String commissionDescription;
+
+    @Column(name = "allowance_description", length = 500)
+    private String allowanceDescription;
+
 
     @Column(name = "location")
     private String location;
@@ -124,7 +150,12 @@ public class Job extends BaseEntity {
         if (aiScreeningPolicyVersion == null) {
             return status == null || status == JobStatus.PUBLISHED;
         }
-        return status == JobStatus.PUBLISHED
-                && aiScreeningPackageCode != null && !aiScreeningPackageCode.isBlank();
+        if (status != JobStatus.PUBLISHED
+                || aiScreeningPackageCode == null
+                || aiScreeningPackageCode.isBlank()) {
+            return false;
+        }
+        ZonedDateTime effectiveUntil = aiScreeningUntil != null ? aiScreeningUntil : promotedUntil;
+        return effectiveUntil == null || effectiveUntil.isAfter(ZonedDateTime.now());
     }
 }

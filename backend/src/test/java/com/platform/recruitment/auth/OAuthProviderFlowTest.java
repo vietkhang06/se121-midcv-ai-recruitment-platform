@@ -85,4 +85,37 @@ class OAuthProviderFlowTest {
         assertEquals("account_conflict",assertThrows(OAuthFlowException.class,()->service.callback("github","state","code",null)).getReason());
         verify(accounts,never()).save(any());verifyNoInteractions(pending,tickets);
     }
+
+    @Test void explicitLinkRejectsAnotherIdentityForTheSameProvider() {
+        var user = User.builder().role(Role.HR).emailVerified(true).build();
+        user.setId(UUID.randomUUID());
+        states.findById(Documents.shaHex("state")).orElseThrow().setLinkUser(user);
+        when(accounts.existsByProviderAndUserId("github", user.getId())).thenReturn(true);
+
+        var result = service.callback("github", "state", "code", null);
+
+        assertTrue(result.linked());
+        assertEquals("account_conflict", result.linkErrorReason());
+        verify(accounts, never()).save(any());
+        verifyNoInteractions(tickets, pending);
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    void tokenExchangeDistinguishesProviderRejectionsFromTransientErrors() throws Exception {
+        HttpClient client = (HttpClient) ReflectionTestUtils.getField(service, "http");
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.uri()).thenReturn(java.net.URI.create("https://github.com/login/oauth/access_token"));
+        when(response.headers()).thenReturn(HttpHeaders.of(Map.of(), (name, value) -> true));
+        doReturn(response).when(client).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+
+        when(response.statusCode()).thenReturn(400, 429, 200);
+        when(response.body()).thenReturn("not JSON");
+        assertEquals("provider_error", assertThrows(OAuthFlowException.class,
+                () -> service.callback("github", "state", "code", null)).getReason());
+        assertEquals("provider_unavailable", assertThrows(OAuthFlowException.class,
+                () -> service.callback("github", "state", "code", null)).getReason());
+        assertEquals("provider_error", assertThrows(OAuthFlowException.class,
+                () -> service.callback("github", "state", "code", null)).getReason());
+        verifyNoInteractions(accounts, tickets, pending);
+    }
 }

@@ -38,6 +38,17 @@ public class CreateJobRequest {
 
     private String salaryCurrency = "VND";
 
+    private JobCompensation.Mode salaryMode;
+    private JobCompensation.Period salaryPeriod;
+    private JobCompensation.Basis salaryBasis;
+
+    @jakarta.validation.constraints.Size(max = 500)
+    private String bonusDescription;
+    @jakarta.validation.constraints.Size(max = 500)
+    private String commissionDescription;
+    @jakarta.validation.constraints.Size(max = 500)
+    private String allowanceDescription;
+
     @AssertTrue(message = "Unsupported salary currency")
     public boolean isSalaryCurrencyValid() {
         return salaryCurrency == null || java.util.Set.of("VND", "USD", "EUR", "GBP", "JPY", "CNY", "KRW", "SGD", "AUD", "CAD").contains(salaryCurrency);
@@ -47,6 +58,18 @@ public class CreateJobRequest {
     public boolean isSalaryRangeValid() {
         if (Boolean.TRUE.equals(salaryNegotiable)) return minSalary == null && maxSalary == null;
         return minSalary == null || maxSalary == null || minSalary.compareTo(maxSalary) <= 0;
+    }
+
+    @AssertTrue(message = "Salary amounts must match the selected salary mode")
+    public boolean isSalaryModeValid() {
+        if (salaryMode == null) {
+            return salaryPeriod == null && salaryBasis == null && bonusDescription == null
+                    && commissionDescription == null && allowanceDescription == null;
+        }
+        if (Boolean.TRUE.equals(salaryNegotiable) && salaryMode != JobCompensation.Mode.NEGOTIABLE) {
+            return false;
+        }
+        return salaryMode.accepts(minSalary, maxSalary);
     }
 
     private String location;

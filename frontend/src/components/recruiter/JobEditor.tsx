@@ -9,7 +9,7 @@ import { RichTextEditor } from '@/components/common/RichTextEditor';
 import { richTextPlain, RichTextDisplay } from '@/components/editor/RichText';
 import { ConfirmActionDialog } from '@/components/common/ConfirmActionDialog';
 import { recruitmentDate, isJobExpired, formatJobDeadline } from '@/lib/jobDeadline';
-import { formatSalary, translateIndustry, translateSeniority, translateWorkMode } from '@/lib/i18n';
+import { SALARY_PERIODS, formatSalary, translateIndustry, translateSeniority, translateWorkMode } from '@/lib/i18n';
 import { RecruiterPageHeader } from '@/components/recruiter/RecruiterPageHeader';
 import { SkillCatalogPicker } from '@/components/skills/SkillCatalogPicker';
 import { useLanguage } from '@/context/LanguageContext';
@@ -40,10 +40,9 @@ function plainAsRichText(text: string): string {
   return element.innerHTML.replace(/\r?\n/g, '<br>');
 }
 
-function readSalary(text: string, currency: string): number | null {
-  const whole = ['VND', 'JPY', 'KRW'].includes(currency);
-  const pattern = whole ? /^\d{1,10}$/ : /^\d{1,10}(?:[.,]\d{1,2})?$/;
-  return pattern.test(text) ? Number(text.replace(',', '.')) : null;
+function readSalary(text: string): number | null {
+  const amount = text.trim();
+  return /^\d{1,10}(?:[.,]\d{1,2})?$/.test(amount) ? Number(amount.replace(',', '.')) : null;
 }
 
 export function JobEditor({ jobId }: { jobId?: string }) {
@@ -58,7 +57,7 @@ export function JobEditor({ jobId }: { jobId?: string }) {
   const [vacancies, setVacancies] = useState(jobId ? '' : '1');
   const [descriptionHtml, setDescriptionHtml] = useState('');
   const [responsibilitiesHtml, setResponsibilitiesHtml] = useState('');
-  const [salaryMode, setSalaryMode] = useState<'UNDISCLOSED' | 'NEGOTIABLE' | 'FIXED' | 'LEGACY'>('UNDISCLOSED');
+  const [salaryMode, setSalaryMode] = useState<NonNullable<Job['salaryMode']>>('UNDISCLOSED');
   const [company, setCompany] = useState<Company | null>(null);
   const [loadedJobId, setLoadedJobId] = useState<string | null>(null);
   const loadingJob = Boolean(jobId && loadedJobId !== jobId);
@@ -77,6 +76,11 @@ export function JobEditor({ jobId }: { jobId?: string }) {
   const [salaryMin, setSalaryMin] = useState<string>('');
   const [salaryMax, setSalaryMax] = useState<string>('');
   const [salaryCurrency, setSalaryCurrency] = useState<NonNullable<Job['salaryCurrency']>>('VND');
+  const [salaryPeriod, setSalaryPeriod] = useState<NonNullable<Job['salaryPeriod']>>('MONTH');
+  const [salaryBasis, setSalaryBasis] = useState<NonNullable<Job['salaryBasis']>>('UNSPECIFIED');
+  const [bonusDescription, setBonusDescription] = useState('');
+  const [commissionDescription, setCommissionDescription] = useState('');
+  const [allowanceDescription, setAllowanceDescription] = useState('');
   const isSalaryNegotiable = salaryMode === 'NEGOTIABLE';
   const [description, setDescription] = useState<string>('');
   const [responsibilities, setResponsibilities] = useState<string>('');
@@ -109,9 +113,14 @@ export function JobEditor({ jobId }: { jobId?: string }) {
       setEmploymentType(job.employmentTypeOther ? 'OTHER' : job.employmentType); setEmploymentTypeOther(job.employmentTypeOther || '');
       setLocation(job.location); setSalaryCurrency(job.salaryCurrency || 'VND');
       setSalaryMin(amount(job.salaryMin)); setSalaryMax(amount(job.salaryMax));
-      setSalaryMode(job.salaryNegotiable ? 'NEGOTIABLE'
-        : job.salaryMin == null && job.salaryMax == null ? 'UNDISCLOSED'
-        : job.salaryMin != null && job.salaryMin === job.salaryMax ? 'FIXED' : 'LEGACY');
+      setSalaryMode(job.salaryMode ?? (job.salaryNegotiable ? 'NEGOTIABLE'
+        : job.salaryMin == null ? (job.salaryMax == null ? 'UNDISCLOSED' : 'UP_TO')
+        : job.salaryMax == null ? 'FROM' : job.salaryMin === job.salaryMax ? 'FIXED' : 'RANGE'));
+      setSalaryPeriod(job.salaryPeriod ?? 'MONTH');
+      setSalaryBasis(job.salaryBasis ?? 'UNSPECIFIED');
+      setBonusDescription(job.bonusDescription ?? '');
+      setCommissionDescription(job.commissionDescription ?? '');
+      setAllowanceDescription(job.allowanceDescription ?? '');
       setDescription(job.description || '');
       setDescriptionHtml(job.descriptionHtml ?? plainAsRichText(job.description || ''));
       setResponsibilitiesHtml(job.responsibilitiesHtml ?? plainAsRichText((job.responsibilities || []).join('\n')));
@@ -130,10 +139,11 @@ export function JobEditor({ jobId }: { jobId?: string }) {
     setRequirements((prev) => prev.filter((r) => r.id !== id));
   };
 
-  const salaryMinValue = salaryMode === 'FIXED' ? readSalary(salaryMin, salaryCurrency)
-    : salaryMode === 'LEGACY' && salaryMin !== '' ? Number(salaryMin) : null;
-  const salaryMaxValue = salaryMode === 'FIXED' ? salaryMinValue
-    : salaryMode === 'LEGACY' && salaryMax !== '' ? Number(salaryMax) : null;
+  const isSingleSalary = salaryMode === 'FIXED' || salaryMode === 'STIPEND';
+  const hasMinSalary = isSingleSalary || salaryMode === 'RANGE' || salaryMode === 'FROM';
+  const hasMaxSalary = salaryMode === 'RANGE' || salaryMode === 'UP_TO';
+  const salaryMinValue = hasMinSalary ? readSalary(salaryMin) : null;
+  const salaryMaxValue = isSingleSalary ? salaryMinValue : hasMaxSalary ? readSalary(salaryMax) : null;
 
   const rejectInput = (message: string) => {
     setErrorMessage(message);
@@ -162,8 +172,12 @@ export function JobEditor({ jobId }: { jobId?: string }) {
       return;
     }
 
-    if (salaryMode === 'FIXED' && salaryMinValue === null) {
+    if ((hasMinSalary && salaryMinValue === null) || (hasMaxSalary && salaryMaxValue === null)) {
       rejectInput(isVi ? 'Nhập một mức lương hợp lệ.' : 'Enter a valid salary amount.');
+      return;
+    }
+    if (salaryMode === 'RANGE' && salaryMinValue !== null && salaryMaxValue !== null && salaryMinValue >= salaryMaxValue) {
+      rejectInput(isVi ? 'Mức tối đa phải lớn hơn mức tối thiểu. Chọn lương cố định nếu hai mức bằng nhau.' : 'Maximum must exceed minimum. Choose fixed if the amounts are equal.');
       return;
     }
     const vacancyCount = vacancies === '' ? undefined : Number(vacancies);
@@ -207,6 +221,12 @@ export function JobEditor({ jobId }: { jobId?: string }) {
         salaryMax: isSalaryNegotiable ? null : salaryMaxValue,
         salaryNegotiable: isSalaryNegotiable,
         salaryCurrency,
+        salaryMode,
+        salaryPeriod,
+        salaryBasis,
+        bonusDescription: bonusDescription.trim() || undefined,
+        commissionDescription: commissionDescription.trim() || undefined,
+        allowanceDescription: allowanceDescription.trim() || undefined,
         publishedDate: new Date().toISOString().split('T')[0],
         description: description.trim(),
         descriptionHtml,
@@ -433,33 +453,59 @@ export function JobEditor({ jobId }: { jobId?: string }) {
                   <span className="block text-[var(--text-secondary)]">{isVi ? 'Nhận hồ sơ đến hết ngày đã chọn, giờ Việt Nam.' : 'Applications are accepted through this date, Vietnam time.'}</span>
                 </label>
                 <fieldset className="sm:col-span-2 grid gap-3 border-t border-[var(--border-soft)] pt-3 sm:grid-cols-3">
-                  <legend className="font-semibold">{isVi ? 'Mức lương mỗi tháng' : 'Monthly salary'}</legend>
+                  <legend className="font-semibold">{isVi ? 'Lương và đãi ngộ' : 'Salary and compensation'}</legend>
                   <label className="space-y-1">
                     <span className="block">{isVi ? 'Cách công bố' : 'Display option'}</span>
-                    <select value={salaryMode} onChange={e => {
-                      const mode = e.target.value as typeof salaryMode;
-                      if (mode === 'FIXED' && salaryMode === 'LEGACY') setSalaryMin('');
-                      setSalaryMode(mode);
-                    }} className={controlClass}>
-                      <option value="UNDISCLOSED">{isVi ? 'Chưa công bố' : 'Undisclosed'}</option>
+                    <select value={salaryMode} onChange={event => setSalaryMode(event.target.value as typeof salaryMode)} className={controlClass}>
+                      <option value="UNDISCLOSED">{isVi ? 'Không công khai' : 'Undisclosed'}</option>
                       <option value="NEGOTIABLE">{isVi ? 'Thỏa thuận' : 'Negotiable'}</option>
-                      <option value="FIXED">{isVi ? 'Mức cụ thể' : 'Fixed amount'}</option>
-                      {salaryMode === 'LEGACY' && <option value="LEGACY">{isVi ? 'Giữ mức lương đã lưu' : 'Keep saved salary'}</option>}
+                      <option value="FIXED">{isVi ? 'Cố định' : 'Fixed'}</option>
+                      <option value="RANGE">{isVi ? 'Khoảng lương' : 'Range'}</option>
+                      <option value="FROM">{isVi ? 'Từ một mức' : 'From'}</option>
+                      <option value="UP_TO">{isVi ? 'Tối đa' : 'Up to'}</option>
+                      <option value="STIPEND">{isVi ? 'Phụ cấp thực tập' : 'Internship stipend'}</option>
                     </select>
                   </label>
-                  {salaryMode === 'FIXED' && <>
-                    <label className="space-y-1">
-                      <span className="block">{isVi ? 'Số tiền' : 'Amount'}</span>
-                      <input type="number" min={0} max={9999999999.99} step={['VND', 'JPY', 'KRW'].includes(salaryCurrency) ? 1 : 0.01} inputMode="decimal" value={salaryMin} onChange={e => setSalaryMin(e.target.value)} placeholder="4000000" className={controlClass} />
-                    </label>
+                  {hasMinSalary && <label className="space-y-1">
+                    <span className="block">{isSingleSalary ? (isVi ? 'Số tiền' : 'Amount') : (isVi ? 'Mức tối thiểu' : 'Minimum amount')}</span>
+                    <input inputMode="decimal" value={salaryMin} onChange={event => setSalaryMin(event.target.value)} className={controlClass} />
+                  </label>}
+                  {hasMaxSalary && <label className="space-y-1">
+                    <span className="block">{isVi ? 'Mức tối đa' : 'Maximum amount'}</span>
+                    <input inputMode="decimal" value={salaryMax} onChange={event => setSalaryMax(event.target.value)} className={controlClass} />
+                  </label>}
+                  {(hasMinSalary || hasMaxSalary) && <>
                     <label className="space-y-1">
                       <span className="block">{isVi ? 'Tiền tệ' : 'Currency'}</span>
-                      <select value={salaryCurrency} onChange={e => setSalaryCurrency(e.target.value as typeof salaryCurrency)} className={controlClass}>
+                      <select value={salaryCurrency} onChange={event => setSalaryCurrency(event.target.value as typeof salaryCurrency)} className={controlClass}>
                         {['VND', 'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'KRW', 'SGD', 'AUD', 'CAD'].map(code => <option key={code}>{code}</option>)}
                       </select>
                     </label>
+                    <label className="space-y-1">
+                      <span className="block">{isVi ? 'Kỳ trả lương' : 'Pay period'}</span>
+                      <select value={salaryPeriod} onChange={event => setSalaryPeriod(event.target.value as typeof salaryPeriod)} className={controlClass}>
+                        {Object.entries(SALARY_PERIODS).map(([code, labels]) => <option key={code} value={code}>{labels[locale]}</option>)}
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="block">{isVi ? 'Cách tính lương' : 'Salary basis'}</span>
+                      <select value={salaryBasis} onChange={event => setSalaryBasis(event.target.value as typeof salaryBasis)} className={controlClass}>
+                        <option value="UNSPECIFIED">{isVi ? 'Không xác định' : 'Unspecified'}</option>
+                        <option value="GROSS">Gross</option>
+                        <option value="NET">Net</option>
+                      </select>
+                    </label>
                   </>}
-                  {salaryMode === 'LEGACY' && <p className="self-end sm:col-span-2">{formatSalary(readSalary(salaryMin, salaryCurrency), readSalary(salaryMax, salaryCurrency), undefined, locale, false, salaryCurrency)}</p>}
+                  {([
+                    [isVi ? 'Thưởng' : 'Bonus', bonusDescription, setBonusDescription],
+                    [isVi ? 'Hoa hồng' : 'Commission', commissionDescription, setCommissionDescription],
+                    [isVi ? 'Phụ cấp khác' : 'Other allowance', allowanceDescription, setAllowanceDescription],
+                  ] as const).map(([label, value, setValue]) => (
+                    <label key={label} className="space-y-1">
+                      <span className="block">{label}</span>
+                      <textarea maxLength={500} value={value} onChange={event => setValue(event.target.value)} className={controlClass} />
+                    </label>
+                  ))}
                 </fieldset>
               </div>
             </section>
@@ -586,7 +632,7 @@ export function JobEditor({ jobId }: { jobId?: string }) {
                   [isVi ? 'Ngành nghề' : 'Industry', (industry === 'OTHER' && industryOther.trim()) || translateIndustry(industry, locale)],
                   [isVi ? 'Cấp bậc' : 'Seniority', (seniority === 'OTHER' && seniorityOther.trim()) || translateSeniority(seniority, locale)],
                   [isVi ? 'Hình thức làm việc' : 'Employment type', (employmentType === 'OTHER' && employmentTypeOther.trim()) || translateWorkMode(employmentType, locale)],
-                  [isVi ? 'Mức lương' : 'Salary', formatSalary(salaryMinValue, salaryMaxValue, undefined, locale, isSalaryNegotiable, salaryCurrency)],
+                  [isVi ? 'Mức lương' : 'Salary', formatSalary(salaryMinValue, salaryMaxValue, undefined, locale, isSalaryNegotiable, salaryCurrency, salaryPeriod, salaryBasis, salaryMode)],
                   [isVi ? 'Số lượng tuyển' : 'Openings', vacancies],
                   [isVi ? 'Hạn nộp hồ sơ' : 'Application deadline', deadline && formatJobDeadline(deadline, locale)],
                 ].map(([label, value]) => value && (

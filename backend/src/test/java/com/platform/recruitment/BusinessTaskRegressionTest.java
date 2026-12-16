@@ -53,7 +53,11 @@ class BusinessTaskRegressionTest {
         when(cvs.findByIdForUpdate(cv.getId())).thenReturn(Optional.of(cv));
         when(versions.findByCvIdOrderByVersionNumberDesc(cv.getId())).thenReturn(List.of(version));
         when(versions.save(any())).thenAnswer(i->i.getArgument(0));
-        when(attachments.save(any())).thenAnswer(i->i.getArgument(0));
+        when(attachments.save(any())).thenAnswer(i -> {
+            CVEvidenceAttachment saved = i.getArgument(0);
+            if (saved.getId() == null) saved.setId(UUID.randomUUID());
+            return saved;
+        });
         when(files.path(anyString())).thenAnswer(i->storage.resolve(i.getArgument(0,String.class)));
     }
     User user(Role role) { User u=User.builder().role(role).email("fixture@example.invalid").build(); u.setId(UUID.randomUUID()); return u; }
@@ -149,6 +153,24 @@ class BusinessTaskRegressionTest {
         assertEquals(ErrorCode.CONCURRENT_MODIFICATION,assertThrows(CustomException.class,()->s.updateApplicationStatus(hr,a.getId(),request)).getErrorCode());verify(audit,never()).save(any());
         request.setStatus(ApplicationStatus.SHORTLISTED);request.setExpectedStatus(ApplicationStatus.SHORTLISTED);s.updateApplicationStatus(hr,a.getId(),request);verify(apps,never()).save(any());
     }
+    @Test void partialJdExtractionPreservesExistingRequirements() {
+        UUID jobId = UUID.randomUUID();
+        var job = Job.builder().title("Backend").description("Required: Java and PostgreSQL.").build();
+        var worker = mock(AiWorkerClient.class);
+        var jobs = mock(JobRepository.class);
+        var requirements = mock(JobRequirementRepository.class);
+        when(jobs.findById(jobId)).thenReturn(Optional.of(job));
+        when(worker.extractJd(jobId, job.getTitle(), job.getIndustry(), job.getDescription()))
+                .thenReturn(Map.of("status", "PARTIAL", "required_skills", List.of(Map.of("normalized_name", "Java"))));
+        var service = new ProcessingLifecycleService(worker, jobs, requirements, cvs, versions,
+                mock(CVSectionRepository.class), candidates, mock(GitHubProfileRepository.class),
+                mock(GitHubRepositoryRepository.class), mock(GitHubAssessmentRepository.class));
+
+        assertEquals(ErrorCode.VALIDATION_ERROR,
+                assertThrows(CustomException.class, () -> service.processJobDescription(user(Role.ADMIN), jobId)).getErrorCode());
+        verifyNoInteractions(requirements);
+    }
+
     @Test void githubRescanReplacesIdentityAndClearsStaleRepositories() {
         var worker=mock(AiWorkerClient.class); var profiles=mock(GitHubProfileRepository.class);var repos=mock(GitHubRepositoryRepository.class);var assessments=mock(GitHubAssessmentRepository.class);
         var oauth=mock(OAuthService.class);candidate.setGithubUrl("https://github.com/new-owner");
@@ -166,6 +188,43 @@ class BusinessTaskRegressionTest {
         when(worker.analyzeGithub(candidate.getId(),candidate.getGithubUrl())).thenReturn(Map.of("username","different-owner","status","SYNCED","repositories",List.of()));
         s.processCandidateGithub(candidate.getId());assertEquals("UNVERIFIED_PUBLIC",old.getOwnershipStatus());
         verify(oauth,never()).isGithubOwned(owner.getId(),"different-owner");
+    }
+
+    @Test void githubTransientFailurePreservesVerifiedSnapshotAndReportsFailedAttempt() {
+        var worker = mock(AiWorkerClient.class);
+        var profiles = mock(GitHubProfileRepository.class);
+        var repos = mock(GitHubRepositoryRepository.class);
+        var assessments = mock(GitHubAssessmentRepository.class);
+        candidate.setGithubUrl("https://github.com/Example-Owner/");
+        when(candidates.findByUserId(candidate.getId())).thenReturn(Optional.of(candidate));
+        var verified = GitHubProfile.builder().candidate(candidate).username("example-owner")
+                .githubUrl("https://github.com/example-owner").status("SYNCED")
+                .ownershipStatus("OWNED").publicReposCount(4).build();
+        verified.setId(UUID.randomUUID());
+        when(profiles.findByCandidateId(candidate.getId())).thenReturn(Optional.of(verified));
+        var service = new ProcessingLifecycleService(worker, mock(JobRepository.class),
+                mock(JobRequirementRepository.class), cvs, versions, mock(CVSectionRepository.class),
+                candidates, profiles, repos, assessments);
+
+        for (String status : List.of("UNAVAILABLE", "API_UNAVAILABLE", "RATE_LIMITED", "PARTIAL")) {
+            when(worker.analyzeGithub(candidate.getId(), candidate.getGithubUrl()))
+                    .thenReturn(Map.of("status", status, "repositories", List.of()));
+            var error = assertThrows(CustomException.class, () -> service.processCandidateGithub(candidate.getId()));
+            assertEquals(ErrorCode.SERVICE_UNAVAILABLE, error.getErrorCode());
+        }
+        assertEquals("SYNCED", verified.getStatus());
+        assertEquals("OWNED", verified.getOwnershipStatus());
+        assertEquals(4, verified.getPublicReposCount());
+        verify(profiles, never()).save(any());
+        verifyNoInteractions(repos, assessments);
+
+        when(profiles.findByCandidateId(candidate.getId())).thenReturn(Optional.empty());
+        when(profiles.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(worker.analyzeGithub(candidate.getId(), candidate.getGithubUrl()))
+                .thenReturn(Map.of("status", "RATE_LIMITED", "username", "example-owner", "repositories", List.of()));
+        service.processCandidateGithub(candidate.getId());
+        verify(profiles).save(argThat(profile -> "RATE_LIMITED".equals(profile.getStatus())
+                && "UNVERIFIED_PUBLIC".equals(profile.getOwnershipStatus())));
     }
     @Test void aiSettingsMissingRowCannotReportSuccess() throws Exception {
         AiClient client=new AiClient(db,json,"https://example.invalid/v1","model","text-embedding-3-small",10);

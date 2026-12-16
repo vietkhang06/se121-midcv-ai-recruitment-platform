@@ -8,7 +8,7 @@ import { MatchScoreBadge } from '@/components/recruiter/MatchScoreBadge';
 import { statusLabel } from '@/lib/statusLabels';
 import React, { Suspense, useState, useEffect, use, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { rankingReturnPath } from '@/lib/navigationIntent';
 import { Job, Application, CandidateRankingItem, MatchInspectionData } from '@/types';
 import { fetchRecruiterJobById, fetchCandidateRankings, fetchMatchInspection, fetchJobApplications } from '@/lib/api';
@@ -19,12 +19,23 @@ import { useLanguage } from '@/context/LanguageContext';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Reveal } from '@/components/motion/Reveal';
 
+const factorLabels: Record<string, [string, string]> = {
+  SKILL_REQUIRED: ['Kỹ năng bắt buộc', 'Required skills'],
+  SKILL_PREFERRED: ['Kỹ năng ưu tiên', 'Preferred skills'],
+  EXPERIENCE: ['Kinh nghiệm làm việc', 'Work experience'],
+  EDUCATION: ['Học vấn và bằng cấp', 'Education and qualifications'],
+  PROJECT: ['Dự án liên quan', 'Relevant projects'],
+  SEMANTIC: ['Độ tương đồng ngữ nghĩa', 'Semantic similarity'],
+  GITHUB_SUPPORTING: ['Bằng chứng bổ trợ từ GitHub', 'Supporting GitHub evidence'],
+};
+
 export default function CandidateRankingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return <Suspense fallback={<p role="status">Loading ranking…</p>}><RankingContent key={id} id={id} /></Suspense>;
 }
 
 function RankingContent({ id }: { id: string }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { t, locale } = useLanguage();
   const [job, setJob] = useState<Job | null>(null);
@@ -43,7 +54,7 @@ function RankingContent({ id }: { id: string }) {
     const url = new URL(window.location.href);
     if (score) url.searchParams.set('minScore', String(score)); else url.searchParams.delete('minScore');
     if (full) url.searchParams.set('fullRequired', '1'); else url.searchParams.delete('fullRequired');
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
   };
   const rankingBack = rankingReturnPath(`/recruiter/jobs/${encodeURIComponent(id)}/ranking?${searchParams}`, id) ?? `/recruiter/jobs/${encodeURIComponent(id)}/ranking`;
   const inspectionHref = (applicationId: string) => `/recruiter/applications/${encodeURIComponent(applicationId)}?returnTo=${encodeURIComponent(rankingBack)}`;
@@ -277,10 +288,10 @@ function RankingContent({ id }: { id: string }) {
 
                 {/* Candidate Spotlight Banner */}
                 <div className="bg-gradient-to-r from-[var(--retro-deep)] via-[var(--retro-deep)] to-[var(--retro-deep)] border border-blue-900/30 rounded-xl p-6 sm:p-7 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 items-center gap-4">
                     <AccountAvatar name={topCandidate.candidateName} avatarId={topCandidate.candidateAvatarId} className="size-14 text-xl" />
                     <div>
-                      <h3 className="text-2xl font-bold text-white tracking-tight">
+                      <h3 className="text-2xl font-bold text-white tracking-tight [overflow-wrap:anywhere]">
                         {topCandidate.candidateName}
                       </h3>
                       <p className="text-xs text-blue-200/90 font-medium">
@@ -312,18 +323,17 @@ function RankingContent({ id }: { id: string }) {
                       <h4 className="text-sm font-bold font-editorial text-slate-900 dark:text-white border-b border-slate-100 dark:border-[var(--border)] pb-3">
                         {locale === 'vi' ? 'Đánh Giá Yếu Tố Hồ Sơ & Kinh Nghiệm' : 'Profile Factors & Experience Assessment'}
                       </h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        {locale === 'vi' ? 'Tỷ lệ hiển thị là điểm của từng tiêu chí; điểm tổng thể nằm ở phần kết quả đối sánh.' : 'Percentages show individual factor scores. The overall score appears in the match result.'}
+                      </p>
                       <div className="space-y-4 text-xs">
                         {topInspection?.matchFactors && topInspection.matchFactors.length > 0 ? (
                           topInspection.matchFactors.map((factor, idx) => (
                             <div key={idx} className={idx > 0 ? "pt-2 border-t border-slate-100 dark:border-[var(--border)]" : ""}>
-                              <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-                                <span>{factor.factorName}</span>
-                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${
-                                  factor.status === 'HIGH' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' :
-                                  factor.status === 'MODERATE' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' :
-                                  'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                                }`}>
-                                  {factor.status === 'HIGH' ? (locale === 'vi' ? 'Xuất sắc' : 'Excellent') : factor.status === 'MODERATE' ? (locale === 'vi' ? 'Đạt' : 'Meets') : (locale === 'vi' ? 'Cần chú ý' : 'Attention')} ({factor.score}%)
+                              <div className="flex items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
+                                <span className="min-w-0 break-words">{factorLabels[factor.factorName]?.[locale === 'vi' ? 0 : 1] ?? factor.factorName}</span>
+                                <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                  {formatMatchScore(factor.score, locale)}
                                 </span>
                               </div>
                               <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -512,8 +522,8 @@ function RankingContent({ id }: { id: string }) {
             {/* Filter Bar & Ranking Overview */}
             <section className="space-y-4">
               <div className="bg-white dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] rounded-xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs transition-colors">
-                <div className="flex items-center gap-4 flex-wrap">
-                  <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-4">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="text-slate-500 dark:text-slate-400 font-semibold">
                       {locale === 'vi' ? 'Điểm Overall tối thiểu:' : 'Minimum Overall Score:'}
                     </span>
@@ -521,7 +531,7 @@ function RankingContent({ id }: { id: string }) {
                       value={minScoreFilter}
                       aria-label={locale === 'vi' ? 'Điểm Overall tối thiểu' : 'Minimum Overall Score'}
                       onChange={(e) => updateFilters(Number(e.target.value), onlyFullRequired)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[var(--border)] font-semibold"
+                      className="min-h-11 min-w-0 max-w-full rounded-xl px-3 py-1.5 bg-slate-50 dark:bg-[var(--surface)] border border-slate-200 dark:border-[var(--border)] text-slate-900 dark:text-white text-xs focus:outline-none focus:border-[var(--border)] font-semibold"
                     >
                       <option value={0}>{locale === 'vi' ? 'Tất cả điểm số' : 'All scores'}</option>
                       <option value={70}>≥ 70.0% ({locale === 'vi' ? 'Tốt' : 'Good'})</option>

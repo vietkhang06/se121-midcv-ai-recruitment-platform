@@ -18,6 +18,38 @@ def _req(text, industry="Technology"):
     return JDExtractRequest(job_id="jd-1", title="Engineer", industry=industry, raw_description=text)
 
 
+def test_missing_mandatory_skill_reports_partial_without_inventing_requirements():
+    text = "Responsibilities: Build APIs. Required: 2 years of Java and PostgreSQL. Preferred: Docker."
+    model = {"required_skills": [{"skill_name": "Java", "snippet": "2 years of Java"}],
+             "preferred_skills": [{"skill_name": "Docker", "snippet": "Docker"}]}
+    result = JDParser(Stub(model)).parse_job_description(_req(text))
+    assert result.status == "PARTIAL"
+    assert [skill.normalized_name for skill in result.required_skills] == ["Java"]
+    assert [skill.normalized_name for skill in result.preferred_skills] == ["Docker"]
+
+    model["required_skills"].append({"skill_name": "PostgreSQL", "snippet": "PostgreSQL"})
+    result = JDParser(Stub(model)).parse_job_description(_req(text))
+    assert result.status == "SUCCESS"
+    assert [skill.normalized_name for skill in result.required_skills] == ["Java", "PostgreSQL"]
+
+
+def test_missing_optional_skill_does_not_make_extraction_partial():
+    text = "Required: Java. Preferred: PostgreSQL."
+    model = {"required_skills": [{"skill_name": "Java", "snippet": "Java"}]}
+    result = JDParser(Stub(model)).parse_job_description(_req(text))
+    assert result.status == "SUCCESS"
+
+
+def test_one_line_mixed_language_quote_keeps_skill_priority_local():
+    text = "Backend Engineer. Required skills: Java and PostgreSQL. Ưu tiên: Docker."
+    items = [{"skill_name": skill, "snippet": text} for skill in ("Java", "PostgreSQL", "Docker")]
+    result = JDParser(Stub({"preferred_skills": items})).parse_job_description(_req(text))
+    assert result.status == "SUCCESS"
+    assert [item.normalized_name for item in result.required_skills] == ["Java", "PostgreSQL"]
+    assert [item.normalized_name for item in result.preferred_skills] == ["Docker"]
+    assert all(item.snippet in text for item in result.required_skills + result.preferred_skills)
+
+
 def test_reject_hallucinated_qualifications_and_default_seniority():
     text = "Job posting: Maintain reporting dashboards."
     model_output = {"seniority": "Senior", "required_skills": [

@@ -140,7 +140,7 @@ export default function ApplicationHistoryPage() {
                         </span>
                         <span className="flex items-center gap-1 text-[var(--success)] font-semibold">
                           <DollarSign className="w-3.5 h-3.5" />
-                          {formatSalary(app.job.salaryMin, app.job.salaryMax, app.job.salaryRange, locale, app.job.salaryNegotiable, app.job.salaryCurrency)}
+                          {formatSalary(app.job.salaryMin, app.job.salaryMax, app.job.salaryRange, locale, app.job.salaryNegotiable, app.job.salaryCurrency, app.job.salaryPeriod, app.job.salaryBasis, app.job.salaryMode)}
                         </span>
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-[var(--text-secondary)]" />

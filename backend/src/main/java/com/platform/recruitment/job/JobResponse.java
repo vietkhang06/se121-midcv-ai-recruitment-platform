@@ -20,6 +20,8 @@ public class JobResponse {
     private UUID id;
     private String applicationRevision;
     private boolean aiScreeningAvailable;
+    private boolean promoted;
+    private ZonedDateTime promotedUntil;
     private UUID companyId;
     private String companyName;
     private String title;
@@ -32,7 +34,12 @@ public class JobResponse {
     private BigDecimal maxSalary;
     private Boolean salaryNegotiable;
     private String salaryCurrency;
-    private String salaryPeriod;
+    private JobCompensation.Mode salaryMode;
+    private JobCompensation.Period salaryPeriod;
+    private JobCompensation.Basis salaryBasis;
+    private String bonusDescription;
+    private String commissionDescription;
+    private String allowanceDescription;
     private String location;
     private String employmentType;
     private String employmentTypeOther;

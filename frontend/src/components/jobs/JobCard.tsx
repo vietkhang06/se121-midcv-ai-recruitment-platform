@@ -2,12 +2,13 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { SaveJobButton } from '@/components/inbox/SaveJobButton';
 import { Job } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { translateIndustry, translateWorkMode, formatSalary } from '@/lib/i18n';
 import { isJobExpired } from '@/lib/jobDeadline';
-import { Building2, MapPin, Clock, Bookmark, ShieldCheck, ArrowRight } from 'lucide-react';
+import { MapPin, Clock, Bookmark, ShieldCheck, ArrowRight } from 'lucide-react';
 
 interface JobCardProps {
   job: Job;
@@ -31,6 +32,8 @@ export const JobCard: React.FC<JobCardProps> = ({
   const isCandidate = isAuthenticated && user?.role === 'CANDIDATE';
   const canApplyRole = !isAuthenticated || isCandidate;
   const isAccepting = job.status === 'PUBLISHED' && !isJobExpired(job.applicationDeadline);
+  const initials = job.companyName.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
+  const promoted = isAccepting && Boolean(job.promotedUntil && new Date(job.promotedUntil) > new Date());
   const salaryText = formatSalary(
     job.salaryMin,
     job.salaryMax,
@@ -38,16 +41,19 @@ export const JobCard: React.FC<JobCardProps> = ({
     locale,
     job.salaryNegotiable,
     job.salaryCurrency,
+    job.salaryPeriod,
+    job.salaryBasis,
+    job.salaryMode,
   );
 
   return (
-    <article className="bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 shadow-xs hover:shadow-md hover:border-[var(--primary)]/50 transition-all duration-150 flex flex-col justify-between gap-4">
+    <article className="relative bg-[var(--surface)] border border-[var(--border)] rounded-xl p-5 shadow-xs hover:shadow-md hover:border-[var(--primary)]/50 transition-all duration-150 flex flex-col justify-between gap-4">
       <div className="space-y-3">
         {/* Header: Title + Company + Save */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3.5 min-w-0 flex-1">
             <div className="w-11 h-11 rounded-xl bg-[var(--primary-light)] border border-[var(--border)] flex items-center justify-center text-[var(--primary)] dark:text-blue-400 shrink-0">
-              <Building2 className="w-5 h-5" aria-hidden="true" />
+              <span aria-hidden="true" className="text-sm font-bold">{initials || "—"}</span>
             </div>
 
             <div className="min-w-0 flex-1">
@@ -55,11 +61,16 @@ export const JobCard: React.FC<JobCardProps> = ({
                 <h3 className="text-base font-bold text-[var(--heading)] leading-snug">
                   <Link
                     href={`/jobs/${job.id}`}
-                    className="hover:text-[var(--primary)] dark:hover:text-blue-400 transition-colors break-words"
+                    className="hover:text-[var(--primary)] dark:hover:text-blue-400 transition-colors line-clamp-2 wrap-anywhere after:absolute after:inset-0 after:rounded-xl"
                   >
                     {job.title}
                   </Link>
                 </h3>
+                {promoted && (
+                  <span className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-900 dark:bg-violet-950 dark:text-violet-200">
+                    {isVi ? 'Nổi bật · Quảng bá' : 'Featured · Sponsored'}
+                  </span>
+                )}
                 {job.companyVerified && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--success)] bg-[var(--success-bg)] px-2 py-0.5 rounded-lg shrink-0">
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -69,24 +80,26 @@ export const JobCard: React.FC<JobCardProps> = ({
               </div>
 
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
-                <span className="font-medium text-[var(--text-primary)]">{job.companyName}</span>
+                <span className="min-w-0 wrap-anywhere font-medium text-[var(--text-primary)]">{job.companyName}</span>
                 {job.location && (
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                    <span>{job.location}</span>
+                    <span className="min-w-0 wrap-anywhere">{job.location}</span>
                   </span>
                 )}
               </div>
             </div>
           </div>
 
+          {isCandidate && !onToggleSave && <SaveJobButton jobId={job.id} compact />}
           {isCandidate && onToggleSave && (
             <button
               type="button"
               onClick={() => onToggleSave(job.id, !isSaved)}
               aria-label={isSaved ? (isVi ? 'Bỏ lưu việc làm' : 'Unsave job') : (isVi ? 'Lưu việc làm' : 'Save job')}
+              aria-pressed={isSaved}
               title={isSaved ? (isVi ? 'Bỏ lưu' : 'Unsave') : (isVi ? 'Lưu việc làm' : 'Save job')}
-              className={`p-2 rounded-xl border transition-colors shrink-0 cursor-pointer ${
+              className={`relative z-10 p-2 rounded-xl border transition-colors shrink-0 cursor-pointer ${
                 isSaved
                   ? 'border-[var(--primary)] bg-[var(--primary-light)] text-[var(--primary-hover)] dark:text-blue-300'
                   : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)]'
@@ -126,10 +139,10 @@ export const JobCard: React.FC<JobCardProps> = ({
       <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
           <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>{job.publishedDate || (isVi ? 'Mới đăng' : 'Recently')}</span>
+          <span>{job.publishedDate || '—'}</span>
         </span>
 
-        <div className="flex items-center gap-2">
+        <div className="relative z-10 flex items-center gap-2">
           <Link
             href={`/jobs/${job.id}`}
             className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--heading)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 transition-colors"

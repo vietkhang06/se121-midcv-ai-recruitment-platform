@@ -69,7 +69,7 @@ class MomoSandbox {
         if (!supportedEnvironment) return Availability.PROFILE_BLOCKED;
         if (!enabled) return Availability.DISABLED;
         if (partner.isBlank() || access.isBlank() || secret.isBlank()) return Availability.MERCHANT_MISSING;
-        if (!isOrigin(callback, true)) return Availability.IPN_ORIGIN_INVALID;
+        if (!isOrigin(callback, true) || !isPublicCallbackHost(URI.create(callback).getHost())) return Availability.IPN_ORIGIN_INVALID;
         if (!isOrigin(frontend, false)) return Availability.FRONTEND_ORIGIN_INVALID;
         return Availability.READY;
     }
@@ -198,6 +198,13 @@ class MomoSandbox {
         String value = data.path(field).asText("");
         if (value.isBlank()) throw unavailable();
         return value;
+    }
+
+    private static boolean isPublicCallbackHost(String host) {
+        String normalized = host.toLowerCase(java.util.Locale.ROOT).replaceFirst("[.]$", "");
+        return normalized.contains(".") && !normalized.matches("[0-9.]+")
+                && !normalized.endsWith(".localhost") && !normalized.endsWith(".local")
+                && !normalized.endsWith(".internal");
     }
 
     private static boolean isOrigin(String value, boolean httpsOnly) {

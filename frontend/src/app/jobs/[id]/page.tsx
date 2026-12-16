@@ -394,8 +394,22 @@ function JobDetail({ id }: { id: string }) {
                     locale,
                     job.salaryNegotiable,
                     job.salaryCurrency,
+                    job.salaryPeriod,
+                    job.salaryBasis,
+                    job.salaryMode,
                   )}
                 </strong>
+                  {(job.bonusDescription || job.commissionDescription || job.allowanceDescription) && (
+                    <dl className="mt-2 space-y-1 text-xs text-[var(--text-secondary)]">
+                      {[
+                        [isVi ? 'Thưởng' : 'Bonus', job.bonusDescription],
+                        [isVi ? 'Hoa hồng' : 'Commission', job.commissionDescription],
+                        [isVi ? 'Phụ cấp khác' : 'Other allowance', job.allowanceDescription],
+                      ].map(([label, detail]) => detail && (
+                        <div key={label} className="wrap-anywhere"><dt className="font-semibold">{label}</dt><dd>{detail}</dd></div>
+                      ))}
+                    </dl>
+                  )}
               </div>
             </div>
 
@@ -549,6 +563,9 @@ function JobDetail({ id }: { id: string }) {
                       locale,
                       job.salaryNegotiable,
                       job.salaryCurrency,
+                      job.salaryPeriod,
+                      job.salaryBasis,
+                      job.salaryMode,
                     )}
                   </dd>
                 </div>

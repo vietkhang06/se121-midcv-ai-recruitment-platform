@@ -74,6 +74,9 @@ interface BackendApplicationDto {
     salaryMax?: number | null;
     salaryNegotiable?: boolean | null;
     salaryCurrency?: Job['salaryCurrency'] | null;
+    salaryMode?: Job['salaryMode'] | null;
+    salaryPeriod?: Job['salaryPeriod'] | null;
+    salaryBasis?: Job['salaryBasis'] | null;
     publishedAt?: string | null;
     applicationDeadline?: string | null;
     vacancyCount?: number | null;
@@ -175,6 +178,9 @@ function mapApplicationJob(app: BackendApplicationDto): Application['job'] {
     salaryMax: job?.salaryMax ?? null,
     salaryNegotiable: job?.salaryNegotiable ?? undefined,
     salaryCurrency: job?.salaryCurrency ?? undefined,
+    salaryMode: job?.salaryMode ?? undefined,
+    salaryPeriod: job?.salaryPeriod ?? undefined,
+    salaryBasis: job?.salaryBasis ?? undefined,
     applicationDeadline: job?.applicationDeadline ?? undefined,
     vacancyCount: job?.vacancyCount ?? undefined,
     publishedDate: job?.publishedAt?.split('T')[0],
@@ -640,7 +646,13 @@ export function mapBackendJobToFrontend(value: unknown): Job {
     salaryMax: raw.maxSalary != null ? readNumber(raw.maxSalary) : null,
     salaryNegotiable: raw.salaryNegotiable === true,
     salaryCurrency: readString(raw.salaryCurrency, 'VND') as NonNullable<Job['salaryCurrency']>,
-    salaryPeriod: 'MONTH',
+    salaryMode: readString(raw.salaryMode) as Job['salaryMode'] || undefined,
+    salaryPeriod: readString(raw.salaryPeriod, 'MONTH') as Job['salaryPeriod'],
+    salaryBasis: readString(raw.salaryBasis, 'UNSPECIFIED') as Job['salaryBasis'],
+    bonusDescription: readString(raw.bonusDescription) || undefined,
+    commissionDescription: readString(raw.commissionDescription) || undefined,
+    allowanceDescription: readString(raw.allowanceDescription) || undefined,
+    promotedUntil: readString(raw.promotedUntil) || undefined,
     publishedDate: readString(raw.publishedAt).split('T')[0],
     applicationDeadline: readString(raw.applicationDeadline) || undefined,
     vacancyCount: readNumber(raw.vacancyCount) ?? undefined,
@@ -750,6 +762,7 @@ export interface LoginResponse {
 export interface ApiClient {
   fetchJobs(industry?: string): Promise<Job[]>;
   fetchJobCatalog?(query?: string, location?: string): Promise<Job[]>;
+  fetchJobPreview?(industry: string, location: string): Promise<Job[]>;
   fetchJobById(id: string): Promise<Job | null>;
   fetchCandidateProfile(): Promise<CandidateProfile>;
   saveCandidateProfile(profile: CandidateProfile): Promise<CandidateProfile>;
@@ -901,6 +914,13 @@ export class RealApiClient implements ApiClient {
     const qs = queryParts.length ? `?${queryParts.join('&')}` : '';
     const json = await apiRequest<unknown>(`/api/v1/jobs${qs}`);
     return getApiRows(json).map(mapBackendJobToFrontend);
+  }
+
+  async fetchJobPreview(industry: string, location: string): Promise<Job[]> {
+    const params = new URLSearchParams({ page: '0', size: '6', location });
+    if (industry) params.set('industry', industry);
+    const response = await apiRequest<unknown>(`/api/v1/jobs?${params}`);
+    return getApiRows(response).map(mapBackendJobToFrontend);
   }
 
   async fetchJobCatalog(query = '', location = ''): Promise<Job[]> {
@@ -1724,6 +1744,12 @@ export class RealApiClient implements ApiClient {
       maxSalary: job.salaryMax,
       salaryNegotiable: job.salaryNegotiable === true,
       salaryCurrency: job.salaryCurrency || 'VND',
+      salaryMode: job.salaryMode,
+      salaryPeriod: job.salaryPeriod,
+      salaryBasis: job.salaryBasis,
+      bonusDescription: job.bonusDescription,
+      commissionDescription: job.commissionDescription,
+      allowanceDescription: job.allowanceDescription,
       location: job.location,
       employmentType: job.employmentTypeOther ? 'OTHER' : job.employmentType,
       employmentTypeOther: job.employmentTypeOther,
@@ -2097,6 +2123,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
 // ============================================================
 
 export const fetchJobCatalog = (query = '', location = '') => currentApiClient.fetchJobCatalog ? currentApiClient.fetchJobCatalog(query, location) : currentApiClient.fetchJobs();
+export const fetchJobPreview = (industry: string, location: string) =>
+  currentApiClient.fetchJobPreview?.(industry, location) ?? currentApiClient.fetchJobs(industry);
 export const fetchJobs = (industry?: string) => currentApiClient.fetchJobs(industry);
 export const fetchJobById = (id: string) => currentApiClient.fetchJobById(id);
 export async function fetchRecruiterJobById(id: string): Promise<Job> {
