@@ -26,8 +26,8 @@ export const CandidateRankingTable: React.FC<CandidateRankingTableProps> = ({
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xs overflow-hidden transition-colors">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+      <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--primary)]" role="region" aria-label={isVi ? 'Bảng xếp hạng ứng viên, cuộn ngang để xem tất cả cột' : 'Candidate ranking table, scroll horizontally to see all columns'} tabIndex={0}>
+        <table className="w-full min-w-[960px] text-left border-collapse text-xs">
           <thead>
             <tr className="bg-[var(--surface-secondary)] border-b border-[var(--border)] text-[var(--heading)] font-bold text-[11px] font-sans">
               <th className="py-4 px-4 text-center w-16">{isVi ? 'Hạng' : 'Rank'}</th>

@@ -10,7 +10,7 @@ export type CompanyVerificationState = 'PENDING' | 'UNDER_REVIEW' | 'CHANGES_REQ
 
 export type GitHubActivitySignal = 'HIGH' | 'MODERATE' | 'LOW' | 'LIMITED_OBSERVABLE_ACTIVITY';
 
-export type RequirementMatchStatus = 'MATCH' | 'PARTIAL' | 'MISSING';
+export type RequirementMatchStatus = 'MATCH' | 'PARTIAL' | 'MISSING' | 'UNKNOWN';
 
 export type EmailCheckStatus = 'UNKNOWN' | 'CHECKING' | 'AVAILABLE' | 'ALREADY_EXISTS' | 'INVALID';
 

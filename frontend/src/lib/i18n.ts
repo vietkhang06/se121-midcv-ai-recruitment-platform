@@ -2,6 +2,8 @@
  * Shared display helpers for job-related labels.
  * Locale values intentionally match LanguageContext's Locale union.
  */
+import { TAXONOMY_INDUSTRIES } from './taxonomyCatalog';
+
 export type Locale = 'en' | 'vi';
 
 type TranslationPair = { en: string; vi: string };
@@ -124,6 +126,8 @@ export function translateIndustry(
   industry: string | null | undefined,
   locale: Locale,
 ): string {
+  const taxonomy = TAXONOMY_INDUSTRIES.find(item => item.id === normalizeKey(industry ?? ''));
+  if (taxonomy) return taxonomy[locale];
   return translateFromMap(industry, locale, INDUSTRIES);
 }
 

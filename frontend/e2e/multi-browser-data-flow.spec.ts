@@ -24,10 +24,25 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
       }
     });
     expect(regRes.status()).toBe(201);
-    const regJson = await regRes.json();
-    const verificationToken = regJson.data.devVerificationToken;
+    // Production-like local setup sends the token to Mailpit, not the registration response.
+    let verificationToken: string | undefined;
+    for (let attempt = 0; attempt < 30 && !verificationToken; attempt++) {
+      const inbox = await pageA.request.get('http://localhost:8025/api/v1/messages?limit=200');
+      expect(inbox.ok()).toBeTruthy();
+      const summary = await inbox.json();
+      const message = summary.messages?.find((item: { To?: Array<{ Address?: string }> }) =>
+        item.To?.some(recipient => recipient.Address?.toLowerCase() === candidateEmail.toLowerCase()));
+      if (message?.ID) {
+        const detail = await pageA.request.get(`http://localhost:8025/api/v1/message/${message.ID}`);
+        expect(detail.ok()).toBeTruthy();
+        const body = await detail.json();
+        verificationToken = body.Text?.match(/verify-email\?token=([^\s&"'<>]+)/)?.[1];
+      }
+      if (!verificationToken) await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    expect(verificationToken, 'Mailpit must contain the fresh verification email').toBeTruthy();
 
-    // Verify email
+    // Verify email through the real backend using the token delivered to QA mail.
     const verifyRes = await pageA.request.post('http://localhost:8080/api/v1/auth/verify-email', {
       data: { token: verificationToken }
     });
@@ -40,7 +55,12 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
     expect(loginRes.status()).toBe(200);
     const loginData = await loginRes.json();
     const token = loginData.data.accessToken;
-    const user = loginData.data.user;
+    const user = {
+      id: loginData.data.userId,
+      email: loginData.data.email,
+      role: loginData.data.role,
+      emailVerified: true,
+    };
 
     // In Browser A: Initialize local session and create CV
     await pageA.addInitScript(({ token, user }) => {
@@ -64,6 +84,7 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
     expect(cvRes.status()).toBe(201);
     const cvJson = await cvRes.json();
     const createdCvId = cvJson.data.id;
+    expect(createdCvId).toBeTruthy();
 
     // Navigate Browser A to Candidate CVs page
     await pageA.goto('/candidate/cvs');
@@ -73,15 +94,20 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
     const contextB = await browser.newContext();
     const pageB = await contextB.newPage();
 
-    // Browser B logs in using the exact same account credentials
-    await pageB.addInitScript(({ token, user }) => {
-      window.localStorage.setItem('auth_token', token);
-      window.localStorage.setItem('auth_user', JSON.stringify(user));
+    // Browser B signs in through the real FE with the same newly verified account.
+    await pageB.addInitScript(() => {
       window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
       window.localStorage.setItem('midcv_lang', 'vi');
-    }, { token, user });
+    });
+    await pageB.goto('/login?role=candidate');
+    const loginDialog = pageB.getByTestId('auth-modal');
+    await expect(loginDialog).toBeVisible();
+    await loginDialog.locator('#auth-login-email').fill(candidateEmail);
+    await loginDialog.locator('#auth-login-password').fill(password);
+    await loginDialog.getByRole('button', { name: 'Đăng nhập ngay' }).click();
+    await expect(pageB).toHaveURL(/\/candidate(?:\/|$)/);
 
-    // Navigate Browser B to Candidate CVs page
+    // Browser B reads the CV created by Browser A from the real backend.
     await pageB.goto('/candidate/cvs');
 
     // Browser B MUST see the exact CV created in Browser A, loaded from PostgreSQL!

@@ -399,6 +399,19 @@ test('inspection preserves application-bound GitHub evidence and ownership witho
   );
 });
 
+test('inspection keeps unknown requirement evidence distinct from missing', async () => {
+  globalThis.fetch = async () => response({
+    applicationId: 'app-unknown-skills',
+    requiredSkillsStatus: [
+      { skillName: 'Java', status: 'PENDING' },
+      { skillName: 'Spring', status: null },
+      { skillName: 'Docker', status: 'MISSING' },
+    ],
+  });
+  const data = await api.realApiClient.fetchMatchInspection('app-unknown-skills');
+  assert.deepEqual(data.requiredSkillsStatus.map(item => item.status), ['UNKNOWN', 'UNKNOWN', 'MISSING']);
+});
+
 test('application submission accepts the real ID and consent returned by the server', async () => {
   let body;
 
