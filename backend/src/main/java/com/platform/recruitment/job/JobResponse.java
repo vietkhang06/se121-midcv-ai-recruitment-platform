@@ -24,6 +24,7 @@ public class JobResponse {
     private ZonedDateTime promotedUntil;
     private UUID companyId;
     private String companyName;
+    private boolean companyVerified;
     private String title;
     private String industry;
     private String industryOther;

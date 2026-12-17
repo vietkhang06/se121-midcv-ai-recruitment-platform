@@ -38,11 +38,12 @@ function auth(token: string) {
 type LiveResponseData = {
   accessToken?: string; refreshToken?: string;
   cvId?: string; id?: string; status?: string; errorCode?: string;
+  aiScoringAvailable?: boolean; aiProcessingStatus?: string;
   message?: string; correlationId?: string; rawText?: string;
   structured?: unknown; version_id?: string; title?: string;
   extractionMethod?: string; ocrCorrectionStatus?: string;
   ocrCorrections?: unknown[];
-  content?: Array<{ jobId?: string; applicationId?: string; overallScore?: number; status?: string }>;
+  content?: Array<{ id?: string; jobId?: string; applicationId?: string; aiScoringAvailable?: boolean; aiProcessingStatus?: string; overallScore?: number | null; coreScore?: number | null; githubScore?: number | null; status?: string; calculationStatus?: string }>;
 };
 
 async function bodyData(response: Awaited<ReturnType<APIRequestContext['get']>>): Promise<LiveResponseData | null> {
@@ -153,25 +154,38 @@ test.describe('W4-QA-01 — real CV processing to HR ranking (no API mocks)', ()
     const applicationId = String(applicationData?.id || '');
     expect(applicationId).toMatch(/^[0-9a-f-]{36}$/i);
 
-    const ranking = await request.get(`${apiBase}/api/v1/matching/jobs/${jobId}/rankings?page=0&size=100`, {
+    const hrApplications = await request.get(`${apiBase}/api/v1/recruiter/jobs/${jobId}/applications?page=0&size=100`, {
       headers: auth(hrSession.accessToken), timeout: 30_000,
     });
-    expect(ranking.status(), `HR ranking endpoint failed: ${await ranking.text()}`).toBe(200);
-    const rankingData = await bodyData(ranking);
-    const candidates = Array.isArray(rankingData?.content) ? rankingData.content : [];
-    const ranked = candidates.find(
-      (item) => String(item.applicationId) === applicationId
-    );
-
-    if (ranked === undefined) {
-      throw new Error(
-        `The newly submitted application (${applicationId}) was not found in the HR ranking.`
-      );
+    expect(hrApplications.status()).toBe(200);
+    const hrPage = await bodyData(hrApplications);
+    const submitted = hrPage?.content?.find((item) => String(item.id) === applicationId);
+    expect(submitted, 'Recruiter must see the submitted application').toBeTruthy();
+    if (submitted?.aiScoringAvailable === false) {
+      expect(submitted.aiProcessingStatus).toBe('PACKAGE_NOT_ELIGIBLE');
+      return;
     }
 
-    expect(Number(ranked.overallScore)).toBeGreaterThanOrEqual(0);
-    expect(Number(ranked.overallScore)).toBeLessThanOrEqual(100);
-    expect(ranked.status).toBe('COMPLETED');
+    let ranked: NonNullable<LiveResponseData['content']>[number] | undefined;
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const ranking = await request.get(`${apiBase}/api/v1/matching/jobs/${jobId}/rankings?page=0&size=100`, {
+        headers: auth(hrSession.accessToken), timeout: 30_000,
+      });
+      expect(ranking.status(), `HR ranking endpoint failed: ${await ranking.text()}`).toBe(200);
+      const rankingData = await bodyData(ranking);
+      ranked = rankingData?.content?.find((item) => String(item.applicationId) === applicationId);
+      if (ranked?.calculationStatus === 'PGVECTOR_READY') break;
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+    }
+    expect(ranked?.calculationStatus,
+      `Application ${applicationId} did not reach PGVECTOR_READY; last ranking status=${ranked?.calculationStatus || 'absent'}`).toBe('PGVECTOR_READY');
+    if (ranked?.overallScore == null) {
+      expect(ranked?.coreScore, 'Standard plan must redact the score breakdown').toBeNull();
+      expect(ranked?.githubScore, 'Standard plan must redact the score breakdown').toBeNull();
+    } else {
+      expect(Number(ranked.overallScore)).toBeGreaterThanOrEqual(0);
+      expect(Number(ranked.overallScore)).toBeLessThanOrEqual(100);
+    }
 
     const inspection = await request.get(`${apiBase}/api/v1/matching/applications/${applicationId}/inspection`, {
       headers: auth(hrSession.accessToken), timeout: 30_000,

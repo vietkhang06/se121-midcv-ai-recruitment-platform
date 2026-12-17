@@ -21,6 +21,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JobPublicAccessTest {
     @Test
+    void onlyVerifiedCompaniesReceiveThePublicBadge() {
+        Company employer = company("Employer");
+        Job published = job(JobStatus.PUBLISHED, employer);
+        jobData.put(published.getId(), published);
+        for (var status : com.platform.recruitment.company.CompanyVerification.values()) {
+            employer.setVerificationStatus(status);
+            assertEquals(status == com.platform.recruitment.company.CompanyVerification.VERIFIED,
+                    service.getJobById(published.getId()).isCompanyVerified());
+        }
+        employer.setVerificationStatus(null);
+        org.junit.jupiter.api.Assertions.assertFalse(service.getJobById(published.getId()).isCompanyVerified());
+    }
+
+    @Test
     void publicJobReportsTheSameAiEligibilityAsTheScreeningPolicy() {
         Job published = job(JobStatus.PUBLISHED, company("Employer"));
         published.setAiScreeningPolicyVersion(1);

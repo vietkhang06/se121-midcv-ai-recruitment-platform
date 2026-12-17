@@ -107,7 +107,7 @@ function CVLibraryContent() {
         
         {/* 06 — Header Section (Figma Screen 06) */}
         <Reveal direction="up" delay={0}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-[var(--border)] pb-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 dark:border-[var(--border)] pb-4">
             <div className="space-y-1">
               <span className="text-[11px] font-sans font-semibold text-[var(--primary)] dark:text-[var(--retro-sky)] uppercase tracking-widest">
                 CANDIDATE ASSETS
@@ -122,7 +122,7 @@ function CVLibraryContent() {
               {quota && (
                 <div
                   id="cv-quota-badge"
-                  className={`px-3 py-2 rounded-xl text-xs font-sans font-semibold border flex items-center gap-1.5 transition ${
+                  className={`whitespace-nowrap px-3 py-2 rounded-xl text-xs font-sans font-semibold border flex items-center gap-1.5 transition ${
                     quota.remainingSlots === 0
                       ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
                       : 'bg-blue-50 dark:bg-[var(--surface)] border-blue-200 dark:border-blue-900/50 text-[var(--primary)] dark:text-[var(--retro-sky)]'

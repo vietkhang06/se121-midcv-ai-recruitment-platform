@@ -2,6 +2,7 @@
 
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { formatMatchScore, matchPresentation, shouldRefreshApplicationMatch } from '@/lib/matchPresentation';
+import { factorDisplayName } from '@/lib/factorPresentation';
 import { useApplicationMatchRefresh } from '@/lib/useApplicationMatchRefresh';
 import { RescoreMatchButton } from '@/components/recruiter/RescoreMatchButton';
 import { MatchScoreBadge } from '@/components/recruiter/MatchScoreBadge';
@@ -19,15 +20,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Reveal } from '@/components/motion/Reveal';
 
-const factorLabels: Record<string, [string, string]> = {
-  SKILL_REQUIRED: ['Kỹ năng bắt buộc', 'Required skills'],
-  SKILL_PREFERRED: ['Kỹ năng ưu tiên', 'Preferred skills'],
-  EXPERIENCE: ['Kinh nghiệm làm việc', 'Work experience'],
-  EDUCATION: ['Học vấn và bằng cấp', 'Education and qualifications'],
-  PROJECT: ['Dự án liên quan', 'Relevant projects'],
-  SEMANTIC: ['Độ tương đồng ngữ nghĩa', 'Semantic similarity'],
-  GITHUB_SUPPORTING: ['Bằng chứng bổ trợ từ GitHub', 'Supporting GitHub evidence'],
-};
 
 export default function CandidateRankingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -331,7 +323,7 @@ function RankingContent({ id }: { id: string }) {
                           topInspection.matchFactors.map((factor, idx) => (
                             <div key={idx} className={idx > 0 ? "pt-2 border-t border-slate-100 dark:border-[var(--border)]" : ""}>
                               <div className="flex items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
-                                <span className="min-w-0 break-words">{factorLabels[factor.factorName]?.[locale === 'vi' ? 0 : 1] ?? factor.factorName}</span>
+                                <span className="min-w-0 break-words" title={factor.factorName}>{factorDisplayName(factor.factorName, locale === 'vi')}</span>
                                 <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                   {formatMatchScore(factor.score, locale)}
                                 </span>
@@ -454,19 +446,21 @@ function RankingContent({ id }: { id: string }) {
                                     ? 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800'
                                     : skill.status === 'PARTIAL'
                                     ? 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800'
-                                    : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800'
+                                    : skill.status === 'MISSING'
+                                    ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800'
+                                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
                                 }`}>
-                                  {skill.status === 'MATCH' ? (locale === 'vi' ? 'Khớp 100%' : '100% Match') : skill.status === 'PARTIAL' ? (locale === 'vi' ? 'Khớp một phần' : 'Partial Match') : (locale === 'vi' ? 'Còn thiếu' : 'Missing')}
+                                  {skill.status === 'MATCH' ? (locale === 'vi' ? 'Khớp 100%' : '100% Match') : skill.status === 'PARTIAL' ? (locale === 'vi' ? 'Khớp một phần' : 'Partial Match') : skill.status === 'MISSING' ? (locale === 'vi' ? 'Còn thiếu' : 'Missing') : (locale === 'vi' ? 'Chưa đủ dữ liệu' : 'Insufficient data')}
                                 </span>
                               </div>
-                              <div className="w-full h-2 bg-slate-100 dark:bg-[var(--surface)] rounded-xl overflow-hidden">
+                              {skill.status !== 'UNKNOWN' && <div className="w-full h-2 bg-slate-100 dark:bg-[var(--surface)] rounded-xl overflow-hidden">
                                 <div
                                   className={`h-full rounded-xl ${
                                     skill.status === 'MATCH' ? 'bg-emerald-500' : skill.status === 'PARTIAL' ? 'bg-amber-500' : 'bg-rose-400'
                                   }`}
                                   style={{ width: skill.status === 'MATCH' ? '100%' : skill.status === 'PARTIAL' ? '50%' : '15%' }}
                                 />
-                              </div>
+                              </div>}
                               {skill.evidenceText && (
                                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 italic">
                                   {skill.evidenceText}
@@ -489,9 +483,13 @@ function RankingContent({ id }: { id: string }) {
                                   ))}
                                 </div>
                               </div>
-                            ) : (
+                            ) : topCandidate.requiredSkillsTotal != null && topCandidate.requiredSkillsTotal > 0 && topCandidate.requiredSkillsMatched === topCandidate.requiredSkillsTotal ? (
                               <p className="text-emerald-600 dark:text-emerald-400 font-semibold">
                                 {locale === 'vi' ? 'Đã đáp ứng đầy đủ tất cả kỹ năng yêu cầu của bài đăng tuyển!' : 'All required skills for this job opening are fully met!'}
+                              </p>
+                            ) : (
+                              <p className="text-slate-600 dark:text-slate-300 font-semibold">
+                                {locale === 'vi' ? 'Chưa đủ dữ liệu để xác định mức đáp ứng kỹ năng bắt buộc.' : 'Insufficient data to determine required skill coverage.'}
                               </p>
                             )}
                           </div>

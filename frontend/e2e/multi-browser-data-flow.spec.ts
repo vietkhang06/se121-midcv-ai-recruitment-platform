@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+const qaPort = process.env.MIDCV_QA_BACKEND_PORT;
+if (qaPort) {
+  if (!/^\d{1,5}$/.test(qaPort)) throw Error('Invalid QA port');
+  test.use({ launchOptions: { args: ['--host-resolver-rules=MAP localhost:8080 127.0.0.1:' + qaPort] } });
+}
+
 test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
 
   test('Cross-Browser Real Backend Verification: Browser B sees data created by Browser A in PostgreSQL', async ({ browser }) => {
@@ -30,8 +36,23 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
       }
     });
     expect(regRes.status()).toBe(201);
-    const regJson = await regRes.json();
-    const verificationToken = regJson.data.devVerificationToken;
+    // Production-like local setup sends the token to Mailpit, not the registration response.
+    let verificationToken: string | undefined;
+    for (let attempt = 0; attempt < 30 && !verificationToken; attempt++) {
+      const inbox = await pageA.request.get('http://localhost:8025/api/v1/messages?limit=200');
+      expect(inbox.ok()).toBeTruthy();
+      const summary = await inbox.json();
+      const message = summary.messages?.find((item: { To?: Array<{ Address?: string }> }) =>
+        item.To?.some(recipient => recipient.Address?.toLowerCase() === candidateEmail.toLowerCase()));
+      if (message?.ID) {
+        const detail = await pageA.request.get(`http://localhost:8025/api/v1/message/${message.ID}`);
+        expect(detail.ok()).toBeTruthy();
+        const body = await detail.json();
+        verificationToken = body.Text?.match(/verify-email\?token=([^\s&"'<>]+)/)?.[1];
+      }
+      if (!verificationToken) await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    expect(verificationToken, 'Mailpit must contain the fresh verification email').toBeTruthy();
 
     // Verify email
     const verifyRes = await pageA.request.post(new URL('/api/v1/auth/verify-email', api).href, {
@@ -68,28 +89,36 @@ test.describe('E2E Real Database Data Flow: Browser A & Browser B', () => {
       }
     });
     expect(cvRes.status()).toBe(201);
+    const cvJson = await cvRes.json();
+    const createdCvId = cvJson.data.id;
+    expect(createdCvId).toBeTruthy();
 
     // Navigate Browser A to Candidate CVs page
     await pageA.goto('/candidate/cvs');
-    await expect(pageA.getByText(`Playwright CV Real DB ${timestamp}`)).toBeVisible();
+    await expect(pageA.getByTestId('cv-card-' + createdCvId)).toContainText(`Playwright CV Real DB ${timestamp}`);
 
     // 2. Browser Context B (Simulating completely separate Browser B / incognito window)
     const contextB = await browser.newContext();
     const pageB = await contextB.newPage();
 
-    // Browser B logs in using the exact same account credentials
-    await pageB.addInitScript(({ token, user }) => {
-      window.localStorage.setItem('auth_token', token);
-      window.localStorage.setItem('auth_user', JSON.stringify(user));
+    // Browser B signs in through the real FE with the same newly verified account.
+    await pageB.addInitScript(() => {
       window.localStorage.setItem('hasSeenFirstVisitOnboarding', 'true');
       window.localStorage.setItem('midcv_lang', 'vi');
-    }, { token, user });
+    });
+    await pageB.goto('/login?role=candidate');
+    const loginDialog = pageB.getByTestId('auth-modal');
+    await expect(loginDialog).toBeVisible();
+    await loginDialog.locator('#auth-login-email').fill(candidateEmail);
+    await loginDialog.locator('#auth-login-password').fill(password);
+    await loginDialog.getByRole('button', { name: 'Đăng nhập ngay' }).click();
+    await expect(pageB).toHaveURL(/\/candidate(?:\/|$)/);
 
-    // Navigate Browser B to Candidate CVs page
+    // Browser B reads the CV created by Browser A from the real backend.
     await pageB.goto('/candidate/cvs');
 
     // Browser B MUST see the exact CV created in Browser A, loaded from PostgreSQL!
-    await expect(pageB.getByText(`Playwright CV Real DB ${timestamp}`)).toBeVisible();
+    await expect(pageB.getByTestId('cv-card-' + createdCvId)).toContainText(`Playwright CV Real DB ${timestamp}`);
 
     await contextA.close();
     await contextB.close();

@@ -1,6 +1,7 @@
 'use client';
 
 import { evidencePresentation } from '@/lib/evidencePresentation';
+import { factorDisplayName } from '@/lib/factorPresentation';
 import { statusLabel } from '@/lib/statusLabels';
 import React from 'react';
 import { MatchInspectionData } from '@/types';
@@ -30,17 +31,6 @@ function skillRowBadge(status: string, vi: boolean) {
   };
 }
 
-function factorDisplayName(name: string, vi: boolean): string {
-  const lower = name.toLowerCase();
-  if (lower.includes('skill') && lower.includes('req')) return vi ? 'Kỹ năng bắt buộc' : 'Required skills';
-  if (lower.includes('skill') && lower.includes('pref')) return vi ? 'Kỹ năng ưu tiên' : 'Preferred skills';
-  if (lower.includes('exp')) return vi ? 'Kinh nghiệm làm việc' : 'Work experience';
-  if (lower.includes('edu')) return vi ? 'Học vấn & bằng cấp' : 'Education';
-  if (lower.includes('sem') || lower.includes('vector') || lower.includes('proj')) return vi ? 'Ngữ nghĩa & dự án (AI)' : 'Semantic & projects';
-  if (lower.includes('github')) return vi ? 'Tín hiệu GitHub bổ trợ' : 'GitHub supporting signal';
-  return name;
-}
-
 export const ScoreBreakdownCard: React.FC<ScoreBreakdownCardProps> = ({ data }) => {
   const { locale } = useLanguage();
   const vi = locale === 'vi';
@@ -64,7 +54,7 @@ export const ScoreBreakdownCard: React.FC<ScoreBreakdownCardProps> = ({ data }) 
   ) => {
     const badge = isPreferred && item.status !== 'MATCH'
       ? {
-          label: item.status === 'PENDING' || item.status === 'INSUFFICIENT_EVIDENCE'
+          label: item.status === 'PENDING' || item.status === 'INSUFFICIENT_EVIDENCE' || item.status === 'UNKNOWN'
             ? (vi ? 'Chưa đủ dữ liệu' : 'Insufficient data')
             : (vi ? 'Chưa có' : 'Not provided'),
           cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',

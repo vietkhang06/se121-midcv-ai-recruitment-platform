@@ -195,8 +195,8 @@ function toRequirementType(value: unknown): RequirementType {
   return value === 'PREFERRED' ? 'PREFERRED' : 'REQUIRED';
 }
 
-function toRequirementMatchStatus(value: unknown): 'MATCH' | 'PARTIAL' | 'MISSING' {
-  return value === 'MATCH' || value === 'PARTIAL' ? value : 'MISSING';
+function toRequirementMatchStatus(value: unknown): 'MATCH' | 'PARTIAL' | 'MISSING' | 'UNKNOWN' {
+  return value === 'MATCH' || value === 'PARTIAL' || value === 'MISSING' ? value : 'UNKNOWN';
 }
 
 function toGitHubStatus(value: unknown): NonNullable<import('@/types').GitHubAssessmentData['status']> {

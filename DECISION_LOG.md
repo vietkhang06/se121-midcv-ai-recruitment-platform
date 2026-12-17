@@ -72,3 +72,11 @@ Owner explicitly requests both roles through social login/registration, supersed
 ## 2026-12-03 — Approved verified-email social sign-in for existing accounts
 
 Owner explicitly confirms automatic Google/GitHub linking when provider-verified email matches an existing verified, active MidCV Candidate/HR account. This supersedes the earlier prohibition on email-based linking for this case. Preserve role, company and profile; never auto-register ADMIN or replace an existing different identity for the same provider. Missing/unverified email, disabled/unverified local account and provider identity conflicts must fail closed. New identities still complete role/company onboarding once. Successful provider authentication creates the normal session and navigates directly without a second MidCV password prompt.
+
+## 2026-12-15 — GK requests direct use of VK H4 delivery
+
+Gia Khang requests receiving and applying a VK-finalized H4/benchmark package directly, without a GK–VK label comparison cycle. The VK handoff request therefore asks for canonical files, manifest, provenance, validation, and live benchmark artifacts ready for GK intake. This changes the **workflow of the handoff**. It does not retroactively prove two independent human annotations or satisfy the existing `GK-DATA-04` two-reviewer acceptance criterion. If VK is the only human label source, mark the H4 and metrics `PROVISIONAL` and report the remaining acceptance gap honestly. Do not alter code, source labels, or benchmark metrics based on this decision.
+
+## 2026-12-16 — Provisional VK labels unblock GK intake; live benchmark remains required
+
+Gia Khang clarifies that a complete, source-validated VK canonical/label package with truthful `VK_AGENT_ASSISTED` or other provisional provenance is sufficient to move `GK-DATA-04` from `BLOCKED` to `UNBLOCKED_FOR_INTAKE`. Independent human labels and GK–VK comparison are not prerequisites for that transition. This does not assert the old two-reviewer `DONE_OFFICIAL` criterion. `GK-MATCH-04` remains `BLOCKED` until VK provides a reproducible live H4 benchmark from actual Backend/Worker/DB with per-case outputs, metrics, manifest and trace; fixture self-tests or GK pilot results do not satisfy this gate. Report provisional status for any benchmark using provisional labels.
