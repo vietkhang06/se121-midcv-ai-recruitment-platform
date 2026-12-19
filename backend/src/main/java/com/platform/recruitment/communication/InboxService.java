@@ -557,20 +557,22 @@ WHERE (c.candidate_user_id=? OR c.recruiter_user_id=?) AND (CAST(? AS UUID) IS N
     var p = settings(u);
     if (saved)
       return rows(
-          "SELECT j.id,j.title,j.location,j.status,co.name company_name,TRUE saved FROM"
+          "SELECT j.id,j.title,j.location,j.status,j.application_deadline::text application_deadline,co.name company_name,TRUE saved FROM"
               + " candidate_saved_jobs s JOIN jobs j ON j.id=s.job_id JOIN companies co ON"
               + " co.id=j.company_id WHERE s.user_id=? ORDER BY s.created_at DESC,j.id DESC LIMIT"
               + " 30 OFFSET ?",
           u.getId(),
           offset(page));
     return rows(
-        "SELECT j.id,j.title,j.location,j.status,co.name company_name,EXISTS(SELECT 1 FROM"
+        "SELECT j.id,j.title,j.location,j.status,j.application_deadline::text application_deadline,co.name company_name,EXISTS(SELECT 1 FROM"
             + " candidate_saved_jobs s WHERE s.job_id=j.id AND s.user_id=?) saved FROM jobs j JOIN"
             + " companies co ON co.id=j.company_id WHERE j.status='PUBLISHED' AND"
-            + " co.operational_status='ACTIVE' AND LOWER(j.title) LIKE ? ESCAPE '!' AND"
+            + " co.operational_status='ACTIVE' AND (j.application_deadline IS NULL OR"
+            + " j.application_deadline>=?) AND LOWER(j.title) LIKE ? ESCAPE '!' AND"
             + " LOWER(COALESCE(j.location,'')) LIKE ? ESCAPE '!' ORDER BY j.created_at DESC,j.id"
             + " DESC LIMIT 30 OFFSET ?",
         u.getId(),
+        com.platform.recruitment.job.JobDeadline.today(),
         like(p.job_keyword()),
         like(p.job_location()),
         offset(page));

@@ -32,7 +32,15 @@ public class JobService {
     }
 
     @Autowired(required = false)
+    public void setRecruiterEntitlements(
+            JobPublicationPolicy recruiterEntitlements) {
+        this.recruiterEntitlements = recruiterEntitlements;
+    }
+
+    @Autowired(required = false)
     private com.platform.recruitment.embedding.VersionedEmbeddingLifecycle vectorLifecycle;
+
+    private JobPublicationPolicy recruiterEntitlements;
 
     private final JobRepository jobRepository;
     private final RecruiterProfileRepository recruiterProfileRepository;
@@ -132,7 +140,7 @@ public class JobService {
             suspensionGuard.checkRecruiterOperationAllowed(recruiterUser);
         }
 
-        Job job = jobRepository.findById(jobId)
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         // Recruiter profile existence check
@@ -176,22 +184,28 @@ public class JobService {
                     "Tin đang bị đình chỉ; chỉ quản trị viên có thể khôi phục sau kiểm duyệt.");
         }
 
-        if (job.getStatus() == JobStatus.PUBLISHED) return mapToResponse(job);
         if (job.getApplicationDeadline() == null || job.getVacancyCount() == null) {
             throw new CustomException(ErrorCode.VALIDATION_ERROR,
                     "Set the number of openings and application deadline before publishing.");
         }
         JobDeadline.requireOpen(job.getApplicationDeadline());
+        if (job.getStatus() == JobStatus.PUBLISHED) return mapToResponse(job);
+        if (job.getStatus() != JobStatus.DRAFT && job.getStatus() != JobStatus.CLOSED) {
+            throw new CustomException(ErrorCode.INVALID_STATE_TRANSITION,
+                    "Trạng thái tin tuyển dụng không cho phép đăng hoặc mở lại.");
+        }
+        boolean initialPublication = job.getStatus() == JobStatus.DRAFT;
+        if (recruiterEntitlements != null
+                && recruiterUser.getRole() != com.platform.recruitment.user.Role.ADMIN) {
+            recruiterEntitlements.publish(recruiterUser, job);
+        }
         job.setStatus(JobStatus.PUBLISHED);
         Job publishedJob = jobRepository.save(job);
         jobRepository.flush();
-        if (hrDemoAi != null) {
-            hrDemoAi.grantDemoPackageOnPublish(publishedJob, recruiterUser);
-        }
-        if (vectorLifecycle != null) vectorLifecycle.prepareJob(publishedJob);
-
-        if (inbox != null) {
-            inbox.publishedJob(publishedJob);
+        if (initialPublication) {
+            if (hrDemoAi != null) hrDemoAi.grantDemoPackageOnPublish(publishedJob, recruiterUser);
+            if (vectorLifecycle != null) vectorLifecycle.prepareJob(publishedJob);
+            if (inbox != null) inbox.publishedJob(publishedJob);
         }
 
         return mapToResponse(publishedJob);
@@ -203,7 +217,7 @@ public class JobService {
             suspensionGuard.checkRecruiterOperationAllowed(recruiterUser);
         }
 
-        Job job = jobRepository.findById(jobId)
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         if (recruiterUser.getRole() != com.platform.recruitment.user.Role.ADMIN) {
@@ -233,19 +247,15 @@ public class JobService {
         return mapToResponse(closedJob);
     }
 
-    @jakarta.persistence.PersistenceContext
-    private jakarta.persistence.EntityManager entityManager;
-
     @Transactional
     public JobResponse updateJob(User recruiterUser, UUID jobId, CreateJobRequest request) {
         if (suspensionGuard != null) {
             suspensionGuard.checkRecruiterOperationAllowed(recruiterUser);
         }
 
-        Job job = jobRepository.findById(jobId)
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
-
-        if (entityManager != null) entityManager.refresh(job, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        java.time.LocalDate previousDeadline = job.getApplicationDeadline();
 
         if (recruiterUser.getRole() != com.platform.recruitment.user.Role.ADMIN) {
             RecruiterProfile owner = recruiterProfileRepository.findByUserId(recruiterUser.getId())
@@ -261,6 +271,12 @@ public class JobService {
 
         if (suspensionGuard != null) {
             suspensionGuard.assertCanManageJob(recruiterUser, job);
+        }
+
+        if (job.getStatus() == JobStatus.SUSPENDED
+                && recruiterUser.getRole() != com.platform.recruitment.user.Role.ADMIN) {
+            throw new CustomException(ErrorCode.INVALID_STATE_TRANSITION,
+                    "Tin đang bị đình chỉ kiểm duyệt; nhà tuyển dụng không thể chỉnh sửa cho đến khi được khôi phục.");
         }
 
         job.setTitle(request.getTitle());
@@ -301,6 +317,14 @@ public class JobService {
         job.setDescription(request.getDescription());
         if (request.getApplicationDeadline() != null || job.getStatus() != JobStatus.PUBLISHED) {
             job.setApplicationDeadline(request.getApplicationDeadline());
+        }
+        if (job.getStatus() == JobStatus.PUBLISHED
+                && previousDeadline != null
+                && !JobDeadline.isOpen(previousDeadline)
+                && JobDeadline.isOpen(job.getApplicationDeadline())
+                && recruiterEntitlements != null
+                && recruiterUser.getRole() != com.platform.recruitment.user.Role.ADMIN) {
+            recruiterEntitlements.publish(recruiterUser, job);
         }
         if (request.getOccupationCodes() != null) {
             job.setOccupationCodes(List.copyOf(request.getOccupationCodes()));
@@ -422,7 +446,7 @@ public class JobService {
 
     @Transactional
     public void deleteDraftJob(User recruiterUser, UUID jobId) {
-        Job job = jobRepository.findById(jobId)
+        Job job = jobRepository.findByIdForUpdate(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
         // Always enforce tenant ownership even when instantiated without a suspension guard.
@@ -436,6 +460,12 @@ public class JobService {
             throw new com.platform.recruitment.common.CustomException(
                     com.platform.recruitment.common.ErrorCode.INVALID_STATE_TRANSITION,
                     "Chỉ xóa tin nháp; hãy đóng tin đã đăng để giữ lịch sử ứng tuyển.");
+        }
+
+        if (jobRepository.hasProtectedHistory(jobId)) {
+            throw new com.platform.recruitment.common.CustomException(
+                    com.platform.recruitment.common.ErrorCode.INVALID_STATE_TRANSITION,
+                    "Không thể xóa bản nháp vì tin tuyển dụng đã có dữ liệu liên quan hoặc lịch sử được bảo vệ.");
         }
 
         jobRepository.delete(job);

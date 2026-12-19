@@ -53,6 +53,7 @@ export interface JobItem {
   company_name: string;
   location: string | null;
   status: string;
+  application_deadline?: string | null;
   saved: boolean;
 }
 export interface Letter {

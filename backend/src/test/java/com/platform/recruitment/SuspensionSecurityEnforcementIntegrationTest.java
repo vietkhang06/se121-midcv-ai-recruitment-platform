@@ -189,7 +189,7 @@ class SuspensionSecurityEnforcementIntegrationTest {
                 .build();
         otherJob.setId(UUID.randomUUID());
 
-        when(jobRepository.findById(otherJob.getId())).thenReturn(Optional.of(otherJob));
+        when(jobRepository.findByIdForUpdate(otherJob.getId())).thenReturn(Optional.of(otherJob));
         when(recruiterProfileRepository.findByUserId(activeRecruiterUser.getId()))
                 .thenReturn(Optional.of(activeRecruiterProfile));
 

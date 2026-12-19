@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { translateIndustry, translateWorkMode, formatSalary } from '@/lib/i18n';
 import { isJobExpired } from '@/lib/jobDeadline';
+import { statusLabel } from '@/lib/statusLabels';
 import { MapPin, Clock, Bookmark, ShieldCheck, ArrowRight } from 'lucide-react';
 
 interface JobCardProps {
@@ -32,6 +33,7 @@ export const JobCard: React.FC<JobCardProps> = ({
   const isCandidate = isAuthenticated && user?.role === 'CANDIDATE';
   const canApplyRole = !isAuthenticated || isCandidate;
   const isAccepting = job.status === 'PUBLISHED' && !isJobExpired(job.applicationDeadline);
+  const isExpired = job.status === 'PUBLISHED' && isJobExpired(job.applicationDeadline);
   const initials = job.companyName.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
   const promoted = isAccepting && Boolean(job.promotedUntil && new Date(job.promotedUntil) > new Date());
   const salaryText = formatSalary(
@@ -75,6 +77,11 @@ export const JobCard: React.FC<JobCardProps> = ({
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--success)] bg-[var(--success-bg)] px-2 py-0.5 rounded-lg shrink-0">
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{isVi ? 'Đã xác thực' : 'Verified'}</span>
+                  </span>
+                )}
+                {isExpired && (
+                  <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-[var(--surface-secondary)] dark:text-slate-200">
+                    {statusLabel('EXPIRED', locale)}
                   </span>
                 )}
               </div>

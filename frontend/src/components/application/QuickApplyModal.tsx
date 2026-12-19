@@ -276,7 +276,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
       }
       // An ambiguous error can occur after the server committed the application.
       // Read the authoritative list before allowing another submission.
-      if (!(err instanceof ApiError) || err.status === 0 || err.status === 409 || err.status >= 500) {
+      if (!(err instanceof ApiError) || err.status === 0 || err.status >= 500) {
         setOutcomeUnknown(true);
         await reconcileSubmission();
       } else if (sessionCurrent()) setSubmitError(err.message);

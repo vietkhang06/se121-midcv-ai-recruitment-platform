@@ -372,6 +372,41 @@ class TaskHttpAcceptanceTest {
         assertEquals(403,call(HttpMethod.POST,"/api/v1/jobs/"+h.job().getId()+"/close",null,token).getStatusCode().value());
         assertEquals(403,call(HttpMethod.DELETE,"/api/v1/jobs/"+h.job().getId(),null,token).getStatusCode().value());
     }
+    @Test void lifecycleCloseExpiryAndProtectedDeletionAreEnforcedOverRealHttp() throws Exception {
+        String candidateToken=access();
+        Hiring stale=hiring("CONFIRMED");
+        assertEquals(200,call(HttpMethod.GET,"/api/v1/jobs/"+stale.job().getId(),null,null).getStatusCode().value());
+        String staleHr=login(stale.hr()).path("accessToken").asText();
+        assertEquals(200,call(HttpMethod.POST,"/api/v1/jobs/"+stale.job().getId()+"/close",null,staleHr).getStatusCode().value());
+        var staleApply=call(HttpMethod.POST,"/api/v1/candidate/applications",
+                Map.of("jobId",stale.job().getId(),"cvId",stale.cv().getId()),candidateToken);
+        assertEquals(400,staleApply.getStatusCode().value());
+        assertTrue(staleApply.getBody().contains("Only PUBLISHED jobs accept applications."));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM applications WHERE job_id=?",Integer.class,stale.job().getId()));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM application_cv_snapshots s JOIN applications a ON a.id=s.application_id WHERE a.job_id=?",Integer.class,stale.job().getId()));
+
+        Hiring historical=hiring("CONFIRMED");
+        assertEquals(201,call(HttpMethod.POST,"/api/v1/candidate/applications",
+                Map.of("jobId",historical.job().getId(),"cvId",historical.cv().getId()),candidateToken).getStatusCode().value());
+        String historicalHr=login(historical.hr()).path("accessToken").asText();
+        var deletion=call(HttpMethod.DELETE,"/api/v1/jobs/"+historical.job().getId(),null,historicalHr);
+        assertEquals(409,deletion.getStatusCode().value());
+        assertTrue(deletion.getBody().contains("INVALID_STATE_TRANSITION"));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM applications WHERE job_id=?",Integer.class,historical.job().getId()));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM application_cv_snapshots s JOIN applications a ON a.id=s.application_id WHERE a.job_id=?",Integer.class,historical.job().getId()));
+
+        Hiring expired=hiring("CONFIRMED");
+        expired.job().setApplicationDeadline(com.platform.recruitment.job.JobDeadline.today().minusDays(1));
+        jobs.saveAndFlush(expired.job());
+        var expiredApply=call(HttpMethod.POST,"/api/v1/candidate/applications",
+                Map.of("jobId",expired.job().getId(),"cvId",expired.cv().getId()),candidateToken);
+        assertEquals(400,expiredApply.getStatusCode().value());
+        assertTrue(expiredApply.getBody().contains("deadline has passed"));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM applications WHERE job_id=?",Integer.class,expired.job().getId()));
+        var search=call(HttpMethod.GET,"/api/v1/jobs?query="+java.net.URLEncoder.encode(expired.job().getTitle(),java.nio.charset.StandardCharsets.UTF_8),null,null);
+        assertEquals(200,search.getStatusCode().value());
+        assertFalse(search.getBody().contains(expired.job().getTitle()));
+    }
     @Test void businessDecisionAuditAndStaleUpdateAreAtomic() throws Exception {
         Hiring h=hiring("CONFIRMED");String token=access();
         var submitted=call(HttpMethod.POST,"/api/v1/candidate/applications",Map.of("jobId",h.job().getId(),"cvId",h.cv().getId()),token);assertEquals(201,submitted.getStatusCode().value());

@@ -96,7 +96,7 @@ public class AdminDomainAndVerificationStateTest {
     @DisplayName("Gating Rule: Non-verified company states must reject job publication")
     void testNonVerifiedCompanyStates_BlockedFromPublishing() {
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
-        when(jobRepository.findById(testJob.getId())).thenReturn(Optional.of(testJob));
+        when(jobRepository.findByIdForUpdate(testJob.getId())).thenReturn(Optional.of(testJob));
 
         CompanyVerification[] blockedStates = {
                 CompanyVerification.PENDING,
@@ -132,7 +132,7 @@ public class AdminDomainAndVerificationStateTest {
     void testVerifiedCompany_PublishSuccess() {
         testCompany.setVerificationStatus(CompanyVerification.VERIFIED);
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
-        when(jobRepository.findById(testJob.getId())).thenReturn(Optional.of(testJob));
+        when(jobRepository.findByIdForUpdate(testJob.getId())).thenReturn(Optional.of(testJob));
         when(jobRepository.save(any(Job.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = jobService.publishJob(recruiterUser, testJob.getId());

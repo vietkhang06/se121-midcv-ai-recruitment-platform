@@ -120,8 +120,6 @@ export const Navbar: React.FC = () => {
         {/* Desktop Navigation Menus (Strictly segregated by Role, no text compression) */}
         <nav className="hidden lg:flex items-center gap-1 xl:gap-2 text-xs xl:text-[13px] font-medium text-[var(--text-primary)] whitespace-nowrap shrink-0">
 
-          <JobNavigation active={isTabActive('/jobs')} candidate={isCandidate} />
-
           {isCandidate && (
             /* CANDIDATE Desktop Links */
             <>
@@ -129,6 +127,7 @@ export const Navbar: React.FC = () => {
                 className="rounded-xl px-3 py-1.5 hover:bg-[var(--primary-light)] aria-[current=page]:bg-[var(--primary-light)]">
                 {locale === 'vi' ? 'Trang ứng viên' : 'Candidate dashboard'}
               </Link>
+              <JobNavigation active={isTabActive('/jobs')} candidate />
               <details key={pathname} className="relative group shrink-0">
                 <summary className={`flex cursor-pointer list-none items-center gap-1 rounded-xl px-3 py-2 hover:bg-[var(--primary-light)] [&::-webkit-details-marker]:hidden ${isTabActive('/candidate/cvs') ? 'bg-[var(--primary-light)] font-semibold' : ''}`}>
                   {locale === 'vi' ? 'Tạo CV' : 'Create CV'}
@@ -171,6 +170,8 @@ export const Navbar: React.FC = () => {
               </div>
             </>
           )}
+
+          {!isCandidate && <JobNavigation active={isTabActive('/jobs')} candidate={false} />}
 
           {/* Hướng dẫn / Help (Public) */}
           <Link
@@ -340,13 +341,13 @@ export const Navbar: React.FC = () => {
               </>
             ) : (
               <>
-                <JobNavigation mobile candidate={isCandidate} active={isTabActive('/jobs')} onNavigate={() => setIsMobileMenuOpen(false)} />
                 {isCandidate && <>
                   <Link href="/candidate" aria-current={pathname === '/candidate' ? 'page' : undefined}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className="block rounded-xl px-3 py-2.5 text-xs font-semibold aria-[current=page]:bg-[var(--primary-light)]">
                     {locale === 'vi' ? 'Trang ứng viên' : 'Candidate dashboard'}
                   </Link>
+                <JobNavigation mobile candidate active={isTabActive('/jobs')} onNavigate={() => setIsMobileMenuOpen(false)} />
                 {/* 2. Đối sánh / Match Reports */}
                 <Link
                   href="/candidate/applications"
@@ -377,6 +378,8 @@ export const Navbar: React.FC = () => {
                   <span>{locale === 'vi' ? 'Hồ sơ cá nhân' : 'Profile'}</span>
                 </Link>
                 </>}
+
+                {!isCandidate && <JobNavigation mobile candidate={false} active={isTabActive('/jobs')} onNavigate={() => setIsMobileMenuOpen(false)} />}
 
                 {!isCandidate && (
                   <Link

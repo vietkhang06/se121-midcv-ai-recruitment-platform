@@ -1,6 +1,7 @@
 "use client";
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { statusLabel } from '@/lib/statusLabels';
+import { displayJobStatus } from '@/lib/jobDeadline';
 import { SessionList } from '@/components/auth/SessionList';
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -311,7 +312,7 @@ function AccountSection({
                 <span>
                   {j.company_name} · {j.location || "—"}
                 </span>
-                <small>{statusLabel(j.status, locale)}</small>
+                <small>{statusLabel(displayJobStatus({ status: j.status, applicationDeadline: j.application_deadline }), locale)}</small>
               </div>
               <button
                 disabled={busy}

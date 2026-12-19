@@ -105,7 +105,9 @@ public class AdminService {
         long rejectedCompanies = companyRepository.countByVerificationStatus(CompanyVerification.REJECTED);
         long suspendedCompanies = companyRepository.countByOperationalStatus(com.platform.recruitment.company.CompanyOperationalStatus.SUSPENDED);
 
-        long activeJobs = jobRepository.countByStatus(JobStatus.PUBLISHED);
+        long activeJobs = jobRepository.countRecruitingByDeadline(JobStatus.PUBLISHED,
+                com.platform.recruitment.company.CompanyOperationalStatus.ACTIVE,
+                com.platform.recruitment.job.JobDeadline.today());
         long suspendedJobs = jobRepository.countByStatus(JobStatus.SUSPENDED);
 
         long pendingReports = systemReportRepository.countByStatus(ReportStatus.PENDING);

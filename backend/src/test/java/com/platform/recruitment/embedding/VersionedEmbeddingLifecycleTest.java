@@ -41,6 +41,22 @@ class VersionedEmbeddingLifecycleTest {
     }
 
     @Test
+    void deadlineOnlyRenewalDoesNotChangeTheJobEmbeddingFingerprint() {
+        Job job = Job.builder().title("Backend Engineer").industry("IT")
+                .seniority("MID").description("Develop REST APIs")
+                .applicationDeadline(java.time.LocalDate.now().minusDays(1)).build();
+        String before = com.platform.recruitment.document.Documents.shaHex(
+                VersionedEmbeddingLifecycle.canonicalJobText(job));
+
+        job.setApplicationDeadline(java.time.LocalDate.now().plusDays(30));
+
+        String after = com.platform.recruitment.document.Documents.shaHex(
+                VersionedEmbeddingLifecycle.canonicalJobText(job));
+        assertEquals(before, after,
+                "Recruitment deadline is lifecycle metadata and must not create a new JD vector version");
+    }
+
+    @Test
     void rejectsTamperedEmbeddingSourceBeforeAnyProviderCall() {
         UUID versionId = UUID.randomUUID();
         when(jdbc.queryForList(startsWith("SELECT embedding_text"), eq(versionId)))
