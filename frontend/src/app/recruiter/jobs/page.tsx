@@ -64,6 +64,7 @@ export default function RecruiterJobsListPage() {
   const [confirmCloseJobId, setConfirmCloseJobId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmPublishJobId, setConfirmPublishJobId] = useState<string | null>(null);
+  const pendingPublishJob = jobs.find((job) => job.id === confirmPublishJobId) ?? null;
 
   const loadJobs = useCallback(async () => {
     setIsLoading(true);
@@ -274,6 +275,7 @@ export default function RecruiterJobsListPage() {
                 <option value="PUBLISHED">PUBLISHED {locale === 'vi' ? '(Đã xuất bản)' : '(Published)'}</option>
                 <option value="DRAFT">DRAFT {locale === 'vi' ? '(Bài nháp)' : '(Draft)'}</option>
                 <option value="CLOSED">CLOSED {locale === 'vi' ? '(Đã đóng)' : '(Closed)'}</option>
+                <option value="SUSPENDED">SUSPENDED {locale === 'vi' ? '(Đã đình chỉ)' : '(Suspended)'}</option>
               </select>
             </div>
           </div>
@@ -344,6 +346,13 @@ export default function RecruiterJobsListPage() {
                               {job.description}
                             </p>
                           )}
+                          {job.status === 'PUBLISHED' && isJobExpired(job.applicationDeadline) && (
+                            <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                              {locale === 'vi'
+                                ? 'Gia hạn chỉ mở lại việc nhận hồ sơ; lịch sử ứng viên và đơn đã nộp vẫn được giữ nguyên.'
+                                : 'Renewal only resumes applications; applicant and submission history remains unchanged.'}
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
@@ -383,19 +392,25 @@ export default function RecruiterJobsListPage() {
                           <Award className="w-3.5 h-3.5" />
                           {locale === 'vi' ? 'Xếp hạng AI' : 'AI ranking'}
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => setPolicyModalJob(job)}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400 transition text-xs font-semibold"
-                          title={locale === 'vi' ? 'Cấu hình trọng số đối sánh' : 'Configure matching policy'}
-                        >
-                          <Sliders className="w-3.5 h-3.5" />
-                          {locale === 'vi' ? 'Đối sánh' : 'Matching'}
-                        </button>
-                        <Link href={`/recruiter/jobs/${job.id}/edit`}
-                          className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
-                          {locale === 'vi' ? 'Chỉnh sửa' : 'Edit'}
-                        </Link>
+                        {job.status !== 'SUSPENDED' && (
+                          <button
+                            type="button"
+                            onClick={() => setPolicyModalJob(job)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400 transition text-xs font-semibold"
+                            title={locale === 'vi' ? 'Cấu hình trọng số đối sánh' : 'Configure matching policy'}
+                          >
+                            <Sliders className="w-3.5 h-3.5" />
+                            {locale === 'vi' ? 'Đối sánh' : 'Matching'}
+                          </button>
+                        )}
+                        {job.status !== 'SUSPENDED' && (
+                          <Link href={`/recruiter/jobs/${job.id}/edit`}
+                            className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
+                            {isJobExpired(job.applicationDeadline) && job.status === 'PUBLISHED'
+                              ? (locale === 'vi' ? 'Gia hạn tuyển dụng' : 'Renew recruitment')
+                              : (locale === 'vi' ? 'Chỉnh sửa' : 'Edit')}
+                          </Link>
+                        )}
                         {job.status === 'DRAFT' && job.vacancyCount && job.applicationDeadline && !isJobExpired(job.applicationDeadline) ? (
                           <button
                             type="button"
@@ -423,6 +438,13 @@ export default function RecruiterJobsListPage() {
                             className="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 border border-slate-200 dark:border-slate-700 transition disabled:opacity-50"
                           >
                             {isBusy ? '...' : locale === 'vi' ? 'Đóng tin' : 'Close'}
+                          </button>
+                        )}
+                        {job.status === 'CLOSED' && job.vacancyCount && job.applicationDeadline && !isJobExpired(job.applicationDeadline) && (
+                          <button type="button" onClick={() => { setActionError(null); setConfirmPublishJobId(job.id); }}
+                            disabled={actionInProgressId !== null}
+                            className="inline-flex items-center justify-center px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--surface-secondary)] dark:bg-emerald-950/40 text-[var(--heading)] dark:text-emerald-400 border border-[var(--border)]/30 transition disabled:opacity-50">
+                            {isBusy ? '...' : locale === 'vi' ? 'Mở tuyển lại' : 'Reopen recruitment'}
                           </button>
                         )}
                       </div>
@@ -462,7 +484,7 @@ export default function RecruiterJobsListPage() {
       <ConfirmActionDialog
         isOpen={confirmDeleteJobId !== null}
         title={locale === 'vi' ? 'Xóa tin tuyển dụng nháp?' : 'Delete this draft job?'}
-        description={locale === 'vi' ? 'Bản nháp sẽ được xóa khỏi danh sách.' : 'The draft will be removed from the list.'}
+        description={locale === 'vi' ? 'Chỉ xóa bản nháp khi không có hồ sơ hoặc dữ liệu tuyển dụng liên quan được bảo vệ. Nếu máy chủ từ chối, lịch sử sẽ được giữ nguyên.' : 'Only eligible drafts without protected recruitment history can be deleted. If the server rejects deletion, the history remains unchanged.'}
         confirmLabel={locale === 'vi' ? 'Xóa bản nháp' : 'Delete draft'}
         variant="danger" isLoading={actionInProgressId !== null} errorMessage={deleteError}
         onConfirm={handleDelete} onCancel={() => setConfirmDeleteJobId(null)}
@@ -480,8 +502,16 @@ export default function RecruiterJobsListPage() {
       <ConfirmActionDialog
         isOpen={confirmPublishJobId !== null}
         title={locale === 'vi' ? 'Xác nhận xuất bản tin tuyển dụng' : 'Confirm job publication'}
-        description={locale === 'vi' ? 'Tin tuyển dụng sẽ được công khai cho ứng viên nộp hồ sơ. Hãy đảm bảo doanh nghiệp đã được xác thực và đang hoạt động bình thường.' : 'This job will become visible to candidates. Ensure your company is verified and active.'}
-        confirmLabel={locale === 'vi' ? 'Xuất bản ngay' : 'Publish now'}
+        description={pendingPublishJob?.status === 'CLOSED'
+          ? (locale === 'vi'
+            ? 'Mở nhận hồ sơ lại không xóa hoặc đặt lại các ứng viên, hồ sơ đã nộp hay lịch sử tuyển dụng.'
+            : 'Reopening does not delete or reset existing applicants, submissions, or recruitment history.')
+          : (locale === 'vi'
+            ? 'Tin tuyển dụng sẽ được công khai cho ứng viên nộp hồ sơ. Hãy đảm bảo doanh nghiệp đã được xác thực và đang hoạt động bình thường.'
+            : 'This job will become visible to candidates. Ensure your company is verified and active.')}
+        confirmLabel={pendingPublishJob?.status === 'CLOSED'
+          ? (locale === 'vi' ? 'Mở tuyển dụng' : 'Reopen recruitment')
+          : (locale === 'vi' ? 'Xuất bản ngay' : 'Publish now')}
         cancelLabel={locale === 'vi' ? 'Hủy' : 'Cancel'}
         variant="info"
         isLoading={actionInProgressId !== null}
@@ -493,7 +523,7 @@ export default function RecruiterJobsListPage() {
       <ConfirmActionDialog
         isOpen={confirmCloseJobId !== null}
         title={locale === 'vi' ? 'Xác nhận đóng tin tuyển dụng' : 'Confirm job closure'}
-        description={locale === 'vi' ? 'Sau khi đóng tin, ứng viên sẽ không thể nộp đơn vào vị trí này nữa. Các hồ sơ đã nộp vẫn được lưu trữ an toàn.' : 'Candidates will no longer be able to apply to this job. Existing applications will remain stored.'}
+        description={locale === 'vi' ? 'Đóng tuyển dụng sẽ ngừng nhận hồ sơ mới. Các hồ sơ đã nộp và lịch phỏng vấn hiện có vẫn được giữ nguyên.' : 'Closing recruitment stops new applications. Existing applications and scheduled interviews remain unchanged.'}
         confirmLabel={locale === 'vi' ? 'Đóng tin tuyển dụng' : 'Close job'}
         cancelLabel={locale === 'vi' ? 'Quay lại' : 'Go back'}
         variant="warning"
