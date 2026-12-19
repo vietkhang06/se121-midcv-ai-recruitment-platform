@@ -443,7 +443,7 @@ html :where(article,section,form,div)[class~="border"][class*="bg-"]:not([class*
 html :where(article,section,div)[class~="border"][class*="bg-"][class*="rounded-"]:not([class*="pointer-events-none"]) {
   box-shadow: var(--studio-shadow-md);
 }
-html main > div > section:first-child { border-bottom: 2px solid var(--border); }
+html main > div > section:first-child:not(.candidate-dashboard-overview) { border-bottom: 2px solid var(--border); }
 html [role="tab"][aria-selected="true"],html [aria-current="page"] { text-decoration-thickness: 3px; text-underline-offset: 6px; }
 /* Preserve readable surfaces for explicit dark utility backgrounds. */
 html.dark [class*="dark:bg-slate-7"],html.dark [class*="dark:bg-gray-7"] { background-color: var(--surface-secondary); }
