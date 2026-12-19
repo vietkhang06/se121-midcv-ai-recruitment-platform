@@ -11,6 +11,8 @@ import { fetchCandidateCVs, deleteCandidateCV, fetchCVQuota, getAuthUser } from 
 import { CVUploadModal } from '@/components/cv/CVUploadModal';
 import { CVExtractionReviewModal } from '@/components/cv/CVExtractionReviewModal';
 import { CVCardMetadataModal } from '@/components/cv/CVCardMetadataModal';
+import { CVLibraryDocumentCard, CVLibraryDocumentViewer, type CVPreviewMode } from '@/components/cv/CVDocumentPreview';
+import { clearCVPreviewCache, setCVPreviewCacheOwner } from '@/lib/cvPreviewCache';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Reveal } from '@/components/motion/Reveal';
 import { staggerDelay } from '@/components/motion/stagger';
@@ -18,11 +20,7 @@ import {
   FolderOpen,
   Plus,
   Upload,
-  Download,
-  Trash2,
-  GitBranch,
-  ExternalLink,
-  Eye
+  ExternalLink
 } from 'lucide-react';
 
 export default function CVLibraryPage() {
@@ -48,6 +46,11 @@ function CVLibraryContent() {
   const [selectedCvForHistory, setSelectedCvForHistory] = useState<CV | null>(null);
   const [selectedCvForReview, setSelectedCvForReview] = useState<CV | null>(null);
   const [selectedCvForMetadata, setSelectedCvForMetadata] = useState<CV | null>(null);
+  const [selectedCvForViewer, setSelectedCvForViewer] = useState<{ cv: CV; mode: CVPreviewMode } | null>(null);
+  const [previewMode, setPreviewMode] = useState<CVPreviewMode>('original');
+  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+
+  useEffect(() => { setCVPreviewCacheOwner(userId || null); }, [userId]);
 
   const loadCVs = useCallback((options?: { background?: boolean }) => {
     const isBackground = Boolean(options?.background);
@@ -87,12 +90,13 @@ function CVLibraryContent() {
   }, [loadCVs]);
 
   const handleDelete = async (targetCv: CV) => {
-    if (confirm(`Are you sure you want to delete profile "${targetCv.title}"?`)) {
+    if (confirm(`Bạn có chắc muốn xóa CV “${targetCv.title}” không?`)) {
       try {
         await deleteCandidateCV(targetCv.id);
+        clearCVPreviewCache();
         loadCVs();
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Lỗi khi xóa CV');
+        alert(err instanceof Error ? err.message : 'Không thể xóa CV.');
       }
     }
   };
@@ -100,6 +104,8 @@ function CVLibraryContent() {
   const handleExport = (targetCv: CV) => {
     router.push(`/candidate/cvs/builder?edit=${encodeURIComponent(targetCv.id)}${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ''}`);
   };
+
+  const closeViewer = useCallback(() => setSelectedCvForViewer(null), []);
 
   return (
     <div className="bg-slate-50/60 dark:bg-[var(--surface)] min-h-screen py-8 text-[var(--heading)] dark:text-[var(--retro-cream)] space-y-8 transition-colors">
@@ -191,103 +197,26 @@ function CVLibraryContent() {
             onPrimaryCtaClick={loadCVs}
           />
         ) : cvList.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {cvList.map((cv, idx) => {
-              const isConfirmed = cv.status?.toUpperCase() === 'CONFIRMED';
-              const statusCardStyle = isConfirmed
-                ? 'border-2 border-emerald-200 dark:border-emerald-900/70 shadow-md shadow-emerald-100/80 dark:shadow-emerald-950/40 hover:border-emerald-400 dark:hover:border-emerald-700'
-                : 'border-2 border-amber-200 dark:border-amber-900/70 shadow-md shadow-amber-100/80 dark:shadow-amber-950/40 hover:border-amber-400 dark:hover:border-amber-700';
-
-              return (
-              <Reveal key={cv.id} delay={staggerDelay(idx)} className="h-full">
-                <div
-                  data-testid={`cv-card-${cv.id}`}
-                  className={`motion-hover-lift bg-white dark:bg-[var(--surface)] rounded-xl p-6 flex flex-col justify-between h-full transition-colors ${statusCardStyle}`}
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-semibold text-[var(--heading)] dark:text-white text-sm line-clamp-2 wrap-anywhere" title={cv.title}>
-                          {cv.title}
-                        </h3>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="px-2 py-0.5 rounded-xl text-[10px] font-sans font-bold bg-[var(--surface-secondary)] dark:bg-[var(--success)]/15 text-[var(--heading)] dark:text-[var(--success)] border border-[var(--border)]/30">
-                            v{cv.currentVersionNumber || cv.versions?.[0]?.versionNumber || 1}.0
-                          </span>
-                          <button
-                            id={`version-history-btn-${cv.id}`}
-                            onClick={() => setSelectedCvForHistory(cv)}
-                            className="version-history-btn text-[11px] flex items-center gap-1 text-[var(--primary)] dark:text-[var(--retro-sky)] hover:underline font-semibold font-sans"
-                          >
-                            <GitBranch className="w-3 h-3" />
-                            <span>{cv.versions?.length || 1} {isVi ? 'phiên bản (Lịch sử)' : 'versions (History)'}</span>
-                          </button>
-                        </div>
-                        <div className="text-[11px] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] font-sans mt-0.5">
-                          {cv.updatedAt ? `${isVi ? 'Cập nhật' : 'Updated'}: ${cv.updatedAt}` : (isVi ? 'Mới cập nhật' : 'Recently updated')}
-                        </div>
-                      </div>
-
-                    </div>
-
-                    {/* Tags */}
-                    <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span
-                        role="status"
-                        className={`inline-flex items-center rounded-xl border px-2.5 py-1 font-semibold ${isConfirmed
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                          : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                        }`}
-                      >
-                        {isConfirmed
-                          ? (isVi ? 'Đã xác nhận' : 'Confirmed')
-                          : (isVi ? 'Bản nháp' : 'Draft')}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-xl bg-slate-100 dark:bg-[var(--surface)] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] border border-slate-200 dark:border-[var(--border)]">
-                        {cv.creationPath === 'BUILDER' ? (isVi ? 'Hồ sơ có cấu trúc' : 'Structured Profile') : (isVi ? 'CV tải lên' : 'Uploaded Document')}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Card Actions Footer */}
-                  <div className="pt-5 mt-4 border-t border-slate-100 dark:border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      onClick={() => setSelectedCvForReview(cv)}
-                      title={isVi ? 'Rà soát và chỉnh sửa CV' : 'Review and edit CV'}
-                      className="py-2 px-3 rounded-xl text-center text-xs font-semibold border border-blue-200 dark:border-blue-900/60 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>{isVi ? 'Trích Xuất & Evidence' : 'Extracted & Evidence'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCvForMetadata(cv)}
-                      title={isVi ? 'Sửa thông tin thẻ CV' : 'Edit CV card details'}
-                      className="py-2 px-3 rounded-xl text-center text-xs font-semibold border border-slate-200 dark:border-[var(--border)] text-[var(--heading)] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[var(--surface)] transition"
-                    >
-                      {t('common.edit', isVi ? 'Chỉnh Sửa' : 'Edit')}
-                    </button>
-
-                    <button
-                      onClick={() => handleExport(cv)}
-                      title="Export / Download PDF"
-                      className="p-2 rounded-xl border border-slate-200 dark:border-[var(--border)] text-[var(--text-secondary)] dark:text-[var(--text-secondary)] hover:text-[var(--heading)] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-[var(--surface)] transition cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(cv)}
-                      title="Delete Profile"
-                      className="p-2 rounded-xl border border-slate-200 dark:border-[var(--border)] text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </Reveal>
-              );
-            })}
+          <>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div role="group" aria-label="Chế độ xem nội dung CV" className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-[var(--border)] dark:bg-[var(--surface)]">
+              <button type="button" aria-pressed={previewMode === 'original'} onClick={() => setPreviewMode('original')} className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors motion-reduce:transition-none ${previewMode === 'original' ? 'bg-blue-800 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300'}`}>CV gốc</button>
+              <button type="button" aria-pressed={previewMode === 'extracted'} onClick={() => setPreviewMode('extracted')} className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors motion-reduce:transition-none ${previewMode === 'extracted' ? 'bg-blue-800 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300'}`}>CV đã bóc tách</button>
+            </div>
+            <div role="group" aria-label="Bố cục thư viện CV" className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-[var(--border)] dark:bg-[var(--surface)]">
+              <button type="button" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${layout === 'grid' ? 'bg-slate-100 text-slate-900' : 'text-slate-500'}`}>Lưới</button>
+              <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')} className={`rounded-lg px-3 py-2 text-xs font-semibold ${layout === 'list' ? 'bg-slate-100 text-slate-900' : 'text-slate-500'}`}>Danh sách</button>
+            </div>
+          </div>
+          <div className={layout === 'grid' ? 'grid auto-rows-fr grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4' : 'grid grid-cols-1 gap-3'}>
+            {cvList.map((cv, idx) => <Reveal key={cv.id} delay={staggerDelay(idx)} className="h-full">
+              <CVLibraryDocumentCard
+                cv={cv} ownerId={userId || ''} mode={previewMode} layout={layout}
+                onOpen={(targetCv, mode) => setSelectedCvForViewer({ cv: targetCv, mode })}
+                onReview={setSelectedCvForReview} onHistory={setSelectedCvForHistory}
+                onMetadata={setSelectedCvForMetadata} onBuilder={handleExport} onDelete={(target) => void handleDelete(target)}
+              />
+            </Reveal>)}
 
             {/* Upload New / Ingest Repo Card (Dashed) */}
             <Reveal delay={staggerDelay(cvList.length)} className="h-full">
@@ -313,6 +242,7 @@ function CVLibraryContent() {
               </button>
             </Reveal>
           </div>
+          </>
         ) : (
           <EmptyState
             type="EMPTY"
@@ -336,11 +266,13 @@ function CVLibraryContent() {
           onClose={() => setIsUploadModalOpen(false)}
           onUploadSuccess={(newCv) => {
             setIsUploadModalOpen(false);
+            clearCVPreviewCache();
             loadCVs();
             setSelectedCvForReview(newCv);
           }}
           onSuccess={() => {
             setIsUploadModalOpen(false);
+            clearCVPreviewCache();
             loadCVs();
           }}
         />
@@ -352,8 +284,9 @@ function CVLibraryContent() {
           isOpen={true}
           cvId={selectedCvForReview.id}
           onClose={() => setSelectedCvForReview(null)}
-          onCvUpdated={() => loadCVs({ background: true })}
+          onCvUpdated={() => { clearCVPreviewCache(); loadCVs({ background: true }); }}
           onConfirmed={() => {
+            clearCVPreviewCache();
             const confirmedId = selectedCvForReview.id;
             setCvList((current) =>
               current.map((item) =>
@@ -374,10 +307,19 @@ function CVLibraryContent() {
         cv={selectedCvForMetadata}
         onClose={() => setSelectedCvForMetadata(null)}
         onSaved={(updatedCv) => {
+          clearCVPreviewCache();
           setCvList((current) => current.map((cv) => cv.id === updatedCv.id ? updatedCv : cv));
           setSelectedCvForMetadata(null);
         }}
       />
+
+      {selectedCvForViewer && userId && <CVLibraryDocumentViewer
+        cv={selectedCvForViewer.cv}
+        ownerId={userId}
+        initialMode={selectedCvForViewer.mode}
+        onClose={closeViewer}
+        onEdit={() => { const cv = selectedCvForViewer.cv; setSelectedCvForViewer(null); setSelectedCvForReview(cv); }}
+      />}
 
       {/* Version History Modal */}
       {selectedCvForHistory && (

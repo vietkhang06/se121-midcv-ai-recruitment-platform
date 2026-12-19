@@ -39,6 +39,82 @@ import {
 
 export const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
+export interface LabComparison {
+  cosine: number;
+  model: string;
+  dimensions: number;
+  latencyMs: number;
+  structured: string;
+  hybrid: string;
+  finalScore: string;
+  storedVectorReuse: string;
+}
+
+export interface H5Case {
+  case_id: string; category: string; title_vi: string; evaluation_split: string; expected_relevance: number;
+}
+export interface H5Row extends Omit<H5Case, 'title_vi'> {
+  cosine: number | null; status: string; embedding_latency_ms: number | null; error: string | null;
+  model: string; digest: string; preprocessing: string;
+}
+export interface H5Metrics {
+  completed: number; failed: number; roc_auc: number | null; pr_auc_trapezoidal: number | null;
+  positive_mean: number | null; negative_mean: number | null;
+  positive_scores: number[]; negative_scores: number[];
+  ranking: Record<string, number | null>;
+  top3_errors: { case_id: string; kind: string; rank: number; cosine: number; relevance: number }[];
+}
+export interface H5Report {
+  frozen?: boolean;
+  status: string; dataset_version: string; dataset_hash: string; provenance: string; review_status: string;
+  model: string | null; digest: string | null; preprocessing: string; error: string | null;
+  rows: H5Row[]; cases: H5Case[]; selected_ids: string[]; requests: number;
+  metrics: Record<string, H5Metrics>; categories: (H5Metrics & {category: string})[];
+  latency: {request_p50_ms: number | null; request_p95_ms: number | null; total_execution_ms: number};
+  limitations: string[];
+}
+export async function h5Benchmark(action: 'read' | 'start' | 'cancel', caseIds?: string[]): Promise<H5Report> {
+  const response = await authorizedFetch(`${BASE_URL}/api/v1/matching/lab/h5${action === 'cancel' ? '/cancel' : ''}`, {
+    method: action === 'read' ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: action === 'start' ? JSON.stringify({ caseIds: caseIds ?? null }) : undefined,
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Không thể đọc hoặc chạy H5. Kiểm tra quyền HR, dataset và Worker.');
+  return response.json();
+}
+
+export interface H5ProductionRow {
+  case_id: string; category: string; raw_semantic: number; production_semantic: number;
+  structured_ablation: number | null; hybrid: number; final: number; required_missing: number;
+  github_reason: string; definitive_comparison_eligible: boolean;
+  api_rank: number;
+  factors: unknown[]; required_skills: unknown[]; evidence: unknown[];
+  confirmation_provenance: string; placeholder_fields: string[];
+}
+export interface H5ProductionReport {
+  version: string; provenance: string; status: string;
+  coverage: {original_baseline: number; pilot: number; definitive_comparison: number};
+  rows: H5ProductionRow[]; metrics_score_order_conditional: Record<string, H5Metrics>;
+  production_api_ranking_metrics: {aggregate: Record<string, number | null>};
+  limitations: string[];
+}
+export async function h5ProductionReport(): Promise<H5ProductionReport> {
+  const response = await authorizedFetch(`${BASE_URL}/api/v1/matching/lab/h5/production`, {cache: 'no-store'});
+  if (!response.ok) throw new Error('Chưa đọc được báo cáo production QA. Kiểm tra quyền HR và trạng thái pilot.');
+  return response.json();
+}
+
+export async function compareLabTexts(jd: string, cv: string): Promise<LabComparison> {
+  const response = await authorizedFetch(`${BASE_URL}/api/v1/matching/lab/compare`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAuthToken()}` },
+    body: JSON.stringify({ jd, cv }),
+  });
+  if (!response.ok) throw new Error('Không thể so sánh. Kiểm tra đăng nhập HR và dịch vụ embedding rồi thử lại.');
+  return response.json();
+}
+
 type JsonRecord = Record<string, unknown>;
 interface ApiEnvelope<T> { data: T; message?: string; success?: boolean; }
 interface ApiPage<T> { content: T[]; totalElements: number; totalPages: number; page?: number; size?: number; }
@@ -781,7 +857,7 @@ export interface ApiClient {
   ): () => void;
   downloadCVFile(cvId: string, format: string, defaultFilename: string): Promise<void>;
   retryCVExtraction(cvId: string, signal?: AbortSignal): Promise<CVReviewData>;
-  fetchCVDraft(cvId: string): Promise<CVDraftData>;
+  fetchCVDraft(cvId: string, signal?: AbortSignal): Promise<CVDraftData>;
   updateCVDraft(cvId: string, draftData: Record<string, unknown>): Promise<CVDraftData>;
   confirmCandidateCV(cvId: string, revision?: { version_id?: string; expected_revision?: string }): Promise<{ cv_id: string; profile_id: string; status: string; confirmed_at: string }>;
   fetchCVVersions(cvId: string): Promise<CVVersion[]>;
@@ -1227,12 +1303,13 @@ export class RealApiClient implements ApiClient {
     return json.data;
   }
 
-  async fetchCVDraft(cvId: string): Promise<CVDraftData> {
+  async fetchCVDraft(cvId: string, signal?: AbortSignal): Promise<CVDraftData> {
     const token = getAuthToken();
     if (!token) {
       throw new ApiError('GET', `/api/v1/candidate/cvs/${cvId}/draft`, 401, 'UNAUTHORIZED', 'Chưa đăng nhập hoặc token đã hết hạn.');
     }
     const json = await apiRequest<ApiEnvelope<CVDraftData>>(`/api/v1/candidate/cvs/${cvId}/draft`, {
+      signal,
       headers: { Authorization: `Bearer ${token}` }
     });
     return json.data;
@@ -2150,8 +2227,37 @@ export const subscribeCVProcessingEvents = (
   onError?: (err: Error) => void
 ) => (currentApiClient.subscribeCVProcessingEvents ? currentApiClient.subscribeCVProcessingEvents(identifier, onEvent, onError) : () => { });
 export const downloadCVFile = (cvId: string, format: string, defaultFilename: string) => currentApiClient.downloadCVFile(cvId, format, defaultFilename);
+export async function fetchOriginalCVPreview(cvId: string, signal?: AbortSignal): Promise<Blob> {
+  const token = getAuthToken();
+  if (!token) {
+    throw new ApiError('GET', `/api/v1/candidate/cvs/${cvId}/download/original`, 401, 'UNAUTHORIZED', 'Chưa đăng nhập hoặc token đã hết hạn.');
+  }
+  const response = await authorizedFetch(`${BASE_URL}/api/v1/candidate/cvs/${encodeURIComponent(cvId)}/download/original`, {
+    signal,
+    cache: 'no-store',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    let body: unknown;
+    let message = response.status === 403 ? 'Bạn không có quyền xem tệp CV này.' : 'Không thể tải bản CV gốc để xem trước.';
+    try {
+      body = await response.clone().json();
+      if (isRecord(body)) {
+        const error = isRecord(body.error) ? body.error : body;
+        const sourceMessage = readString(error.message);
+        if (/invalid download format requested|original document file could not be read/i.test(sourceMessage)) {
+          message = 'Không có tệp CV gốc hoặc tệp không còn khả dụng.';
+        } else if (sourceMessage) {
+          message = sourceMessage;
+        }
+      }
+    } catch { /* Keep the safe fallback when the API error body is not JSON. */ }
+    throw new ApiError('GET', `/api/v1/candidate/cvs/${cvId}/download/original`, response.status, response.statusText, message, body);
+  }
+  return response.blob();
+}
 export const retryCVExtraction = (cvId: string, signal?: AbortSignal) => currentApiClient.retryCVExtraction(cvId, signal);
-export const fetchCVDraft = (cvId: string) => currentApiClient.fetchCVDraft(cvId);
+export const fetchCVDraft = (cvId: string, signal?: AbortSignal) => currentApiClient.fetchCVDraft(cvId, signal);
 export const updateCVDraft = (cvId: string, draftData: Record<string, unknown>) => currentApiClient.updateCVDraft(cvId, draftData);
 export const confirmCandidateCV = (cvId: string, revision?: { version_id?: string; expected_revision?: string }) => currentApiClient.confirmCandidateCV(cvId, revision);
 export const fetchCVVersions = (cvId: string) => currentApiClient.fetchCVVersions(cvId);
