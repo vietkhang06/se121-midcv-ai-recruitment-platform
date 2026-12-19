@@ -466,7 +466,7 @@ export default function CandidateDashboardPage() {
 
         {/* LIVE METRICS: every number is derived from the candidate APIs. */}
         <Reveal duration={500}>
-          <section aria-label={isVi ? 'Tổng quan nhanh' : 'Quick overview'} className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          <section aria-label={isVi ? 'Tổng quan nhanh' : 'Quick overview'} className="candidate-dashboard-overview grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <div className="group rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/5 dark:border-[var(--border)] dark:bg-[var(--surface)] dark:hover:border-[var(--border)] sm:p-5">
               <div className="flex items-center justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[var(--primary)] dark:bg-[var(--surface)] dark:text-[var(--retro-sky)]"><FileText className="h-5 w-5" /></span><span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">CV</span></div>
               <p className="mt-4 text-2xl font-black text-[var(--heading)] dark:text-white">{sectionErrors.cvs ? '—' : cvs.length}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{isVi ? 'CV trong thư viện' : 'CVs in your library'}</p>
