@@ -85,7 +85,7 @@ class CompanyVerificationRuleTest {
     @Test
     void testPublishJob_PendingCompany_ThrowsException() {
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
-        when(jobRepository.findById(draftJob.getId())).thenReturn(Optional.of(draftJob));
+        when(jobRepository.findByIdForUpdate(draftJob.getId())).thenReturn(Optional.of(draftJob));
 
         CompanyNotVerifiedException ex = assertThrows(CompanyNotVerifiedException.class, () -> {
             jobService.publishJob(recruiterUser, draftJob.getId());
@@ -102,7 +102,7 @@ class CompanyVerificationRuleTest {
         draftJob.setCompany(verifiedCompany);
 
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
-        when(jobRepository.findById(draftJob.getId())).thenReturn(Optional.of(draftJob));
+        when(jobRepository.findByIdForUpdate(draftJob.getId())).thenReturn(Optional.of(draftJob));
         when(jobRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         JobResponse response = jobService.publishJob(recruiterUser, draftJob.getId());
@@ -117,7 +117,7 @@ class CompanyVerificationRuleTest {
         recruiterProfile.setCompany(verifiedCompany);
         draftJob.setCompany(verifiedCompany);
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
-        when(jobRepository.findById(draftJob.getId())).thenReturn(Optional.of(draftJob));
+        when(jobRepository.findByIdForUpdate(draftJob.getId())).thenReturn(Optional.of(draftJob));
 
         draftJob.setVacancyCount(null);
         assertThrows(com.platform.recruitment.common.CustomException.class,

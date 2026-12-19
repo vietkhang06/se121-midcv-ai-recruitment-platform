@@ -96,4 +96,33 @@ class ApplicationUnpublishedJobRuleTest {
         assertTrue(ex.getMessage().contains("Only PUBLISHED jobs accept applications"));
         verify(applicationRepository, never()).save(any());
     }
+
+    @Test
+    void closedSuspendedAndExpiredJobsAreRejectedBeforeAnyApplicationWrite() {
+        for (JobStatus status : new JobStatus[]{JobStatus.CLOSED, JobStatus.SUSPENDED}) {
+            draftJob.setStatus(status);
+            assertRejectedWithoutWrite();
+        }
+        draftJob.setStatus(JobStatus.PUBLISHED);
+        draftJob.setApplicationDeadline(com.platform.recruitment.job.JobDeadline.today().minusDays(1));
+        CustomException expired = assertThrows(CustomException.class, this::submit);
+        assertTrue(expired.getMessage().contains("deadline has passed"));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    private void assertRejectedWithoutWrite() {
+        CustomException error = assertThrows(CustomException.class, this::submit);
+        assertTrue(error.getMessage().contains("Only PUBLISHED jobs accept applications"));
+        verify(applicationRepository, never()).save(any());
+    }
+
+    private void submit() {
+        SubmitApplicationRequest request = new SubmitApplicationRequest();
+        request.setJobId(draftJob.getId());
+        request.setCvId(candidateCV.getId());
+        when(candidateProfileRepository.findByUserIdForUpdate(candidateUser.getId()))
+                .thenReturn(Optional.of(candidateProfile));
+        when(jobRepository.findByIdForApply(draftJob.getId())).thenReturn(Optional.of(draftJob));
+        applicationService.submitApplication(candidateUser, request);
+    }
 }

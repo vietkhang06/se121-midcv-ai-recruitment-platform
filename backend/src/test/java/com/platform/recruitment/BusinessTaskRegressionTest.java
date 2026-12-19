@@ -125,16 +125,25 @@ class BusinessTaskRegressionTest {
     @Test void hrCannotRepublishOrCloseModeratedJob() {
         var repo=mock(JobRepository.class); var recruiters=mock(RecruiterProfileRepository.class); User hr=user(Role.HR); Company c=company();
         var p=RecruiterProfile.builder().user(hr).company(c).build(); when(recruiters.findByUserId(hr.getId())).thenReturn(Optional.of(p));
-        Job j=Job.builder().company(c).title("Java").status(JobStatus.SUSPENDED).build(); j.setId(UUID.randomUUID()); when(repo.findById(j.getId())).thenReturn(Optional.of(j));
+        Job j=Job.builder().company(c).title("Java").status(JobStatus.SUSPENDED).build(); j.setId(UUID.randomUUID()); when(repo.findByIdForUpdate(j.getId())).thenReturn(Optional.of(j));
         var s=new JobService(repo,recruiters); assertThrows(CustomException.class,()->s.publishJob(hr,j.getId())); assertThrows(CustomException.class,()->s.closeJob(hr,j.getId())); verify(repo,never()).save(any());
     }
     @Test void draftDeletionChecksCompanyAndStatus() {
         var repo=mock(JobRepository.class); var recruiters=mock(RecruiterProfileRepository.class); User hr=user(Role.HR); Company c=company();
         when(recruiters.findByUserId(hr.getId())).thenReturn(Optional.of(RecruiterProfile.builder().user(hr).company(c).build()));
-        Job j=Job.builder().company(c).title("Java").build(); j.setId(UUID.randomUUID()); when(repo.findById(j.getId())).thenReturn(Optional.of(j));
+        Job j=Job.builder().company(c).title("Java").build(); j.setId(UUID.randomUUID()); when(repo.findByIdForUpdate(j.getId())).thenReturn(Optional.of(j)); when(repo.findById(j.getId())).thenReturn(Optional.of(j));
+        when(repo.hasProtectedHistory(j.getId())).thenReturn(false);
         var s=new JobService(repo,recruiters); s.deleteDraftJob(hr,j.getId()); verify(repo).delete(j);
         j.setStatus(JobStatus.PUBLISHED); assertThrows(CustomException.class,()->s.deleteDraftJob(hr,j.getId()));
         j.setStatus(JobStatus.DRAFT); j.setCompany(company()); assertThrows(UnauthorizedAccessException.class,()->s.deleteDraftJob(hr,j.getId()));
+    }
+    @Test void draftWithApplicationHistoryCannotBeDeleted() {
+        var repo=mock(JobRepository.class); var recruiters=mock(RecruiterProfileRepository.class); User hr=user(Role.HR); Company c=company();
+        when(recruiters.findByUserId(hr.getId())).thenReturn(Optional.of(RecruiterProfile.builder().user(hr).company(c).build()));
+        Job j=Job.builder().company(c).title("Java").status(JobStatus.DRAFT).build(); j.setId(UUID.randomUUID());
+        when(repo.findByIdForUpdate(j.getId())).thenReturn(Optional.of(j)); when(repo.findById(j.getId())).thenReturn(Optional.of(j)); when(repo.hasProtectedHistory(j.getId())).thenReturn(true);
+        assertThrows(CustomException.class,()->new JobService(repo,recruiters).deleteDraftJob(hr,j.getId()));
+        verify(repo,never()).delete(any(Job.class));
     }
     @Test void nestedRequirementsRejectNegativeExperience() {
         try(var factory=jakarta.validation.Validation.buildDefaultValidatorFactory()) {

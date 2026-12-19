@@ -18,4 +18,21 @@ class JobDeadlineTest {
         assertDoesNotThrow(() -> JobDeadline.requireOpen(today.plusDays(1)));
         assertThrows(CustomException.class, () -> JobDeadline.requireOpen(today.minusDays(1)));
     }
+
+    @Test
+    void onlyPublishedJobsWithAnOpenDeadlineAreAvailableForRecruitment() {
+        LocalDate today = JobDeadline.today();
+        assertDoesNotThrow(() -> org.junit.jupiter.api.Assertions.assertTrue(
+                JobDeadline.isRecruitmentAvailable(JobStatus.PUBLISHED, today)));
+        assertDoesNotThrow(() -> org.junit.jupiter.api.Assertions.assertTrue(
+                JobDeadline.isRecruitmentAvailable(JobStatus.PUBLISHED, null)));
+        assertDoesNotThrow(() -> org.junit.jupiter.api.Assertions.assertFalse(
+                JobDeadline.isRecruitmentAvailable(JobStatus.PUBLISHED, today.minusDays(1))));
+        assertDoesNotThrow(() -> org.junit.jupiter.api.Assertions.assertFalse(
+                JobDeadline.isRecruitmentAvailable(JobStatus.CLOSED, today.plusDays(1))));
+        assertDoesNotThrow(() -> org.junit.jupiter.api.Assertions.assertFalse(
+                JobDeadline.isRecruitmentAvailable(JobStatus.SUSPENDED, today.plusDays(1))));
+        assertDoesNotThrow(() -> org.junit.jupiter.api.Assertions.assertFalse(
+                JobDeadline.isRecruitmentAvailable(JobStatus.DRAFT, today.plusDays(1))));
+    }
 }

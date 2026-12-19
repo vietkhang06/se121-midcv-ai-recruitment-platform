@@ -128,7 +128,7 @@ class CompanyVerificationAndOperationalStatusTest {
         testCompany.setVerificationStatus(CompanyVerification.VERIFIED);
         testCompany.setOperationalStatus(CompanyOperationalStatus.ACTIVE);
 
-        when(jobRepository.findById(testJob.getId())).thenReturn(Optional.of(testJob));
+        when(jobRepository.findByIdForUpdate(testJob.getId())).thenReturn(Optional.of(testJob));
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
         when(jobRepository.save(any(Job.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -162,7 +162,7 @@ class CompanyVerificationAndOperationalStatusTest {
         testCompany.setVerificationStatus(CompanyVerification.PENDING);
         testCompany.setOperationalStatus(CompanyOperationalStatus.ACTIVE);
 
-        when(jobRepository.findById(testJob.getId())).thenReturn(Optional.of(testJob));
+        when(jobRepository.findByIdForUpdate(testJob.getId())).thenReturn(Optional.of(testJob));
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
 
         assertThatThrownBy(() -> jobService.publishJob(recruiterUser, testJob.getId()))
@@ -178,7 +178,7 @@ class CompanyVerificationAndOperationalStatusTest {
         testCompany.setVerificationStatus(CompanyVerification.REJECTED);
         testCompany.setOperationalStatus(CompanyOperationalStatus.ACTIVE);
 
-        when(jobRepository.findById(testJob.getId())).thenReturn(Optional.of(testJob));
+        when(jobRepository.findByIdForUpdate(testJob.getId())).thenReturn(Optional.of(testJob));
         when(recruiterProfileRepository.findByUserId(recruiterUser.getId())).thenReturn(Optional.of(recruiterProfile));
 
         assertThatThrownBy(() -> jobService.publishJob(recruiterUser, testJob.getId()))
