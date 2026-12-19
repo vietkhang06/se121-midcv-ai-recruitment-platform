@@ -28,17 +28,17 @@ public class RecruiterEntitlements {
     int level = ((Number) c.get("trust_level")).intValue();
     Long count =
         db.queryForObject(
-            "SELECT count(*) FROM jobs WHERE company_id=? AND status='PUBLISHED' AND id<>?",
+            "SELECT count(*) FROM jobs WHERE company_id=? AND status='PUBLISHED' AND id<>?"
+                + " AND (application_deadline IS NULL OR application_deadline>=?)",
             Long.class,
             job.getCompany().getId(),
-            job.getId());
+            job.getId(),
+            com.platform.recruitment.job.JobDeadline.today());
     if (level < 3 && count != null && count >= 5)
       throw denied(
           "Cấp độ 2 được đăng tối đa 5 tin đang hoạt động. Đóng bớt tin hoặc đề nghị thẩm định cấp"
               + " độ 3.");
-    if (job.getApplicationDeadline() != null
-        && job.getApplicationDeadline()
-            .isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))))
+    if (!com.platform.recruitment.job.JobDeadline.isOpen(job.getApplicationDeadline()))
       throw denied("Hạn nộp hồ sơ đã qua.");
   }
 

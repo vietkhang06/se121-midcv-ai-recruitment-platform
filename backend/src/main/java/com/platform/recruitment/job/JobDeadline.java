@@ -15,8 +15,17 @@ public final class JobDeadline {
         return LocalDate.now(RECRUITMENT_ZONE);
     }
 
+    /** Null deadlines retain the existing legacy semantics: no deadline is open-ended. */
+    public static boolean isOpen(LocalDate deadline) {
+        return deadline == null || !deadline.isBefore(today());
+    }
+
+    public static boolean isRecruitmentAvailable(JobStatus status, LocalDate deadline) {
+        return status == JobStatus.PUBLISHED && isOpen(deadline);
+    }
+
     public static void requireOpen(LocalDate deadline) {
-        if (deadline != null && deadline.isBefore(today())) {
+        if (!isOpen(deadline)) {
             throw new CustomException(ErrorCode.VALIDATION_ERROR,
                     "The application deadline has passed (Asia/Ho_Chi_Minh).");
         }

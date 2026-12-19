@@ -172,8 +172,9 @@ public class ProductController {
         ? 100 + db.queryForObject("SELECT extra_cv_views FROM companies WHERE id=?",
             Integer.class, c.getId()) : 0);
     result.put("publishedJobs", db.queryForObject(
-        "SELECT count(*) FROM jobs WHERE company_id=? AND status='PUBLISHED'",
-        Long.class, c.getId()));
+        "SELECT count(*) FROM jobs WHERE company_id=? AND status='PUBLISHED'"
+            + " AND (application_deadline IS NULL OR application_deadline>=?)",
+        Long.class, c.getId(), com.platform.recruitment.job.JobDeadline.today()));
     result.put("cvViews", db.queryForObject(
         "SELECT count(*) FROM company_cv_views WHERE company_id=?", Long.class, c.getId()));
     boolean pro = featureAccess != null ? featureAccess.hasProFeatures(c) : c.hasActiveRecruiterPro();

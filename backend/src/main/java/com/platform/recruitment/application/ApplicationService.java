@@ -129,6 +129,9 @@ public class ApplicationService {
 
     @Transactional
     public ApplicationResponse submitApplication(User candidateUser, SubmitApplicationRequest request) {
+        if (candidateUser == null || candidateUser.getRole() != com.platform.recruitment.user.Role.CANDIDATE) {
+            throw new UnauthorizedAccessException("Chỉ tài khoản ứng viên mới được nộp hồ sơ.");
+        }
         if (suspensionGuard != null) {
             suspensionGuard.checkCandidateOperationAllowed(candidateUser);
         }
@@ -141,6 +144,11 @@ public class ApplicationService {
 
         if (suspensionGuard != null && job.getCompany() != null) {
             suspensionGuard.checkCompanyOperationAllowed(job.getCompany());
+        }
+        if (job.getCompany() != null && job.getCompany().getOperationalStatus()
+                != com.platform.recruitment.company.CompanyOperationalStatus.ACTIVE) {
+            throw new CustomException(ErrorCode.COMPANY_SUSPENDED,
+                    "Doanh nghiệp hiện không nhận hồ sơ cho tin tuyển dụng này.");
         }
 
         // Business Rule Enforcement: Candidate can ONLY apply to PUBLISHED jobs

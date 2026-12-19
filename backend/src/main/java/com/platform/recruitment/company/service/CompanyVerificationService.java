@@ -318,7 +318,11 @@ public class CompanyVerificationService {
                 .recruiterEmail(recruiterOpt.map(r -> r.getUser().getEmail()).orElse(null))
                 .recruiterName(recruiterOpt.map(RecruiterProfile::getFullName).orElse(null))
                 .recruiterPhone(recruiterOpt.map(RecruiterProfile::getPhone).orElse(null))
-                .activeJobsCount(jobRepository.findByCompanyId(company.getId()).stream().filter(j -> j.getStatus() == JobStatus.PUBLISHED).count())
+                .activeJobsCount(jobRepository.findByCompanyId(company.getId()).stream()
+                        .filter(j -> company.isOperational())
+                        .filter(j -> com.platform.recruitment.job.JobDeadline
+                                .isRecruitmentAvailable(j.getStatus(), j.getApplicationDeadline()))
+                        .count())
                 .build();
     }
 }
