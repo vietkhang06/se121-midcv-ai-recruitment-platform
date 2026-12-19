@@ -7,7 +7,6 @@ import com.platform.recruitment.company.RecruiterProfileRepository;
 import com.platform.recruitment.common.CustomException;
 import com.platform.recruitment.communication.InboxService;
 import com.platform.recruitment.embedding.VersionedEmbeddingLifecycle;
-import com.platform.recruitment.product.RecruiterEntitlements;
 import com.platform.recruitment.user.Role;
 import com.platform.recruitment.user.User;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -29,7 +28,7 @@ class JobServiceEntitlementAndPromotionUnitTest {
         RecruiterProfileRepository recruiters = mock(RecruiterProfileRepository.class);
         JobService service = new JobService(jobs, recruiters);
         InboxService inbox = mock(InboxService.class);
-        RecruiterEntitlements entitlements = mock(RecruiterEntitlements.class);
+        JobPublicationPolicy entitlements = mock(JobPublicationPolicy.class);
         VersionedEmbeddingLifecycle vectors = mock(VersionedEmbeddingLifecycle.class);
         PublishedJobHook demo = mock(PublishedJobHook.class);
         service.setInbox(inbox);
@@ -66,7 +65,7 @@ class JobServiceEntitlementAndPromotionUnitTest {
         RecruiterProfileRepository recruiters = mock(RecruiterProfileRepository.class);
         JobService service = new JobService(jobs, recruiters);
         InboxService inbox = mock(InboxService.class);
-        RecruiterEntitlements entitlements = mock(RecruiterEntitlements.class);
+        JobPublicationPolicy entitlements = mock(JobPublicationPolicy.class);
         VersionedEmbeddingLifecycle vectors = mock(VersionedEmbeddingLifecycle.class);
         PublishedJobHook demo = mock(PublishedJobHook.class);
         service.setInbox(inbox);
@@ -102,7 +101,7 @@ class JobServiceEntitlementAndPromotionUnitTest {
         JobRepository jobs = mock(JobRepository.class);
         RecruiterProfileRepository recruiters = mock(RecruiterProfileRepository.class);
         JobService service = new JobService(jobs, recruiters);
-        RecruiterEntitlements entitlements = mock(RecruiterEntitlements.class);
+        JobPublicationPolicy entitlements = mock(JobPublicationPolicy.class);
         service.setRecruiterEntitlements(entitlements);
         Company company = Company.builder().name("Acme").build();
         company.setId(UUID.randomUUID());

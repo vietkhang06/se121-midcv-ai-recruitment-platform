@@ -33,14 +33,14 @@ public class JobService {
 
     @Autowired(required = false)
     public void setRecruiterEntitlements(
-            com.platform.recruitment.product.RecruiterEntitlements recruiterEntitlements) {
+            JobPublicationPolicy recruiterEntitlements) {
         this.recruiterEntitlements = recruiterEntitlements;
     }
 
     @Autowired(required = false)
     private com.platform.recruitment.embedding.VersionedEmbeddingLifecycle vectorLifecycle;
 
-    private com.platform.recruitment.product.RecruiterEntitlements recruiterEntitlements;
+    private JobPublicationPolicy recruiterEntitlements;
 
     private final JobRepository jobRepository;
     private final RecruiterProfileRepository recruiterProfileRepository;
