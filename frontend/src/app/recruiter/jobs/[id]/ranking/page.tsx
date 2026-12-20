@@ -220,15 +220,15 @@ function RankingContent({ id }: { id: string }) {
               </Link>
               <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider font-sans">
                 <Award className="w-4 h-4" />
-                <span>Backend Sourced Candidate Ranking Engine</span>
+                <span>{locale === 'vi' ? 'Đối sánh theo vị trí' : 'Job matching'}</span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-editorial font-bold text-slate-900 dark:text-white tracking-tight">
                 {locale === 'vi' ? 'Bảng Xếp Hạng Ứng Viên Chuẩn AI' : 'AI-Standard Candidate Ranking'}
               </h1>
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {locale === 'vi' 
-                  ? `Match Report Evaluation • Vị trí: ${job.title} • Phân tích tương thích hồ sơ ứng viên so với chuẩn yêu cầu công việc` 
-                  : `Match Report Evaluation • Position: ${job.title} • Multi-signal candidate compatibility against job specifications`}
+                  ? `${job.title} • Thứ hạng chỉ so sánh các ứng viên trong tin này.`
+                  : `${job.title} • Ranks compare applicants for this job only.`}
               </p>
             </div>
 
@@ -322,10 +322,10 @@ function RankingContent({ id }: { id: string }) {
                         {topInspection?.matchFactors && topInspection.matchFactors.length > 0 ? (
                           topInspection.matchFactors.map((factor, idx) => (
                             <div key={idx} className={idx > 0 ? "pt-2 border-t border-slate-100 dark:border-[var(--border)]" : ""}>
-                              <div className="flex items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
+                              <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-900 dark:text-white">
                                 <span className="min-w-0 break-words" title={factor.factorName}>{factorDisplayName(factor.factorName, locale === 'vi')}</span>
                                 <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                  {formatMatchScore(factor.score, locale)}
+                                  {statusLabel(factor.status, locale)} ({factor.score === null ? '—' : new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 1 }).format(factor.score) + '%'})
                                 </span>
                               </div>
                               <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">

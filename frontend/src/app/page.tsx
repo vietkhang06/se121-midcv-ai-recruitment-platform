@@ -116,7 +116,7 @@ export default function HomePage() {
     }
     if (selectedIndustry) params.set('industry', selectedIndustry);
     const qs = params.toString();
-    router.push(qs ? `/jobs?${qs}` : '/jobs');
+    router.push(qs ? `/jobs?${qs}#job-results` : '/jobs#job-results');
   };
 
   const isRecruiter = isAuthenticated && user?.role === 'RECRUITER';
@@ -157,7 +157,7 @@ export default function HomePage() {
                 placeholder={isVi ? 'Vị trí tuyển dụng, kỹ năng, công ty...' : 'Job title, skill, company...'}
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
-                className="w-full min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-sm text-[var(--text-primary)] midcv-search-input focus:outline-none"
               />
             </label>
 
@@ -170,7 +170,7 @@ export default function HomePage() {
                 value={selectedLocation}
                 onChange={(e) => setSelectedLocation(e.target.value)}
                 placeholder={isVi ? 'Địa điểm (Hà Nội, TP.HCM...)' : 'Location (City, Remote...)'}
-                className="w-full min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-sm text-[var(--text-primary)] midcv-search-input focus:outline-none"
               />
               <datalist id="midcv-home-locations">
                 <option value="Hà Nội" />
@@ -258,7 +258,7 @@ export default function HomePage() {
                   const params = new URLSearchParams({ keyword: tag });
                   if (selectedLocation.trim()) params.set('location', selectedLocation.trim());
                   if (selectedIndustry) params.set('industry', selectedIndustry);
-                  router.push(`/jobs?${params}`);
+                  router.push(`/jobs?${params}#job-results`);
                 }}
                 className="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-hover)] dark:hover:text-blue-300 cursor-pointer"
               >
