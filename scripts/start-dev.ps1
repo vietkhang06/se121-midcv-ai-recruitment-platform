@@ -217,7 +217,11 @@ Write-Host "  -> JDK 21, Maven on JDK 21, AI Worker Python, Node.js, and environ
 
 $primaryCheckOk = $false
 
-if ($SkipLlmPreflight) {
+$localWorkerProbe = !$SkipLlmPreflight -and !$BackendOnly -and
+    $env:LLM_PRIMARY_BASE_URL -match '^http://(localhost|127[.]0[.]0[.]1):'
+if ($localWorkerProbe) {
+    Write-Host "  -> Checking local LLM via Worker readiness." -ForegroundColor Gray
+} elseif ($SkipLlmPreflight) {
     Write-Host "  -> Skipping external LLM preflight by request." -ForegroundColor Gray
 } else {
     Write-Host "  -> Checking PRIMARY LLM Configuration (OpenAI-Compatible)..." -ForegroundColor Gray
@@ -501,7 +505,7 @@ if (-not $databaseReady) {
         }
     }
 
-    if (-not $isLoopback -or $databasePort -ne $composeDatabasePort -or $databaseName -ne 'airecruit_db') {
+    if (-not $isLoopback -or $databasePort -ne $composeDatabasePort) {
         Write-Host "ERROR: Configured PostgreSQL endpoint refused connections. The local compose service is not configured for this endpoint; start the configured database and retry." -ForegroundColor Red
         exit 1
     }
@@ -521,7 +525,13 @@ if (-not $databaseReady) {
     }
 
     $composeFile = Join-Path $ProjectRoot 'docker-compose.yml'
-    $composeStart = Invoke-NativeCapture $dockerCommand.Source @('compose', '-f', $composeFile, 'up', '-d', 'postgres')
+    # A restored database lives on the existing volume. Never provision a blank
+    # default cluster or replace a container to satisfy a custom database URL.
+    if ($databaseName -ne 'airecruit_db') {
+        $composeStart = Invoke-NativeCapture $dockerCommand.Source @('compose', '-f', $composeFile, 'start', 'postgres')
+    } else {
+        $composeStart = Invoke-NativeCapture $dockerCommand.Source @('compose', '-f', $composeFile, 'up', '-d', '--no-recreate', 'postgres')
+    }
 
     if ($composeStart.ExitCode -ne 0) {
         Write-Host "ERROR: Docker Compose could not start the repository PostgreSQL service. No existing containers or volumes were removed." -ForegroundColor Red
@@ -545,6 +555,27 @@ if (-not $databaseReady) {
     exit 1
 }
 
+if ($isLoopback -and (Get-Command docker -ErrorAction SilentlyContinue)) {
+    $composeFile = Join-Path $ProjectRoot 'docker-compose.yml'
+    $mapping = Invoke-NativeCapture 'docker' @('compose', '-f', $composeFile, 'port', 'postgres', '5432')
+    if ($mapping.ExitCode -eq 0 -and $mapping.Output.Trim() -match ":${databasePort}$") {
+        if ($databaseName -notmatch '^[a-zA-Z0-9_-]+$') {
+            Write-Error "Invalid local Compose database name."
+            exit 1
+        }
+        $ready = $false
+        for ($attempt = 0; $attempt -lt 15; $attempt++) {
+            $probe = Invoke-NativeCapture 'docker' @('compose', '-f', $composeFile, 'exec', '-T', 'postgres', 'psql', '-X', '-w', '-U', 'postgres', '-d', $databaseName, '-Atc', '"SELECT current_database()"')
+            if ($probe.ExitCode -eq 0 -and $probe.Output.Trim() -eq $databaseName) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+        }
+        if (-not $ready) {
+            Write-Host "ERROR: PostgreSQL is listening but the configured database is unavailable. Check DATABASE_URL and the restored volume." -ForegroundColor Red
+            exit 1
+        }
+        Write-Host "  -> Verified PostgreSQL ${databaseHost}:${databasePort} -> postgres:5432/$databaseName" -ForegroundColor Green
+    }
+}
 Write-Host "  -> PostgreSQL endpoint is accepting connections." -ForegroundColor Green
 
 # ------------------------------------------------------------
@@ -623,10 +654,11 @@ if (-not $aiWorkerRunning) {
     $quotedAiWorkerDir = "'" + $AiWorkerDir.Replace("'", "''") + "'"
     $quotedAiPython = "'" + $AiPython.Replace("'", "''") + "'"
 
+    $workerApp = if ($localWorkerProbe) { 'app.dev:create_app --factory' } else { 'app.main:app' }
     $aiWorkerScript = @"
 Set-Location -LiteralPath $quotedAiWorkerDir
 [System.Console]::Title = 'AI Recruitment - AI Worker'
-& $quotedAiPython -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+& $quotedAiPython -m uvicorn $workerApp --host 127.0.0.1 --port 8000 --reload
 "@
 
     # EncodedCommand avoids Windows command-line quoting issues with paths containing spaces.
@@ -645,7 +677,7 @@ Set-Location -LiteralPath $quotedAiWorkerDir
     $elapsed = 0
     $aiReady = $false
 
-    while ($elapsed -lt 30) {
+    while ($elapsed -lt 90) {
         $status = Test-HttpUrl $aiWorkerUrl
 
         if ($status -eq "READY") {
@@ -675,6 +707,7 @@ Set-Location -LiteralPath $quotedAiWorkerDir
 try {
     $aiWorkerHealth = Invoke-RestMethod -Uri $aiWorkerUrl -TimeoutSec 5
     $aiWorkerStatus = [string]$aiWorkerHealth.status
+    if ($localWorkerProbe) { $primaryCheckOk = $aiWorkerHealth.llm.primary.reachable -eq $true }
 } catch {
     Write-Host "ERROR: AI Worker health endpoint stopped responding after startup." -ForegroundColor Red
     exit 1
@@ -687,6 +720,18 @@ if ($aiWorkerStatus -eq 'UP') {
 }
 
 # ------------------------------------------------------------
+if ($env:EMBEDDING_BASE_URL -match '^http://(localhost|127[.]0[.]0[.]1):11434/v1/?$') {
+    Write-Host "  -> Warming local embeddings and verifying the Worker adapter..."
+    Push-Location -LiteralPath $AiWorkerDir
+    try {
+        & $AiPython -m app.warm_local_embedding
+        if ($LASTEXITCODE -ne 0) {
+            $aiWorkerStatus = 'DEGRADED'
+            Write-Warning 'Local embeddings are unavailable. Matching may be delayed.'
+        }
+    } finally { Pop-Location }
+}
+
 # STEP 5: Next.js Frontend Web App (Port 3000)
 # ------------------------------------------------------------
 
