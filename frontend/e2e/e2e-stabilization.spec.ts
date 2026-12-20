@@ -148,14 +148,30 @@ test.describe('HR', () => {
     await expect(page.locator('body')).toContainText('Chưa liên kết');
   });
 
-  test('16: GitHub công khai khớp dữ liệu inspection', async ({page}) => {
+  test('16: GitHub hiển thị theo quyền gói và dữ liệu inspection', async ({page}) => {
     const id = env.MIDCV_E2E_GITHUB_APP;
     if (!id) throw Error('Supply MIDCV_E2E_GITHUB_APP');
     const result = page.waitForResponse(r => r.url().includes('/applications/' + id + '/inspection') && r.request().method() === 'GET');
     await page.goto('/recruiter/applications/' + id);
     const response = await result;
     expect(response.status()).toBe(200);
-    const gh = (await response.json()).data.githubAssessment;
+    const inspection = (await response.json()).data;
+    const access = env.MIDCV_E2E_GITHUB_PLAN || 'PRO';
+    expect(['STANDARD', 'PRO']).toContain(access);
+    if (access === 'STANDARD') {
+      expect(inspection).toMatchObject({
+        detailAccess: false, githubAssessment: null, evidences: null,
+        githubScore: null, overallScore: null, matchFactors: null,
+      });
+      expect(inspection.matchClassification).toMatch(/^(PHU_HOP|CAN_NHAC|KHONG_PHU_HOP)$/);
+      await expect(page.getByText('Gói Standard hiển thị phân loại đối sánh.', {exact:true})).toBeVisible();
+      await expect(page.getByTestId('github-assessment')).toHaveCount(0);
+      await expect(page.getByTestId('github-relevant-repos')).toHaveCount(0);
+      return;
+    }
+    expect(inspection.detailAccess, 'Pro QA account must have inspection access').toBe(true);
+    const gh = inspection.githubAssessment;
+    expect(gh).toBeTruthy();
     expect(gh.connected).toBe(true);
     expect(gh.status).toBe('PUBLIC_ONLY');
     await expect(page.getByTestId('candidate-identifier')).toHaveAttribute('href','https://github.com/' + gh.username);

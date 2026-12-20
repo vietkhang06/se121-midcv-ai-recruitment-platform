@@ -3,9 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 const api = 'http://localhost:8080/api/v1';
 const hrEmail = process.env.MIDCV_E2E_HR_A_EMAIL;
 const hrPassword = process.env.MIDCV_E2E_HR_A_PASSWORD;
-const candidateEmail = process.env.MIDCV_E2E_CANDIDATE_EMAIL;
-const candidatePassword = process.env.MIDCV_E2E_CANDIDATE_PASSWORD;
-const applicationId = process.env.MIDCV_E2E_HR_A_APPLICATION_ID;
+const candidateEmail = process.env.MIDCV_E2E_DECISION_EMAIL || process.env.MIDCV_E2E_CANDIDATE_EMAIL;
+const candidatePassword = process.env.MIDCV_E2E_DECISION_PASSWORD || process.env.MIDCV_E2E_CANDIDATE_PASSWORD;
+// Decision tests consume a SUBMITTED application. Keep ranking and snapshot fixtures independent.
+const applicationId = process.env.MIDCV_E2E_DECISION_APPLICATION_ID || process.env.MIDCV_E2E_HR_A_APPLICATION_ID;
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/login');
