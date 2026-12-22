@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { Job } from '@/types';
@@ -62,6 +64,7 @@ export default function HRJobDetailPage({ params }: { params: Promise<{ id: stri
     setActionError(null);
     try {
       const updated = await (pendingAction === 'publish' ? publishJob(job.id) : closeJob(job.id));
+      notifySuccess(isVi ? 'Đã cập nhật tin tuyển dụng.' : 'Job updated.');
       if (updated) setJob(updated);
       setPendingAction(null);
     } catch (error) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, QrCode } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -154,8 +156,10 @@ function PlanWorkspaceContent() {
           <p className="text-sm">MoMo Test xử lý giao dịch thử. Bạn có thể kích hoạt gói sau khi MidCV xác minh thanh toán.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primary} disabled={busy || !canPurchase} onClick={() => void run(async () => {
+              if (!await requestConfirmation({ title: 'Tạo đơn thanh toán gói Pro?', description: selectedPlan.name + ' · ' + formatVnd(selectedPlan.amountVnd), variant: 'warning' })) return;
               requestId.current ??= crypto.randomUUID();
               const order = await createOrder(requestId.current, selectedPlan.code);
+              notifySuccess('Đã tạo đơn thanh toán. Chưa xác nhận đã thanh toán.');
               requestId.current = null;
               setDetail(order);
               setHideOrder(false);
@@ -215,7 +219,9 @@ function PlanWorkspaceContent() {
           {isOwner && displayed.state === "PAID" && <>
             <p role="status">MidCV đã xác minh giao dịch. Chọn «Kích hoạt gói» để bắt đầu hoặc gia hạn quyền lợi Pro.</p>
             <button className={primary} disabled={busy} onClick={() => void run(async () => {
+              if (!await requestConfirmation('Kích hoạt gói đã thanh toán?')) return;
               setDetail(await confirmPlan(displayed.id));
+              notifySuccess('Đã gửi xác nhận kích hoạt gói.');
               await load();
             }, "Chưa cập nhật được trạng thái gói. Hãy làm mới để kiểm tra.")}>Kích hoạt gói</button>
           </>}

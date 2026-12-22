@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, clearAuthSession } from '@/lib/api';
 import { useLanguage } from '@/context/LanguageContext';
@@ -51,12 +53,14 @@ export function SessionList() {
   }, [load]);
 
   async function revoke(session: Session) {
+    if (!await requestConfirmation({ title: vi ? 'Thu hồi phiên đăng nhập này?' : 'Revoke this session?', variant: 'warning' })) return;
     let activeRequestId = ++requestIdRef.current;
     setBusy(true);
     setError('');
 
     try {
       await apiRequest('/api/v1/auth/sessions/' + session.id, { method: 'DELETE' });
+      notifySuccess(vi ? 'Đã thu hồi phiên.' : 'Session revoked.');
       if (session.current) {
         clearAuthSession();
         window.location.replace('/login');

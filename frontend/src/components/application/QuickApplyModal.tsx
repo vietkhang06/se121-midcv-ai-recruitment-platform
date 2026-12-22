@@ -1,8 +1,11 @@
 'use client';
 
+import { AnimatedStatusIcon } from '@/components/common/AnimatedStatusIcon';
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { applyPath, cvLibraryPath, takeCvChoice } from '@/lib/navigationIntent';
 import { isJobExpired } from '@/lib/jobDeadline';
-import { statusLabel } from '@/lib/statusLabels';
+import { formatMatchScore, matchPresentation } from '@/lib/matchPresentation';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
@@ -13,9 +16,10 @@ import { fetchCandidateCVs, fetchCandidateApplications, getAuthUser, ApiError, i
 import {
   X,
   ShieldAlert,
-  CheckCircle2,
   AlertCircle,
-  ArrowRight
+  ArrowRight,
+  Sparkles,
+  Loader2
 } from 'lucide-react';
 
 interface QuickApplyModalProps {
@@ -47,7 +51,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   const { t, locale } = useLanguage();
   const isVi = locale === 'vi';
 
-  // Step 1: Select CV, Step 2: Review Match Grid (Figma 07), Step 3: Confirm & Send
+  // Select a confirmed CV, optionally preview fit, then submit.
   const [candidateCVs, setCandidateCVs] = useState<CV[] | null>(null);
   const [selectedCvId, setSelectedCvId] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -166,6 +170,12 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   );
 
   const selectedCv = candidateCVs?.find(c => c.id === selectedCvId);
+  const isAccepting = job.status === 'PUBLISHED' && !isJobExpired(job.applicationDeadline);
+  const previewPresentation = preview ? matchPresentation({
+    matchScore: preview.coreScore ?? preview.overallScore,
+    matchStatus: preview.status,
+  }) : null;
+  const previewScore = previewPresentation?.score ?? null;
 
   const retryLoadCandidateCvs = () => {
     setCandidateCVs(null);
@@ -175,7 +185,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   };
 
   const handlePreview = async () => {
-    if (!job.aiScreeningAvailable || !selectedCv || !sessionCurrent() || submittingRef.current || revisionConflict || isPreviewing) return;
+    if (!job.aiScreeningAvailable || !isAccepting || !selectedCv || !sessionCurrent() || submittingRef.current || outcomeUnknown || revisionConflict || isPreviewing) return;
     const requestId = ++previewRequestRef.current;
     setIsPreviewing(true);
     setPreview(null);
@@ -188,7 +198,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
         if (isApplicationRevisionConflict(err)) {
           setRevisionConflict(true);
           setPreviewError(isVi ? 'CV hoặc JD đã thay đổi. Hãy tải lại và xác nhận lựa chọn.' : 'CV or job changed. Reload and confirm your selection.');
-        } else setPreviewError(err instanceof Error ? err.message : 'Không thể xem đối sánh lúc này.');
+        } else setPreviewError(isVi ? 'Chưa thể xem độ phù hợp lúc này. Bạn vẫn có thể nộp hồ sơ nếu đủ điều kiện.' : 'Fit preview is temporarily unavailable. You can still apply if eligible.');
       }
     } finally {
       if (sessionCurrent() && requestId === previewRequestRef.current) setIsPreviewing(false);
@@ -237,12 +247,21 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
   };
 
   const handleConfirmApplication = async () => {
-    if (submittingRef.current || !sessionCurrent() || submission || outcomeUnknown || revisionConflict || isPreviewing) return;
+    if (submittingRef.current || !sessionCurrent() || submission || outcomeUnknown || revisionConflict) return;
     if (job.status !== 'PUBLISHED' || isJobExpired(job.applicationDeadline)) {
       setSubmitError(isVi ? 'Tin tuyển dụng không còn nhận hồ sơ.' : 'This job is no longer accepting applications.');
       return;
     }
     if (!selectedCv) return;
+    if (!await requestConfirmation({
+      title: isVi ? 'Xác nhận gửi CV?' : 'Submit this CV?',
+      description: isVi ? 'CV đã chọn sẽ được lưu cùng đơn ứng tuyển. Bạn vẫn có thể ứng tuyển dù chưa xem độ phù hợp.' : 'The selected CV will be saved with this application. A match preview is optional.',
+      variant: 'info', confirmLabel: isVi ? 'Gửi CV' : 'Submit CV',
+    })) return;
+    if (submittingRef.current || !sessionCurrent() || submission || outcomeUnknown || revisionConflict) return;
+    // An optional preview must not delay submission or update the submitting session.
+    previewRequestRef.current += 1;
+    setIsPreviewing(false);
     submittingRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
@@ -259,6 +278,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
         appliedDate: '',
       });
       if (!sessionCurrent()) return;
+      notifySuccess(isVi ? 'Đã gửi CV ứng tuyển thành công!' : 'Application submitted successfully!');
       setSubmission({ kind: 'created', application: newApp });
       onApplySubmitted?.(newApp);
       onSuccess?.();
@@ -322,7 +342,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
 
           {submission ? (
             <div className="text-center py-8 space-y-3">
-              {submission.kind === 'created' && <CheckCircle2 className="w-12 h-12 text-[var(--success)] mx-auto" />}
+              {submission.kind === 'created' && <AnimatedStatusIcon kind="success" />}
               <h3 role="status" className="text-xl font-editorial font-bold text-[var(--heading)] dark:text-[var(--retro-cream)]">
                 {submission.kind === 'created'
                   ? t('quickApply.successTitle', 'Nộp Hồ Sơ Thành Công!')
@@ -393,24 +413,46 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
                 {candidateCVs?.length === 0 && !cvLoadError && <Link href={cvLibraryPath(`/jobs/${job.id}`)} onClick={closeModal} className="mt-2 inline-flex text-xs font-semibold text-blue-700 underline dark:text-blue-300">{isVi ? 'Tải lên, tạo hoặc xác nhận CV' : 'Upload, create or confirm a CV'}</Link>}
               </div>
 
-              {job.aiScreeningAvailable === true && <div className="rounded-xl border border-slate-200 dark:border-[var(--border)] p-4 space-y-3 text-xs">
-                <p>{isVi ? 'Doanh nghiệp sử dụng đối sánh AI để hỗ trợ xem xét hồ sơ. Bạn có thể xem độ phù hợp trước khi nộp hoặc nộp ngay.' : 'The employer uses AI matching to support application review. You can optionally preview your fit or apply now.'}</p>
-                {selectedCv && (
+              {job.aiScreeningAvailable === true && <section aria-label={isVi ? 'Mức độ phù hợp với công việc' : 'Job fit preview'} className="rounded-xl border border-slate-200 dark:border-[var(--border)] bg-slate-50/60 dark:bg-[var(--surface)] p-4 sm:p-5 space-y-3 text-sm">
+                <div className="flex items-center gap-2 font-semibold text-[var(--heading)] dark:text-[var(--retro-cream)]">
+                  <Sparkles aria-hidden="true" className="h-5 w-5 shrink-0 text-blue-700 dark:text-blue-300" />
+                  <h3>{isVi ? 'Mức độ phù hợp với công việc' : 'Your fit for this job'}</h3>
+                </div>
+                {!preview && <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{isVi ? 'Bạn có thể xem trước mức độ phù hợp của CV hoặc nộp hồ sơ ngay.' : 'Preview your CV fit or apply right away.'}</p>}
+                {selectedCv && isAccepting && (
                   <button type="button" disabled={isPreviewing || isSubmitting || outcomeUnknown || revisionConflict} onClick={handlePreview}
-                    className="rounded-lg border border-blue-300 px-3 py-2 font-semibold text-blue-700 disabled:opacity-50">
-                    {isPreviewing ? (isVi ? 'Đang đối sánh...' : 'Matching...') : (isVi ? 'Xem độ phù hợp với JD' : 'View my fit for this job')}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-transparent px-3.5 py-2.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">
+                    {isPreviewing && <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />}
+                    {isPreviewing ? (isVi ? 'Đang phân tích CV…' : 'Analyzing CV…') : (isVi ? 'Xem độ phù hợp với JD' : 'View my fit for this job')}
                   </button>
                 )}
-                {previewError && <p role="alert" className="text-rose-700">{previewError}</p>}
-                {preview && <div role="status" className="space-y-1 text-slate-700 dark:text-slate-200">
-                  <p>{isVi ? 'Điểm Core tạm tính (không gồm GitHub): ' : 'Provisional Core score (excludes GitHub): '}
-                    <strong>{(preview.coreScore ?? preview.overallScore) != null && preview.status !== 'INSUFFICIENT_DATA' ? `${Number(preview.coreScore ?? preview.overallScore).toFixed(1)}%` : 'N/A'}</strong></p>
-                  <p>{isVi ? 'Trạng thái: ' : 'Status: '}{statusLabel(preview.status, locale)}</p>
-                  <p>{isVi ? 'Phương pháp: ' : 'Method: '}{preview.semanticMethod || 'N/A'}</p>
-                  {preview.scoringPolicyVersion != null && <p>{isVi ? 'Phiên bản chính sách: ' : 'Policy version: '}{preview.scoringPolicyVersion}</p>}
-                  <p>{isVi ? 'Không tạo đơn và không chấm GitHub. Điểm tổng chính thức có thể khác do vector, GitHub và chính sách chấm điểm.' : 'No application or GitHub assessment is created. The final overall score may differ because of vectors, GitHub and scoring policy.'}</p>
+                {isPreviewing && <p role="status" className="text-xs text-[var(--text-secondary)]">{isVi ? 'Bạn vẫn có thể nộp hồ sơ trong lúc chờ.' : 'You can still apply while waiting.'}</p>}
+                {previewError && <p role="alert" className="text-xs leading-relaxed text-[var(--text-secondary)]">{previewError}</p>}
+                {preview && <div role="status" className="space-y-3">
+                  {previewScore !== null ? <div className="flex flex-wrap items-center gap-4 rounded-xl bg-white dark:bg-slate-900/30 p-3 sm:p-4">
+                    <div className="relative mx-auto h-24 w-24 shrink-0 sm:mx-0" aria-hidden="true">
+                      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" fill="none">
+                        <circle cx="50" cy="50" r="43" stroke="currentColor" strokeWidth="7" className="text-slate-200 dark:text-slate-700" />
+                        <circle cx="50" cy="50" r="43" stroke="currentColor" strokeWidth="7" pathLength="100" strokeDasharray={`${previewScore} 100`} strokeLinecap={previewScore === 0 ? 'butt' : 'round'} className="text-blue-600 dark:text-blue-400" />
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-lg font-bold tabular-nums text-[var(--heading)] dark:text-[var(--retro-cream)]">{formatMatchScore(previewScore, isVi ? 'vi' : 'en')}</span>
+                        <span className="text-[10px] text-[var(--text-secondary)]">{isVi ? 'Tham khảo' : 'Estimate'}</span>
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1 basis-40 space-y-1">
+                      <p className="font-semibold"><span className="sr-only">{formatMatchScore(previewScore, isVi ? 'vi' : 'en')} — </span>{isVi ? 'Điểm phù hợp dự kiến' : 'Estimated fit score'}</p>
+                      <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{isVi ? 'Điểm số chỉ phản ánh thông tin hiện có trong CV. Nhà tuyển dụng sẽ xem xét hồ sơ của bạn toàn diện hơn.' : 'This score reflects the information currently in your CV. Recruiters can consider your application more broadly.'}</p>
+                      {previewPresentation?.phase === 'PROVISIONAL' && <p className="text-xs text-[var(--text-secondary)]">{isVi ? 'Kết quả sơ bộ, có thể thay đổi khi phân tích đầy đủ.' : 'Preliminary result; it may change after full analysis.'}</p>}
+                    </div>
+                  </div> : <p className="rounded-lg bg-white dark:bg-slate-900/30 p-3 text-xs leading-relaxed text-[var(--text-secondary)]">{isVi ? 'Chưa có đủ dữ liệu để hiển thị điểm phù hợp. Bạn vẫn có thể ứng tuyển nếu đủ điều kiện.' : 'A fit score is not available yet. You can still apply if eligible.'}</p>}
+                  <div className="flex items-start gap-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <Sparkles aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
+                    <p>{isVi ? 'Nếu có kinh nghiệm liên quan, bạn có thể làm nổi bật chúng trong CV.' : 'If you have relevant experience, consider highlighting it in your CV.'}</p>
+                  </div>
+                  <p className="border-t border-slate-200 dark:border-[var(--border)] pt-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">{isVi ? 'Chưa bao gồm GitHub. Điểm chỉ để tham khảo, không phải xác suất trúng tuyển và không quyết định việc nộp hồ sơ.' : 'Excludes GitHub. This estimate is not a hiring probability and does not determine whether you can apply.'}</p>
                 </div>}
-              </div>}
+              </section>}
               {submitError && (
                 <div role="alert" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
@@ -436,7 +478,7 @@ const QuickApplySession: React.FC<QuickApplyModalProps> = ({
 
                 <button
                   type="button"
-                  disabled={isSubmitting || isPreviewing || revisionConflict || outcomeUnknown || !candidateCVs?.length || !selectedCv || job.status !== 'PUBLISHED' || isJobExpired(job.applicationDeadline)}
+                  disabled={isSubmitting || revisionConflict || outcomeUnknown || !candidateCVs?.length || !selectedCv || !isAccepting}
                   onClick={handleConfirmApplication}
                   className="px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary)] transition shadow-xs flex items-center gap-1.5 active:scale-[0.99] cursor-pointer"
                 >

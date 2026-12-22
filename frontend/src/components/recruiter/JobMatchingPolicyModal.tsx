@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState, useEffect } from 'react';
 import { JobMatchingPolicy } from '@/types';
 import { getJobMatchingPolicy, updateJobMatchingPolicy, recalculateJobMatching } from '@/lib/api';
@@ -125,6 +127,7 @@ export const JobMatchingPolicyModal: React.FC<JobMatchingPolicyModalProps> = ({
         isGithubActive,
       });
 
+      notifySuccess('Đã lưu cấu hình trọng số đối sánh.');
       setSuccessMsg('Đã lưu cấu hình trọng số đối sánh thành công!');
       setShowConfirmSave(false);
       onPolicyUpdated?.();

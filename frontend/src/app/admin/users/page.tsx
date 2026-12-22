@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -143,6 +145,7 @@ export default function AdminUsersPage() {
         reason: moderationReason.trim() || undefined
       });
 
+      notifySuccess('Đã cập nhật trạng thái tài khoản.');
       setFeedback({
         type: 'success',
         text: `Đã ${

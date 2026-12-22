@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { APPLICATION_STATUS_LABELS, APPLICATION_STATUSES, IncompleteApplicationsError, loadApplicationsForJobs } from '@/lib/applicationWorkflow';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -48,12 +50,14 @@ export default function RecruiterPipelinePage() {
   }, [loadData]);
 
   const handleAdvanceStatus = async (application: Application, nextStatus: ApplicationStatus) => {
+    if (!await requestConfirmation({ title: 'Xác nhận chuyển trạng thái ứng viên?', variant: 'warning' })) return;
     const appId = application.id;
     setDecisionError(null);
     setOpenActionsId(null);
     setUpdatingId(appId);
     try {
       const updated = await updateApplicationStatus(appId, nextStatus, undefined, application.status);
+      notifySuccess('Đã cập nhật trạng thái ứng viên.');
       setAllApplications(prev => prev.map(a => a.id === appId ? { ...a, status: updated.status } : a));
     } catch (err: unknown) {
       setDecisionError({ id: appId, conflict: err instanceof ApiError && err.status === 409 });

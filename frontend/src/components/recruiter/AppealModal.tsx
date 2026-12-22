@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState } from 'react';
 import { X, Send, AlertCircle, CheckCircle, ShieldAlert } from 'lucide-react';
 import { submitSuspensionAppeal } from '@/lib/api';
@@ -26,6 +28,7 @@ export const AppealModal: React.FC<AppealModalProps> = ({ isOpen, onClose, onSuc
       return;
     }
 
+    if (isSubmitting || !await requestConfirmation('Gửi khiếu nại đình chỉ?')) return;
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -34,6 +37,7 @@ export const AppealModal: React.FC<AppealModalProps> = ({ isOpen, onClose, onSuc
         subject: subject.trim(),
         content: content.trim(),
       });
+      notifySuccess('Đã gửi khiếu nại.');
       setIsSuccess(true);
       setTimeout(() => {
         setIsSuccess(false);

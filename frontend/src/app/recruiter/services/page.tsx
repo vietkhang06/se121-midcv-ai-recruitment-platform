@@ -1,4 +1,6 @@
 "use client";
+
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PlanWorkspace } from "@/components/billing/PlanWorkspace";
@@ -64,7 +66,7 @@ export default function ServicesPage() {
       return;
     }
     if (
-      !window.confirm(
+      !await requestConfirmation(
         "Xác nhận dùng credit để mua gói dịch vụ cho tin đã chọn?",
       )
     )
@@ -82,6 +84,7 @@ export default function ServicesPage() {
         packageCode: code,
         jobId: job,
       });
+      notifySuccess('Đã kích hoạt gói dịch vụ.');
       delete pending.current[key];
       setNotice(
         "Đã kích hoạt gói: tin được ưu tiên và lượt mở CV đã được cộng.",

@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { ApiError, apiRequest, clearAuthSession } from '@/lib/api';
@@ -12,12 +14,13 @@ export function PasswordResetForm({ token }: { token?: string }) {
   async function submit(event: FormEvent) {
     event.preventDefault(); setError(''); setMessage('');
     if (token !== undefined && (!token || password !== confirm)) { setError(vi ? 'Liên kết không hợp lệ hoặc mật khẩu xác nhận không khớp.' : 'Invalid link or passwords do not match.'); return; }
+    if (busy || (token !== undefined && !await requestConfirmation(vi ? 'Đặt lại mật khẩu?' : 'Reset password?'))) return;
     setBusy(true);
     try {
       await apiRequest(token === undefined ? '/api/v1/auth/forgot-password' : '/api/v1/auth/reset-password', {
         method:'POST', body:JSON.stringify(token === undefined ? {email} : {token,password})
       });
-      if (token !== undefined) { clearAuthSession(); setPassword(''); setConfirm(''); }
+      if (token !== undefined) { clearAuthSession(); setPassword(''); setConfirm(''); notifySuccess(vi ? 'Đã cập nhật mật khẩu.' : 'Password updated.'); }
       setMessage(token === undefined ? (vi ? 'Nếu email hợp lệ và đang hoạt động, liên kết sẽ được gửi đến hộp thư. Kiểm tra cả mục thư rác.' : 'If the email is eligible, a reset link will be sent. Check your spam folder.') : (vi ? 'Đã cập nhật mật khẩu. Hãy đăng nhập lại.' : 'Password updated. Sign in again.'));
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 400 && token !== undefined

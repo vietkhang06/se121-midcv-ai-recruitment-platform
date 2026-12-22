@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, confirmChange, notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { AnimatedModalShell } from '@/components/motion';
@@ -20,10 +22,10 @@ export const CVCardMetadataModal: React.FC<CVCardMetadataModalProps> = ({ cv, on
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const close = () => {
+  const close = async () => {
     if (isSaving) return;
     if (title.trim() !== (cv?.title ?? '').trim()
-      && !window.confirm(isVi ? 'Bạn có thay đổi chưa lưu. Đóng mà không lưu?' : 'You have unsaved changes. Close without saving?')) return;
+      && !await requestConfirmation(isVi ? 'Bạn có thay đổi chưa lưu. Đóng mà không lưu?' : 'You have unsaved changes. Close without saving?')) return;
     onClose();
   };
 
@@ -40,10 +42,12 @@ export const CVCardMetadataModal: React.FC<CVCardMetadataModalProps> = ({ cv, on
       return;
     }
 
+    if (!await confirmChange(isVi ? 'Lưu thay đổi tên CV?' : 'Save CV name changes?')) return;
     setIsSaving(true);
     setError(null);
     try {
       const updatedCv = await updateCVMetadata(cv.id, { title: normalizedTitle });
+      notifySuccess(isVi ? 'Đã cập nhật tên CV.' : 'CV name updated.');
       onSaved(updatedCv);
     } catch (saveError: unknown) {
       setError(saveError instanceof Error

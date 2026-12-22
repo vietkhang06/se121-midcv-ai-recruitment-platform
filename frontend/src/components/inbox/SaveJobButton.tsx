@@ -1,4 +1,6 @@
 "use client";
+
+import { notifySuccess } from '@/lib/globalFeedback';
 import { useEffect, useState } from "react";
 import { Bookmark } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -35,6 +37,7 @@ export function SaveJobButton({ jobId, compact = false }: { jobId: string; compa
     setBusy(true);
     try {
       await inbox(`/jobs/${jobId}/saved`, "PUT", { saved: !saved });
+      notifySuccess(saved ? (vi ? 'Đã bỏ lưu việc làm.' : 'Job removed from saved list.') : (vi ? 'Đã lưu việc làm.' : 'Job saved.'));
       setSaved(!saved);
       setError("");
     } catch (e) {

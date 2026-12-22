@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState, useEffect, useRef, useMemo, useId } from 'react';
 import {
   Search,
@@ -153,6 +155,7 @@ export const SkillCatalogPicker: React.FC<SkillCatalogPickerProps> = ({
     try {
       if (isFav) {
         await removeFavoriteSkill(skill.id);
+        notifySuccess(isVi ? 'Đã bỏ kỹ năng yêu thích.' : 'Favorite skill removed.');
         setFavoriteSkillIds((prev) => prev.filter((id) => id !== skill.id));
         setFavoriteSkillsList((prev) => prev.filter((f) => f.id !== skill.id));
       } else {
@@ -162,6 +165,7 @@ export const SkillCatalogPicker: React.FC<SkillCatalogPickerProps> = ({
           return;
         }
         await addFavoriteSkill(skill.id);
+        notifySuccess(isVi ? 'Đã lưu kỹ năng yêu thích.' : 'Favorite skill saved.');
         setFavoriteSkillIds((prev) => [...prev, skill.id]);
         setFavoriteSkillsList((prev) => [...prev, { id: skill.id, name: skill.canonicalName, category: skill.category }]);
       }

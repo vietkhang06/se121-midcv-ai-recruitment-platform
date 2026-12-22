@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import { displayJobStatus, isJobExpired } from '@/lib/jobDeadline';
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -52,6 +54,7 @@ export default function RecruiterJobsListPage() {
     setDeleteError(null);
     try {
       await deleteDraftJob(confirmDeleteJobId);
+      notifySuccess('Đã xóa tin nháp.');
       setConfirmDeleteJobId(null);
       await loadJobs();
     } catch (error) {
@@ -149,6 +152,7 @@ export default function RecruiterJobsListPage() {
     setActionInProgressId(jobId);
     try {
       const updatedJob = await publishJob(jobId);
+      notifySuccess('Đã cập nhật tin tuyển dụng.');
       if (updatedJob) {
         setJobs((currentJobs) =>
           currentJobs.map((job) => (job.id === jobId ? updatedJob : job)),
@@ -170,6 +174,7 @@ export default function RecruiterJobsListPage() {
     setActionInProgressId(jobId);
     try {
       const updatedJob = await closeJob(jobId);
+      notifySuccess('Đã đóng tin tuyển dụng.');
       if (updatedJob) {
         setJobs((currentJobs) =>
           currentJobs.map((job) => (job.id === jobId ? updatedJob : job)),

@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess, notifyError } from '@/lib/globalFeedback';
+
 import React, { Suspense, useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -90,13 +92,14 @@ function CVLibraryContent() {
   }, [loadCVs]);
 
   const handleDelete = async (targetCv: CV) => {
-    if (confirm(`Bạn có chắc muốn xóa CV “${targetCv.title}” không?`)) {
+    if (await requestConfirmation({ title: `Xóa CV “${targetCv.title}”?`, description: "Các đơn đã nộp sử dụng bản lưu riêng.", variant: "danger", confirmLabel: "Xóa CV" })) {
       try {
         await deleteCandidateCV(targetCv.id);
+      notifySuccess('Đã xóa CV.');
         clearCVPreviewCache();
         loadCVs();
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Không thể xóa CV.');
+        notifyError(err instanceof Error ? err.message : 'Không thể xóa CV.');
       }
     }
   };

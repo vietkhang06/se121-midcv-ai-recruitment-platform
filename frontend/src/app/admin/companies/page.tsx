@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import { useLanguage } from '@/context/LanguageContext';
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -144,6 +146,7 @@ export default function AdminCompaniesPage() {
         notes: actionNotes.trim() || undefined
       });
 
+      notifySuccess(vi ? 'Đã cập nhật trạng thái doanh nghiệp.' : 'Company status updated.');
       setFeedback({
         type: 'success',
         text: `${actionLabels[actionType][vi ? 0 : 1]} · ${selectedCompany.name}`

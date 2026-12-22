@@ -1,4 +1,6 @@
 "use client";
+
+import { requestConfirmation, confirmChange, notifySuccess } from '@/lib/globalFeedback';
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { statusLabel } from '@/lib/statusLabels';
 import { displayJobStatus } from '@/lib/jobDeadline';
@@ -155,6 +157,7 @@ function AccountSection({
     setNotice("");
     try {
       await action();
+      notifySuccess(vi ? 'Thao tác thành công.' : 'Action completed.');
       setNotice(vi ? "Đã lưu." : "Saved.");
     } catch (e) {
       setError(failure(e));
@@ -220,8 +223,9 @@ function AccountSection({
       {loaded && tab === "preferences" && (
         <form
           className="inbox-stack"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
+            if (!await confirmChange(vi ? 'Lưu tùy chọn tài khoản?' : 'Save account preferences?')) return;
             void run(async () => {
               await inbox("/preferences", "PUT", prefs);
             });
@@ -364,9 +368,9 @@ function AccountSection({
                 </button>
                 <button
                   disabled={busy}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
+                      await requestConfirmation(
                         vi
                           ? "Xóa cover letter này?"
                           : "Delete this cover letter?",
@@ -387,8 +391,9 @@ function AccountSection({
           </div>
           <form
             className="inbox-stack"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
+              if (!await confirmChange(vi ? 'Lưu thư ứng tuyển?' : 'Save cover letter?')) return;
               void run(async () => {
                 const l = await inbox<Letter>(
                   editor.id ? "/letters/" + editor.id : "/letters",
@@ -483,7 +488,7 @@ function AccountSection({
           </Link>
           <form
             className="inbox-stack"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (password.next !== password.confirm) {
                 setError(
@@ -493,6 +498,7 @@ function AccountSection({
                 );
                 return;
               }
+              if (!await requestConfirmation(vi ? 'Đổi mật khẩu và đăng xuất?' : 'Change password and sign out?')) return;
               void run(async () => {
                 await inbox("/password", "PUT", {
                   currentPassword: password.current,

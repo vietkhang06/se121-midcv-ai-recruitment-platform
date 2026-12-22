@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, confirmChange, notifyError, notifySuccess } from '@/lib/globalFeedback';
+
 import { RichTextDisplay } from '@/components/editor/RichText';
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useState, useEffect, useRef } from 'react';
@@ -740,7 +742,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
             : data.fileName || `${base}.pdf`;
       await downloadCVFile(cvId, format, fallbackName);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Lỗi khi tải tập tin.');
+      notifyError(err instanceof Error ? err.message : 'Lỗi khi tải tập tin.');
     } finally {
       setDownloadingFormat(null);
     }
@@ -800,12 +802,13 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
 
   const handleSaveDraft = async () => {
     if (!draft || !hasUnsavedChanges || saveInFlight.current) return;
-    await persistDraft(draft);
+    if (!await confirmChange(isVi ? 'Lưu thay đổi bản nháp?' : 'Save draft changes?')) return;
+    if (await persistDraft(draft)) notifySuccess(isVi ? 'Đã lưu bản nháp.' : 'Draft saved.');
   };
 
-  const handleCancelChanges = () => {
+  const handleCancelChanges = async () => {
     if (hasUnsavedChanges) {
-      const confirmDiscard = window.confirm('Bạn có thay đổi chưa lưu. Bạn có chắc chắn muốn hủy bỏ các thay đổi gần nhất không?');
+      const confirmDiscard = await requestConfirmation('Bạn có thay đổi chưa lưu. Bạn có chắc chắn muốn hủy bỏ các thay đổi gần nhất không?');
       if (!confirmDiscard) return;
     }
     if (initialDraftSnapshot) {
@@ -818,7 +821,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
     setSaveError(null);
   };
 
-  const handleCloseModal = () => {
+  const handleCloseModal = async () => {
     if (showConfirmModal) {
       setShowConfirmModal(false);
       setConfirmError(null);
@@ -826,7 +829,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
     }
     if (isSavingDraft || isConfirming) return;
     if (hasUnsavedChanges) {
-      const confirmClose = window.confirm('Bạn có thay đổi bản nháp chưa lưu. Bạn có chắc chắn muốn đóng mà không lưu không?');
+      const confirmClose = await requestConfirmation('Bạn có thay đổi bản nháp chưa lưu. Bạn có chắc chắn muốn đóng mà không lưu không?');
       if (!confirmClose) return;
     }
     onClose();
@@ -835,7 +838,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
   const handleOpenConfirmDialog = () => {
     if (currentProfile?.status === 'CONFIRMED') return;
     if (!hasReviewableProfessionalContent(draft)) {
-      alert(isVi ? 'Hãy thêm nội dung nghề nghiệp trước khi xác nhận hồ sơ.' : 'Add professional content before confirming this CV.');
+      notifyError(isVi ? 'Hãy thêm nội dung nghề nghiệp trước khi xác nhận hồ sơ.' : 'Add professional content before confirming this CV.');
       return;
     }
     setConfirmError(null);
@@ -866,6 +869,7 @@ const CVExtractionReviewModalContent: React.FC<CVExtractionReviewModalProps> = (
         }
       }
       await confirmCandidateCV(cvId);
+      notifySuccess(isVi ? 'Đã xác nhận CV.' : 'CV confirmed.');
       setShowConfirmModal(false);
       setConfirmError(null);
       setIsEditing(false);
