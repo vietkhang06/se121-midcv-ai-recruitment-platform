@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { formatMatchScore, matchPhaseLabels, matchPresentation, shouldRefreshApplicationMatch } from '@/lib/matchPresentation';
 import { useApplicationMatchRefresh } from '@/lib/useApplicationMatchRefresh';
 import { statusLabel } from '@/lib/statusLabels';
+import { SubmittedCvViewer } from '@/components/recruiter/SubmittedCvViewer';
 import { ApiError } from '@/lib/api';
 import {
   fetchCandidateApplicationDetail, fetchCandidateApplicationHistory, fetchCandidateSkillGap,
@@ -126,20 +127,14 @@ function ApplicationDetail({ id }: { id: string }) {
 
         <Section title={copy('CV đã nộp', 'Submitted CV')}>
           {detail.cv ? <>
-            <p className="break-words font-semibold">{detail.cv.title}{detail.cv.version !== null && ` · v${detail.cv.version}`}</p>
-            <p className={muted}>{copy('Bản lưu khi nộp đơn', 'Snapshot saved when you applied')}
-              {detail.cv.capturedAt && ` · ${date(detail.cv.capturedAt)}`}</p>
             {detail.cv.skillListAvailable && <p className="break-words text-sm">
               {copy('Kỹ năng đã khai báo', 'Declared skills')} · {detail.cv.declaredSkills.join(', ') || copy('Chưa có', 'None')}
             </p>}
-            {detail.cv.reviewedText && <details>
-              <summary className="cursor-pointer text-[var(--primary)]">{copy('Xem nội dung chuyên môn đã xác nhận', 'View confirmed professional content')}</summary>
-              <pre className={`${muted} mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words font-sans`}>{detail.cv.reviewedText}</pre>
-            </details>}
-            {detail.cv.rawText && <details>
-              <summary className="cursor-pointer text-[var(--primary)]">{copy('Xem văn bản CV gốc đã lưu', 'View saved original CV text')}</summary>
-              <pre className={`${muted} mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words font-sans`}>{detail.cv.rawText}</pre>
-            </details>}
+            <SubmittedCvViewer key={id} applicationId={id} audience="candidate" embedded locale={locale}
+              versionId={detail.cv.versionId ?? undefined}
+              snapshot={{ cvTitle: detail.cv.title, snapshotCreatedAt: detail.cv.capturedAt ?? undefined,
+                rawTextSnapshot: detail.cv.rawText || detail.cv.reviewedText,
+                structuredJsonSnapshot: detail.cv.structuredJsonSnapshot ?? undefined }} />
           </> : <p className={muted}>{copy('Đơn này thiếu bản lưu CV.', 'The CV snapshot is unavailable.')}</p>}
           {detail.coverLetter && <details><summary className="cursor-pointer">{copy('Thư ứng tuyển đã nộp', 'Submitted cover letter')}</summary>
             <p className="mt-2 whitespace-pre-wrap break-words">{detail.coverLetter}</p></details>}

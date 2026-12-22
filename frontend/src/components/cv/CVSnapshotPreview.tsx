@@ -23,7 +23,7 @@ export function CVSnapshotPreview({
   } catch {
     /* Older applications retain their immutable raw snapshot. */
   }
-  if (!Object.keys(profile).length)
+  if (!Object.keys(profile).length || !["personal_info", "summary", "skills", "work_experience", "projects", "education", "certifications", "languages"].some(key => key in profile))
     return (
       <p className="whitespace-pre-wrap text-sm leading-7">
         {fallback || "Chưa có nội dung CV."}
