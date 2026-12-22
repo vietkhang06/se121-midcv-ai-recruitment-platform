@@ -200,6 +200,18 @@ function JobsPageContent() {
     };
   }, [applyJobResults, requestJobs, loadAttempt]);
 
+  // Only a submitted home search asks to jump. Typing in filters must retain focus.
+  useEffect(() => {
+    if (isLoading || window.location.hash !== '#job-results') return;
+    const results = document.getElementById('job-results');
+    if (!results) return;
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      results.focus({ preventScroll: true });
+      results.scrollIntoView({ block: 'start' });
+    }
+    window.history.replaceState(window.history.state, '', location.pathname + location.search);
+  }, [isLoading]);
+
   const retryJobs = () => {
     setFetchError(false);
     setIsLoading(true);
@@ -493,7 +505,7 @@ function JobsPageContent() {
           placeholder={isVi ? 'Ví dụ: React, TypeScript, Docker...' : 'e.g. React, TypeScript, Docker...'}
           value={skillFilter}
           onChange={(e) => setSkillFilter(e.target.value)}
-          className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--input-focus-border)] focus:outline-none"
+          className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text-primary)] midcv-search-input focus:border-[var(--input-focus-border)] focus:outline-none"
         />
       </div>
 
@@ -588,7 +600,7 @@ function JobsPageContent() {
           <select
             value={salaryCurrencyFilter}
             onChange={(e) => setSalaryCurrencyFilter(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--input-focus-border)] focus:outline-none"
+            className="mt-1 w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-2 text-xs text-[var(--text-primary)] midcv-search-input focus:border-[var(--input-focus-border)] focus:outline-none"
           >
             {SALARY_CURRENCIES.map(
               (code) => (
@@ -670,7 +682,7 @@ function JobsPageContent() {
                 onChange={(e) => setSearchKeyword(e.target.value)}
                 placeholder={isVi ? 'Từ khóa chức danh, kỹ năng, công ty...' : 'Job title, skill, company...'}
                 aria-label={isVi ? 'Từ khóa tìm kiếm' : 'Search keyword'}
-                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] "
+                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] midcv-search-input"
               />
               {searchKeyword && (
                 <button
@@ -692,7 +704,7 @@ function JobsPageContent() {
                 onChange={(e) => setLocationKeyword(e.target.value)}
                 placeholder={isVi ? 'Địa điểm (Hà Nội, TP.HCM, Remote...)' : 'Location (City, Remote...)'}
                 aria-label={isVi ? 'Địa điểm tìm kiếm' : 'Search location'}
-                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] "
+                className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] py-2.5 pl-9 pr-8 text-sm text-[var(--text-primary)] midcv-search-input"
               />
               {locationKeyword && (
                 <button
@@ -708,8 +720,8 @@ function JobsPageContent() {
           </div>
 
           {/* Active Filters & Result Count Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
+          <div id="job-results" tabIndex={-1} role="region" aria-label={isVi ? 'Kết quả tìm việc' : 'Job results'} className="scroll-mt-24 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3">
+            <p role="status" aria-atomic="true" className="text-xs font-medium text-[var(--text-secondary)]">
               {isLoading ? (
                 <span>{isVi ? 'Đang tìm kiếm việc làm...' : 'Searching jobs...'}</span>
               ) : (

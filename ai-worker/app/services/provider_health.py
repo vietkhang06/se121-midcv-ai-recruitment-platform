@@ -16,6 +16,9 @@ _verified_primary_model: Optional[tuple[str, str]] = None
 _last_primary_inference = 0.0
 DEFAULT_CACHE_TTL_SECONDS: float = 15.0
 INFERENCE_EVIDENCE_TTL_SECONDS = 120.0
+# Local gateways may accept a routing alias absent from their model catalogue.
+# A longer identity cache is valid only alongside a fresh, successful discovery.
+LOCAL_ALIAS_TTL_SECONDS = 1800.0
 
 
 def note_primary_chat_success(base_url: str, model: str) -> None:
@@ -97,6 +100,7 @@ def check_primary_provider(timeout: float = 1.0) -> Dict[str, Any]:
     model_resolved = False
     http_status = None
     reason = "CONNECTION_FAILED"
+    model_ids = []
 
     try:
         headers = {
@@ -151,6 +155,16 @@ def check_primary_provider(timeout: float = 1.0) -> Dict[str, Any]:
         _verified_primary_model == (settings.LLM_PRIMARY_BASE_URL.rstrip("/"), settings.LLM_PRIMARY_MODEL)
         and time.monotonic() - _last_primary_inference < INFERENCE_EVIDENCE_TTL_SECONDS
     )
+    local_alias = (
+        reason == "MODEL_UNRESOLVED"
+        and any(isinstance(mid, str) and mid.strip() for mid in model_ids)
+        and urlparse(base_url).hostname in {"127.0.0.1", "localhost"}
+        and _verified_primary_model == (settings.LLM_PRIMARY_BASE_URL.rstrip("/"), settings.LLM_PRIMARY_MODEL)
+        and time.monotonic() - _last_primary_inference < LOCAL_ALIAS_TTL_SECONDS
+    )
+    if local_alias:
+        reachable = model_resolved = True
+        reason = "READY"
     if inference_verified and reason in {"READY", "MODEL_UNRESOLVED", "TIMEOUT", "INVALID_RESPONSE"}:
         reachable = model_resolved = True
         reason = "READY"
@@ -165,7 +179,7 @@ def check_primary_provider(timeout: float = 1.0) -> Dict[str, Any]:
         "http_status": http_status,
         "discovery_reason": discovery_reason,
         "verification": "RECENT_INFERENCE" if reachable and inference_verified else (
-            "MODEL_DISCOVERY" if reachable else None
+            "LOCAL_ALIAS_INFERENCE" if local_alias else "MODEL_DISCOVERY" if reachable else None
         ),
     }
 
@@ -182,7 +196,10 @@ def get_llm_providers_health(force_refresh: bool = False, cache_ttl: float = DEF
         if now - _last_provider_check_timestamp < cache_ttl:
             return _cached_provider_health
 
-    result = {"primary": check_primary_provider()}
+    # Local gateways can take more than a second to enumerate routed models.
+    # Stay within the launcher's 5 s health budget without extending hosted probes.
+    local = urlparse(settings.LLM_PRIMARY_BASE_URL).hostname in {"localhost", "127.0.0.1"}
+    result = {"primary": check_primary_provider(timeout=3.0 if local else 1.0)}
 
     _cached_provider_health = result
     _last_provider_check_timestamp = now

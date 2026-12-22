@@ -163,6 +163,8 @@ test.describe('W4-QA-01 — real CV processing to HR ranking (no API mocks)', ()
     expect(submitted, 'Recruiter must see the submitted application').toBeTruthy();
     if (submitted?.aiScoringAvailable === false) {
       expect(submitted.aiProcessingStatus).toBe('PACKAGE_NOT_ELIGIBLE');
+      expect(process.env.MIDCV_E2E_REQUIRE_RANKING, 'Use an AI-eligible QA job to verify ranking').not.toBe('1');
+      test.info().annotations.push({ type: 'scope', description: 'Package ineligible. No ranking was produced.' });
       return;
     }
 

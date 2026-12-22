@@ -11,12 +11,18 @@ const jobId = process.env.MIDCV_E2E_HR_A_JOB_ID;
 const applicationId = process.env.MIDCV_E2E_HR_A_APPLICATION_ID;
 const freshJobId = process.env.MIDCV_E2E_FRESH_JOB_ID;
 
-async function signIn(page: Page, email: string, password: string) {
+async function signIn(page: Page, email: string, password: string, role: 'candidate' | 'recruiter') {
   await page.goto('/login');
   const dialog = page.getByTestId('auth-modal');
   await dialog.locator('#auth-login-email').fill(email);
   await dialog.locator('#auth-login-password').fill(password);
+  const login = page.waitForResponse(response =>
+    response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/auth/login'
+  );
   await dialog.getByRole('button', { name: 'Đăng nhập ngay' }).click();
+  expect((await login).status(), 'Login API must accept the QA account').toBe(200);
+  // The modal can stay mounted while Next.js loads the authenticated workspace.
+  await page.waitForURL(url => url.pathname.split('/')[1] === role, { waitUntil: 'domcontentloaded' });
   await expect(dialog).toHaveCount(0);
 }
 
@@ -51,7 +57,7 @@ for (const width of [390, 768, 1440]) {
     page.on('pageerror', error => errors.push(error.message));
     hrPage.on('pageerror', error => errors.push(error.message));
     try {
-      await signIn(page, candidateEmail!, candidatePassword!);
+      await signIn(page, candidateEmail!, candidatePassword!, 'candidate');
       await capture(page, '/candidate/cvs', output(`cv-library-${width}.png`));
       await capture(page, `/candidate/cvs/builder?edit=${cvId}`, output(`cv-editor-${width}.png`));
       await capture(page, `/candidate/applications/${applicationId}`, output(`candidate-inspection-${width}.png`));
@@ -65,7 +71,7 @@ for (const width of [390, 768, 1440]) {
       await page.keyboard.press('Escape');
       await capture(page, `/jobs/${freshJobId}`, output(`job-detail-${width}.png`));
 
-      await signIn(hrPage, hrEmail!, hrPassword!);
+      await signIn(hrPage, hrEmail!, hrPassword!, 'recruiter');
       await capture(hrPage, '/recruiter', output(`hr-workspace-${width}.png`));
       await capture(hrPage, `/recruiter/jobs/${jobId}/ranking`, output(`hr-ranking-${width}.png`));
       expect(errors).toEqual([]);

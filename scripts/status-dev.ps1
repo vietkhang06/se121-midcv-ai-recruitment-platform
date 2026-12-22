@@ -15,11 +15,13 @@ if (Test-Path -LiteralPath $envFile) {
 }
 $databaseHost = 'localhost'
 $databasePort = 5432
+$databaseName = ''
 $databaseConfigured = $false
 try {
     if ($env:DATABASE_URL -match '^jdbc:postgresql://') {
         $databaseUri = [Uri]$env:DATABASE_URL.Substring('jdbc:'.Length)
         $databaseHost = $databaseUri.Host
+        $databaseName = $databaseUri.AbsolutePath.TrimStart('/')
         $databasePort = if ($databaseUri.IsDefaultPort) { 5432 } else { $databaseUri.Port }
         $databaseConfigured = -not [string]::IsNullOrWhiteSpace($databaseHost)
     }
@@ -86,10 +88,23 @@ if (-not $databaseConfigured) {
     $pgStatus = 'NOT CONFIGURED'
 } elseif (Test-PortOccupied $databasePort $databaseHost) {
     $pgStatus = 'REACHABLE (TCP)'
+    if ($databaseHost -in @('localhost', '127.0.0.1', '::1') -and
+        $databaseName -match '^[a-zA-Z0-9_-]+$' -and (Get-Command docker -ErrorAction SilentlyContinue)) {
+        $mapping = docker compose port postgres 5432 2>$null
+        if ($LASTEXITCODE -eq 0 -and $mapping -match ":${databasePort}$") {
+            $db = docker compose exec -T postgres psql -X -w -U postgres -d $databaseName -Atc "SELECT current_database(), extversion FROM pg_extension WHERE extname='vector'" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $db -like "$databaseName|*") {
+                $pgStatus = "REACHABLE -> postgres:5432/$databaseName (pgvector $($db.Split('|')[1]))"
+            } else { $pgStatus = 'DATABASE OR PGVECTOR UNAVAILABLE' }
+        }
+    }
 }
 
 # AI Worker process status (provider details via /internal/ai/health)
-$workerStatus = Test-HttpUrl "http://127.0.0.1:8000/internal/ai/health"
+try {
+    $worker = Invoke-RestMethod -Uri "http://127.0.0.1:8000/internal/ai/health" -TimeoutSec 5 -ErrorAction Stop
+    $workerStatus = "$($worker.status) (LLM: $($worker.llm.primary.reason), OCR: $($worker.ocr.status))"
+} catch { $workerStatus = 'UNREACHABLE' }
 
 # 3. Check Backend (8080)
 $backendStatus = "NOT RUNNING"

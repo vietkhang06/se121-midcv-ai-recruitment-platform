@@ -91,7 +91,7 @@ export default function AdminDashboardPage() {
                   </span>
                 ) : stats?.aiStatus?.provider ? (
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                    Dịch vụ AI: {stats.aiStatus.provider}
+                    Dịch vụ AI: <span title={stats.aiStatus.provider}>{stats.aiStatus.provider === 'CLOUD_OPENAI_COMPATIBLE' ? 'Đám mây tương thích OpenAI' : stats.aiStatus.provider}</span>
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
