@@ -1,2 +1,5 @@
 import LoginEntry from '@/components/auth/LoginEntry';
-export default LoginEntry;
+
+export default function LoginPage() {
+  return <LoginEntry />;
+}
