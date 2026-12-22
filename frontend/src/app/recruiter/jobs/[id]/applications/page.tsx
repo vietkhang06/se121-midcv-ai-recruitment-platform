@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { compareMatchScores } from '@/lib/matchPresentation';
 import { MatchScoreBadge } from '@/components/recruiter/MatchScoreBadge';
@@ -106,6 +108,7 @@ export default function JobApplicationsPage({ params }: { params: Promise<{ id: 
   const pageIsLoading = isLoading || loadedJobId !== resolvedParams.id;
 
   const handleQuickStatusChange = async (appId: string, newStatus: ApplicationStatus) => {
+    if (!await requestConfirmation({ title: 'Xác nhận chuyển trạng thái ứng viên?', variant: 'warning' })) return;
     const jobId = resolvedParams.id;
     const statusRequestId = ++statusRequestSequenceRef.current;
     statusRequestIdsRef.current.set(appId, statusRequestId);
@@ -116,6 +119,7 @@ export default function JobApplicationsPage({ params }: { params: Promise<{ id: 
       if (!current) return;
       const updated = await updateApplicationStatus(appId, newStatus, 'Cập nhật nhanh từ Pipeline', current.status);
       if (statusRequestIdsRef.current.get(appId) !== statusRequestId || loadedJobId !== jobId || resolvedParams.id !== jobId) return;
+      notifySuccess('Đã cập nhật trạng thái ứng viên.');
       setApplications(prev => prev.map(a => a.id === appId ? { ...a, status: updated.status } : a));
     } catch (err: unknown) {
       if (statusRequestIdsRef.current.get(appId) !== statusRequestId || resolvedParams.id !== jobId) return;

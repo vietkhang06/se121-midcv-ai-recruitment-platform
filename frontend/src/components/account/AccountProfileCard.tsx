@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { Camera, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -24,9 +26,11 @@ export function AccountProfileCard({ name, email, headline }: { name: string; em
       setMessage({ error: true, text: vi ? 'Chọn ảnh JPG hoặc PNG tối đa 5 MB.' : 'Choose a JPG or PNG up to 5 MB.' });
       return;
     }
+    if (busy || !await requestConfirmation(file ? (vi ? 'Cập nhật ảnh đại diện?' : 'Update profile photo?') : (vi ? 'Xóa ảnh đại diện?' : 'Remove profile photo?'))) return;
     setBusy(true);
     try {
       updateAccountIdentity({ avatarId: await saveAccountAvatar(file) });
+      notifySuccess(file ? (vi ? 'Đã cập nhật ảnh.' : 'Photo updated.') : (vi ? 'Đã xóa ảnh.' : 'Photo removed.'));
       setMessage({ text: file ? (vi ? 'Đã cập nhật ảnh.' : 'Photo updated.') : (vi ? 'Đã xóa ảnh.' : 'Photo removed.') });
     } catch {
       setMessage({ error: true, text: vi ? 'Không thể lưu ảnh. Kiểm tra tệp và thử lại.' : 'Could not save the photo. Check the file and try again.' });

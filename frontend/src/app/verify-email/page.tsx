@@ -1,4 +1,5 @@
 'use client';
+import { AnimatedStatusIcon } from '@/components/common/AnimatedStatusIcon';
 
 import React, { useState, useEffect, Suspense, useRef } from 'react';
 import Link from 'next/link';
@@ -9,8 +10,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import {
   CheckCircle2,
-  AlertCircle,
-  Clock,
   RefreshCw,
   ArrowRight,
 } from 'lucide-react';
@@ -129,7 +128,7 @@ function VerifyEmailContent() {
             )}
             {status === 'SUCCESS' && (
               <div className="w-20 h-20 rounded-xl bg-[var(--surface-secondary)] dark:bg-[var(--success)]/20 border border-[var(--border)]/40 flex items-center justify-center text-[var(--success)]">
-                <CheckCircle2 className="w-10 h-10" />
+                <AnimatedStatusIcon kind="success" />
               </div>
             )}
             {status === 'ALREADY_USED' && (
@@ -139,12 +138,12 @@ function VerifyEmailContent() {
             )}
             {status === 'EXPIRED' && (
               <div className="w-20 h-20 rounded-xl bg-[var(--surface-secondary)] dark:bg-[var(--warning)]/20 border border-[var(--border)]/40 flex items-center justify-center text-[var(--warning)] dark:text-[var(--warning)]">
-                <Clock className="w-10 h-10" />
+                <AnimatedStatusIcon kind="warning" />
               </div>
             )}
             {(status === 'INVALID' || status === 'ERROR') && (
               <div className="w-20 h-20 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-500/40 flex items-center justify-center text-rose-600 dark:text-rose-400">
-                <AlertCircle className="w-10 h-10" />
+                <AnimatedStatusIcon kind="error" />
               </div>
             )}
           </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmChange, requestConfirmation, notifySuccess, notifyError } from '@/lib/globalFeedback';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Company, Job } from '@/types';
 import { fetchRecruiterCompany, saveCompanyProfile, submitCompanyVerification, fetchRecruiterJobs } from '@/lib/api';
@@ -115,11 +117,13 @@ export default function CompanyProfilePage() {
 
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!await confirmChange('Lưu thay đổi thông tin doanh nghiệp?')) return;
     setIsSaving(true);
     setSavedSuccess(false);
     setSaveError(null);
     try {
       const updated = await saveCompanyProfile(company);
+      notifySuccess('Đã lưu thông tin doanh nghiệp.');
       setCompany(updated);
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
@@ -132,24 +136,26 @@ export default function CompanyProfilePage() {
 
   const handleSubmitVerification = async () => {
     if (!company.name?.trim()) {
-      alert('Tên doanh nghiệp là bắt buộc khi nộp thẩm định.');
+      notifyError('Tên doanh nghiệp là bắt buộc khi nộp thẩm định.');
       return;
     }
     if (!company.taxCode?.trim()) {
-      alert('Mã số thuế là bắt buộc khi nộp thẩm định.');
+      notifyError('Mã số thuế là bắt buộc khi nộp thẩm định.');
       return;
     }
 
+    if (!await requestConfirmation({ title: 'Gửi hồ sơ thẩm định doanh nghiệp?', variant: 'warning' })) return;
     setIsSubmittingVerification(true);
     setVerificationFeedback(null);
     try {
       await saveCompanyProfile(company);
       const updated = await submitCompanyVerification();
+      notifySuccess('Đã gửi hồ sơ thẩm định.');
       setCompany(updated);
       setVerificationFeedback('Hồ sơ thẩm định doanh nghiệp đã được gửi đến Ban Quản Trị thành công!');
       setTimeout(() => setVerificationFeedback(null), 5000);
     } catch (error: unknown) {
-      alert(getErrorMessage(error, 'Lỗi khi gửi yêu cầu thẩm định doanh nghiệp'));
+      notifyError(getErrorMessage(error, 'Lỗi khi gửi yêu cầu thẩm định doanh nghiệp'));
     } finally {
       setIsSubmittingVerification(false);
     }

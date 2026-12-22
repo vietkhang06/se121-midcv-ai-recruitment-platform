@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -98,6 +100,7 @@ export const SuspensionBanner: React.FC = () => {
         evidenceAttachmentId: evidenceUrl.trim() || undefined,
       });
 
+      notifySuccess('Đã gửi khiếu nại.');
       setSuccessMsg('Đã gửi khiếu nại thành công! Ban quản trị sẽ sớm xem xét.');
       setShowAppealModal(false);
       await fetchNotice();
@@ -114,6 +117,7 @@ export const SuspensionBanner: React.FC = () => {
       setIsSubmitting(true);
       setErrorMsg(null);
       await cancelSuspensionAppeal(notice.appealId, 'Người dùng tự hủy khiếu nại qua portal');
+      notifySuccess('Đã hủy khiếu nại.');
       setShowCancelModal(false);
       await fetchNotice();
     } catch (error: unknown) {

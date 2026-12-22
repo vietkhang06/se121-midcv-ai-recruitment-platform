@@ -606,22 +606,35 @@ public class ApplicationService {
         return response;
     }
 
-    // Checking access also locks rows and records the CV view.
+    // Candidate reads never consume recruiter entitlements or record a recruiter view.
+    private void requireSubmittedCvAccess(User user, UUID applicationId) {
+        if (user == null) throw new UnauthorizedAccessException("Authentication required");
+        if (user.getRole() == com.platform.recruitment.user.Role.CANDIDATE) {
+            applicationRepository.findByIdAndCandidate_User_Id(applicationId, user.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Application", "id", applicationId));
+        } else if (user.getRole() == com.platform.recruitment.user.Role.HR) {
+            getApplicationById(user, applicationId);
+        } else {
+            throw new UnauthorizedAccessException("Cannot read submitted CV");
+        }
+    }
+
+    // HR access also locks rows and records the CV view.
     @Transactional
     public List<java.util.Map<String,Object>> getApplicationSourcePages(User recruiterUser, UUID applicationId) {
-        getApplicationById(recruiterUser, applicationId); // enforces company and entitlement access
+        requireSubmittedCvAccess(recruiterUser, applicationId);
         return jdbcTemplate.queryForList("SELECT page_order,filename_snapshot AS filename,media_type_snapshot AS media_type,size_bytes_snapshot AS size_bytes,sha256_snapshot AS source_sha,extracted_text_snapshot AS extracted_text FROM application_cv_snapshot_pages WHERE application_id=? ORDER BY page_order", applicationId);
     }
 
     @Transactional
     public com.platform.recruitment.cv.DownloadResult getApplicationSourcePage(User recruiterUser, UUID applicationId, int pageOrder) {
-        getApplicationById(recruiterUser, applicationId); // enforces company and entitlement access
+        requireSubmittedCvAccess(recruiterUser, applicationId);
         return cvImageSetService.pageContentForApplication(applicationId, pageOrder);
     }
 
     @Transactional
     public com.platform.recruitment.cv.DownloadResult getApplicationOriginalCv(User recruiterUser, UUID applicationId) {
-        getApplicationById(recruiterUser, applicationId);
+        requireSubmittedCvAccess(recruiterUser, applicationId);
         var files = jdbcTemplate.queryForList("""
                 SELECT stored.storage_key, stored.filename, stored.media_type, stored.source_sha
                 FROM applications app
@@ -630,7 +643,14 @@ public class ApplicationService {
                 JOIN documents source ON source.id = submitted.cv_id AND source.owner_id = candidate.user_id
                 JOIN document_versions stored ON stored.document_id = source.id
                 WHERE app.id = ? AND source.kind = 'CV' AND stored.storage_key IS NOT NULL
-                  AND (stored.id = submitted.id OR stored.version_no < submitted.version_number)
+                  AND (stored.id = submitted.id OR
+                       (stored.version_no < submitted.version_number AND stored.raw_text IS NOT NULL
+                        AND stored.raw_text = submitted.raw_text_content
+                        AND 1 = (SELECT count(DISTINCT previous.source_sha)
+                            FROM document_versions previous
+                            WHERE previous.document_id = source.id AND previous.storage_key IS NOT NULL
+                              AND previous.version_no < submitted.version_number
+                              AND previous.raw_text = submitted.raw_text_content)))
                 ORDER BY (stored.id = submitted.id) DESC, stored.version_no DESC
                 LIMIT 1
                 """, applicationId);

@@ -1,5 +1,7 @@
 'use client';
 
+import { confirmChange, requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
@@ -388,6 +390,7 @@ function CandidateProfileContent() {
       return;
     }
 
+    if (!await confirmChange(vi ? 'Lưu thay đổi thông tin cá nhân?' : 'Save personal information changes?')) return;
     setSaving(true);
     setMessage(undefined);
 
@@ -398,6 +401,7 @@ function CandidateProfileContent() {
         phone: normalizedNextPhone,
       });
 
+      notifySuccess(vi ? 'Đã lưu thông tin cá nhân.' : 'Personal information saved.');
       setProfile(result);
       setFullNameInput(result.fullName || normalizedNextName);
       setPhoneInput(result.phone ?? normalizedNextPhone);
@@ -433,6 +437,7 @@ function CandidateProfileContent() {
       return;
     }
 
+    if (!await confirmChange(vi ? 'Lưu thay đổi URL GitHub?' : 'Save GitHub URL changes?')) return;
     setSavingGithubUrl(true);
     setGithubUrlMessage(undefined);
     stopSyncPolling();
@@ -445,6 +450,7 @@ function CandidateProfileContent() {
         ...profile,
         githubUrl: draftGithubUrl,
       });
+      notifySuccess(vi ? 'Đã cập nhật URL GitHub.' : 'GitHub URL updated.');
       setProfile(result);
       setGithubUrlInput(result.githubUrl || draftGithubUrl);
       setGithubUrlMessage({
@@ -656,10 +662,12 @@ function CandidateProfileContent() {
 
   async function confirmCv() {
     if (!cv) return;
+    if (!await requestConfirmation({ title: vi ? 'Xác nhận CV này?' : 'Confirm this CV?', variant: 'warning' })) return;
     setConfirming(true);
     setCvMessage(undefined);
     try {
       const result = await confirmCandidateCV(cv.id);
+      notifySuccess(vi ? 'Đã xác nhận CV.' : 'CV confirmed.');
       if (result?.status !== 'CONFIRMED') {
         throw new Error('CV confirmation did not complete.');
       }

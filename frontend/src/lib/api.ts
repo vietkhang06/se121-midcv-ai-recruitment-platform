@@ -916,9 +916,10 @@ export const fetchCVImagePage = async (setId: string, pageId: string, signal?: A
   const response = await fetch(`${BASE_URL}/api/v1/candidate/cvs/image-sets/${setId}/pages/${pageId}/content`, { headers: { Authorization: `Bearer ${token}` }, signal });
   if (!response.ok) throw new Error('Không thể tải ảnh CV.'); return response.blob();
 };
-const applicationCvPath = (applicationId: string) => `/api/v1/recruiter/applications/${encodeURIComponent(applicationId)}`;
-export const fetchApplicationCVSourcePages = (applicationId: string, signal?: AbortSignal) =>
-  cvImageRequest<ApplicationCVSourcePage[]>(`${applicationCvPath(applicationId)}/cv-pages`, { signal });
+type SubmittedCvAudience = 'candidate' | 'recruiter';
+const applicationCvPath = (applicationId: string, audience: SubmittedCvAudience) => `/api/v1/${audience}/applications/${encodeURIComponent(applicationId)}`;
+export const fetchApplicationCVSourcePages = (applicationId: string, signal?: AbortSignal, audience: SubmittedCvAudience = 'recruiter') =>
+  cvImageRequest<ApplicationCVSourcePage[]>(`${applicationCvPath(applicationId, audience)}/cv-pages`, { signal });
 
 const fetchSubmittedCvFile = async (path: string, signal?: AbortSignal) => {
   const response = await authorizedFetch(`${BASE_URL}${path}`, { signal, cache: 'no-store' });
@@ -934,14 +935,14 @@ const fetchSubmittedCvFile = async (path: string, signal?: AbortSignal) => {
   return { blob, filename };
 };
 
-export const fetchApplicationOriginalCV = (applicationId: string, signal?: AbortSignal) =>
-  fetchSubmittedCvFile(`${applicationCvPath(applicationId)}/cv-original`, signal);
+export const fetchApplicationOriginalCV = (applicationId: string, signal?: AbortSignal, audience: SubmittedCvAudience = 'recruiter') =>
+  fetchSubmittedCvFile(`${applicationCvPath(applicationId, audience)}/cv-original`, signal);
 
-export const fetchApplicationCVPreview = (applicationId: string, signal?: AbortSignal) =>
-  fetchSubmittedCvFile(`${applicationCvPath(applicationId)}/cv-preview`, signal);
+export const fetchApplicationCVPreview = (applicationId: string, signal?: AbortSignal, audience: SubmittedCvAudience = 'recruiter') =>
+  fetchSubmittedCvFile(`${applicationCvPath(applicationId, audience)}/cv-preview`, signal);
 
-export const fetchApplicationCVSourcePage = (applicationId: string, pageOrder: number, signal?: AbortSignal) =>
-  fetchSubmittedCvFile(`${applicationCvPath(applicationId)}/cv-pages/${pageOrder}`, signal);
+export const fetchApplicationCVSourcePage = (applicationId: string, pageOrder: number, signal?: AbortSignal, audience: SubmittedCvAudience = 'recruiter') =>
+  fetchSubmittedCvFile(`${applicationCvPath(applicationId, audience)}/cv-pages/${pageOrder}`, signal);
 
 // ============================================================
 // 5. PRODUCTION REAL API CLIENT IMPLEMENTATION

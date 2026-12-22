@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -251,6 +253,7 @@ export function JobEditor({ jobId }: { jobId?: string }) {
       if (targetStatus === 'PUBLISHED' && saved.status !== 'PUBLISHED') {
         await publishJob(saved.id);
       }
+      notifySuccess(targetStatus === 'PUBLISHED' ? (locale === 'vi' ? 'Đã lưu tin tuyển dụng.' : 'Job saved.') : (locale === 'vi' ? 'Đã lưu bản nháp.' : 'Draft saved.'));
       setConfirmation(null);
       setSuccessMessage(
         targetStatus === 'PUBLISHED'

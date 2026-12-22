@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -22,7 +24,7 @@ export function RescoreMatchButton({ jobId, applicationId, disabled, settled, on
 
   async function requestRescore() {
     if (pending.current || disabled) return;
-    if (!applicationId && !window.confirm(vi
+    if (!await requestConfirmation(applicationId ? (vi ? 'Chấm lại hồ sơ này?' : 'Rescore this application?') : vi
       ? 'Chấm lại mọi hồ sơ đủ điều kiện của tin này, kể cả hồ sơ ngoài bộ lọc?'
       : 'Rescore every eligible application for this job, including those outside the current filters?')) return;
     pending.current = true;
@@ -34,6 +36,7 @@ export function RescoreMatchButton({ jobId, applicationId, disabled, settled, on
         ? (vi ? `Đã xếp hàng chấm lại ${count} hồ sơ.` : `Queued for rescoring: ${count}.`)
         : (vi ? 'Không có hồ sơ mới được xếp hàng. Hồ sơ có thể đang xử lý hoặc chưa đủ điều kiện.'
           : 'No new work was queued. Applications may already be processing or may not be eligible.') });
+      if (count > 0) notifySuccess(vi ? `Đã xếp hàng chấm lại ${count} hồ sơ.` : `Queued for rescoring: ${count}.`);
       onQueued(count);
     } catch (error) {
       const forbidden = error instanceof ApiError && error.status === 403;

@@ -1,5 +1,7 @@
 "use client";
 
+import { requestConfirmation, confirmChange, notifySuccess } from '@/lib/globalFeedback';
+
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { useLanguage } from '@/context/LanguageContext';
 import { statusLabel } from '@/lib/statusLabels';
@@ -186,10 +188,12 @@ export function RecruitmentWorkspace({ mode = "overview" }: { mode?: "overview" 
 
   const changeStatus = async (application: Application, status: ApplicationStatus) => {
     if (status === application.status) return;
+    if (!await requestConfirmation({ title: 'Xác nhận cập nhật trạng thái hồ sơ?', variant: 'warning' })) return;
     setChanging(application.id);
     setError("");
     try {
       await updateApplicationStatus(application.id, status, "Cập nhật từ màn hình quản lý CV", application.status);
+      notifySuccess('Đã cập nhật trạng thái hồ sơ.');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Không cập nhật được trạng thái.");
@@ -200,12 +204,14 @@ export function RecruitmentWorkspace({ mode = "overview" }: { mode?: "overview" 
 
   const submitCampaign = async () => {
     if (!editing?.name?.trim()) return setError("Nhập tên chiến dịch.");
+    if (!await confirmChange('Lưu chiến dịch tuyển dụng?')) return;
     setSaving(true);
     setError("");
     try {
       await productRequest(`/recruiter/campaigns${editing.id ? `/${editing.id}` : ""}`, {
         name: editing.name.trim(), notes: editing.notes || "", status: editing.status || "ACTIVE", jobIds: editing.job_ids || [],
       }, editing.id ? "PUT" : "POST");
+      notifySuccess('Đã lưu chiến dịch.');
       setEditing(null);
       await load();
     } catch (reason) {
@@ -214,9 +220,10 @@ export function RecruitmentWorkspace({ mode = "overview" }: { mode?: "overview" 
   };
 
   const removeCampaign = async (campaign: Campaign) => {
-    if (!window.confirm(`Xóa chiến dịch “${campaign.name}”? Tin tuyển dụng và hồ sơ vẫn được giữ.`)) return;
+    if (!await requestConfirmation(`Xóa chiến dịch “${campaign.name}”? Tin tuyển dụng và hồ sơ vẫn được giữ.`)) return;
     try {
       await productRequest(`/recruiter/campaigns/${campaign.id}`, undefined, "DELETE");
+      notifySuccess('Đã xóa chiến dịch.');
       if (campaignFilter === campaign.id) setCampaignFilter("");
       await load();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Không xóa được chiến dịch."); }

@@ -1,4 +1,7 @@
 'use client';
+import { AnimatedStatusIcon } from '@/components/common/AnimatedStatusIcon';
+
+import { notifySuccess, requestConfirmation } from '@/lib/globalFeedback';
 
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useState, useEffect, useRef } from 'react';
@@ -233,6 +236,7 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
 
       if (signal.aborted) return;
 
+      notifySuccess(locale === 'vi' ? 'Đã tải CV lên. Đang xử lý nội dung.' : 'CV uploaded. Processing content.');
       setUploadedCv(savedCv);
       setStatus('PROCESSING');
       setProcessingProgress(null);
@@ -284,7 +288,7 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
   const startImageFlow = async () => {
     if (!imageFiles.length) return;
     try { setStatus('UPLOADING'); setProcessingStageMessage('Đang lưu ảnh và nhận dạng từng trang...');
-      const result = await createCVImageSet(imageFiles, cvTitle || 'CV nhiều trang'); setImageSet(result); setStatus('IDLE');
+      const result = await createCVImageSet(imageFiles, cvTitle || 'CV nhiều trang'); notifySuccess(locale === 'vi' ? 'Đã lưu ảnh CV.' : 'CV images uploaded.'); setImageSet(result); setStatus('IDLE');
     } catch (error) { setStatus('IDLE'); setErrorMessage(mapErrorMessage(error)); }
   };
   const mutateImageSet = async (operation: () => Promise<CVImageSet>) => {
@@ -292,6 +296,7 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
   };
   const finishImageFlow = async () => {
     if (!imageSet || imageSet.pages.filter(p => p.status !== 'REMOVED').some(p => p.status !== 'READY')) return;
+    if (!await requestConfirmation(locale === 'vi' ? 'Tạo CV từ các trang ảnh này?' : 'Create CV from these pages?')) return;
     const controller = new AbortController(); abortControllerRef.current = controller;
     try { setStatus('PROCESSING'); setProcessingStageMessage('Đang tạo bản CV từ các trang đã sẵn sàng...');
       const result = await createCVImageSetDraft(imageSet.id, false, controller.signal);
@@ -313,6 +318,7 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
         undefined,
         false
       );
+      notifySuccess(locale === 'vi' ? 'Đã lưu CV.' : 'CV saved.');
       if (onUploadSuccess) onUploadSuccess(targetCv);
       if (onSuccess) onSuccess();
       handleClose();
@@ -378,8 +384,8 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
               <div className="space-y-2">{imageFiles.map((f,i) => <div key={`${f.name}-${i}`} className="flex items-center gap-3 border rounded p-2"><img src={localImagePreviews[i] || ''} alt={`Page ${i+1} preview`} className="h-16 w-12 object-cover"/><span>Trang {i+1}: {f.name}</span></div>)}</div>
               <button onClick={startImageFlow} disabled={!imageFiles.length || Boolean(quota && !quota.canUpload)} className="w-full rounded bg-[var(--primary)] p-3 text-white disabled:opacity-50">Tải ảnh lên và nhận dạng</button></>}
             {imageSet && <><ol className="space-y-3">{imageSet.pages.filter(p=>p.status !== 'REMOVED').map((page,index) => <li key={page.id} className="border rounded p-3"><div className="flex items-center gap-3"><img src={imagePreviews[page.id] || ''} alt={`Trang ${index+1}`} className="h-20 w-16 object-contain"/><div className="flex-1"><b>Trang {index+1}: {page.filename}</b><div className="text-xs">OCR: {statusLabel(page.status, locale)}</div></div>
-              <button aria-label="Di chuyển lên" disabled={!index} onClick={() => { const ids=imageSet.pages.filter(p=>p.status!=='REMOVED').map(p=>p.id); [ids[index-1],ids[index]]=[ids[index],ids[index-1]]; void mutateImageSet(()=>reorderCVImagePages(imageSet.id,ids)); }}><ChevronUp/></button><button aria-label="Di chuyển xuống" disabled={index===imageSet.pages.filter(p=>p.status!=='REMOVED').length-1} onClick={() => { const ids=imageSet.pages.filter(p=>p.status!=='REMOVED').map(p=>p.id); [ids[index],ids[index+1]]=[ids[index+1],ids[index]]; void mutateImageSet(()=>reorderCVImagePages(imageSet.id,ids)); }}><ChevronDown/></button><button aria-label={locale === 'vi' ? 'Xóa trang' : 'Remove page'} onClick={()=>void mutateImageSet(()=>removeCVImagePage(imageSet.id,page.id))}><Trash2/></button>
-              <label className="cursor-pointer text-xs">{locale === 'vi' ? 'Thay tệp' : 'Replace file'}<input type="file" accept="image/*" className="hidden" onChange={e=>{const f=e.target.files?.[0]; if(f) void mutateImageSet(()=>replaceCVImagePage(imageSet.id,page.id,f));}}/></label>{page.status==='FAILED'&&<button onClick={()=>void mutateImageSet(()=>retryCVImagePage(imageSet.id,page.id))}>{locale === 'vi' ? 'Thử lại' : 'Retry'}</button>}</div>
+              <button aria-label="Di chuyển lên" disabled={!index} onClick={() => { const ids=imageSet.pages.filter(p=>p.status!=='REMOVED').map(p=>p.id); [ids[index-1],ids[index]]=[ids[index],ids[index-1]]; void mutateImageSet(()=>reorderCVImagePages(imageSet.id,ids)); }}><ChevronUp/></button><button aria-label="Di chuyển xuống" disabled={index===imageSet.pages.filter(p=>p.status!=='REMOVED').length-1} onClick={() => { const ids=imageSet.pages.filter(p=>p.status!=='REMOVED').map(p=>p.id); [ids[index],ids[index+1]]=[ids[index+1],ids[index]]; void mutateImageSet(()=>reorderCVImagePages(imageSet.id,ids)); }}><ChevronDown/></button><button aria-label={locale === 'vi' ? 'Xóa trang' : 'Remove page'} onClick={async () => { if (await requestConfirmation({title: locale === 'vi' ? 'Xóa trang ảnh này?' : 'Remove this image page?', variant: 'danger'})) { await mutateImageSet(()=>removeCVImagePage(imageSet.id,page.id)); } }}><Trash2/></button>
+              <label className="cursor-pointer text-xs">{locale === 'vi' ? 'Thay tệp' : 'Replace file'}<input type="file" accept="image/*" className="hidden" onChange={async e=>{const f=e.target.files?.[0]; if(f && await requestConfirmation(locale === 'vi' ? 'Thay ảnh của trang này?' : 'Replace this page image?')) await mutateImageSet(()=>replaceCVImagePage(imageSet.id,page.id,f));}}/></label>{page.status==='FAILED'&&<button onClick={()=>void mutateImageSet(()=>retryCVImagePage(imageSet.id,page.id))}>{locale === 'vi' ? 'Thử lại' : 'Retry'}</button>}</div>
               {page.extracted_text && <pre className="mt-2 max-h-20 overflow-auto whitespace-pre-wrap text-xs">{page.extracted_text}</pre>}</li>)}</ol>
               <div className="rounded bg-slate-50 p-3 text-xs whitespace-pre-wrap">{imageSet.pages.filter(p=>p.status!=='REMOVED').map(p=>p.extracted_text||'').join('\n\n')}</div>
               <button onClick={finishImageFlow} disabled={!imageSet.pages.some(p=>p.status!=='REMOVED')||imageSet.pages.filter(p=>p.status!=='REMOVED').some(p=>p.status!=='READY')} className="w-full rounded bg-[var(--primary)] p-3 text-white disabled:opacity-50">Xác nhận nội dung và tạo CV</button></>}
@@ -449,7 +455,7 @@ export const CVUploadModal: React.FC<CVUploadModalProps> = ({ isOpen, onClose, o
           <div className="py-10 text-center space-y-5">
             <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--primary-light)] overflow-hidden">
               {status === 'COMPLETED' ? (
-                <CheckCircle2 className="h-9 w-9 text-[var(--success)]" aria-hidden="true" />
+                <AnimatedStatusIcon kind="success" />
               ) : (
                 <>
                   <FileText className="h-8 w-8 text-[var(--primary)] dark:text-blue-400" aria-hidden="true" />

@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { useLanguage } from '@/context/LanguageContext';
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -192,10 +194,12 @@ export default function AdminModerationPage() {
 
   // Handle Review Appeal
   const handleStartReview = async (appeal: SuspensionAppeal) => {
+    if (!await requestConfirmation({ title: 'Bắt đầu xét duyệt khiếu nại?', variant: 'warning' })) return;
     setSubmitting(true);
     setFeedback(null);
     try {
       await startReviewAdminAppeal(appeal.id);
+      notifySuccess('Đã bắt đầu xét duyệt khiếu nại.');
       setFeedback({ type: 'success', text: 'Đã chuyển đơn khiếu nại sang trạng thái đang xét duyệt.' });
       fetchAppeals();
     } catch (error: unknown) {
@@ -219,9 +223,11 @@ export default function AdminModerationPage() {
     try {
       if (appealAction === 'APPROVE') {
         await approveAdminAppeal(selectedAppeal.id, appealResolutionNote.trim());
+      notifySuccess('Đã chấp thuận khiếu nại.');
         setFeedback({ type: 'success', text: 'Đã chấp thuận khiếu nại và gỡ bỏ trạng thái đình chỉ thành công!' });
       } else if (appealAction === 'REJECT') {
         await rejectAdminAppeal(selectedAppeal.id, appealResolutionNote.trim());
+      notifySuccess('Đã bác bỏ khiếu nại.');
         setFeedback({ type: 'success', text: 'Đã bác bỏ đơn khiếu nại đình chỉ.' });
       }
       setSelectedAppeal(null);
@@ -256,6 +262,7 @@ export default function AdminModerationPage() {
         type: 'success',
         text: `Đã ${jobAction === 'SUSPEND' ? 'đình chỉ' : 'khôi phục'} tin tuyển dụng "${selectedJob.title}".`
       });
+      notifySuccess('Đã cập nhật trạng thái tin.');
       setSelectedJob(null);
       setJobAction(null);
       fetchJobs();
@@ -282,6 +289,7 @@ export default function AdminModerationPage() {
         type: 'success',
         text: `Báo cáo đã được ${reportAction === 'RESOLVE' ? 'giải quyết thành công' : 'bác bỏ'}.`
       });
+      notifySuccess('Đã xử lý báo cáo.');
       setSelectedReport(null);
       setReportAction(null);
       fetchReports();

@@ -160,4 +160,30 @@ class ApplicationSnapshotImmutableTest {
 
     private UUID applicationId(ApplicationResponse response) { return response.getId(); }
     private UUID versionId() { return cvVersionRepository.findByCvIdOrderByVersionNumberDesc(originalCV.getId()).get(0).getId(); }
+
+    @Test
+    void candidateCanReadOnlyOwnSubmittedImagePageMetadata() {
+        UUID applicationId = UUID.randomUUID();
+        when(applicationRepository.findByIdAndCandidate_User_Id(applicationId, candidateUser.getId()))
+                .thenReturn(Optional.of(Application.builder().candidate(candidateProfile).job(publishedJob).build()));
+        var page = java.util.Map.<String, Object>of("page_order", 1, "filename", "page.png");
+        when(jdbcTemplate.queryForList(contains("FROM application_cv_snapshot_pages"), eq(applicationId)))
+                .thenReturn(List.of(page));
+        assertEquals(List.of(page), applicationService.getApplicationSourcePages(candidateUser, applicationId));
+        verify(applicationRepository, never()).findById(applicationId);
+    }
+
+    @Test
+    void candidateCannotReadOtherCandidatesSubmittedFiles() {
+        UUID applicationId = UUID.randomUUID();
+        when(applicationRepository.findByIdAndCandidate_User_Id(applicationId, candidateUser.getId()))
+                .thenReturn(Optional.empty());
+        assertThrows(com.platform.recruitment.common.ResourceNotFoundException.class,
+                () -> applicationService.getApplicationOriginalCv(candidateUser, applicationId));
+        assertThrows(com.platform.recruitment.common.ResourceNotFoundException.class,
+                () -> applicationService.getApplicationSourcePages(candidateUser, applicationId));
+        assertThrows(com.platform.recruitment.common.ResourceNotFoundException.class,
+                () -> applicationService.getApplicationSourcePage(candidateUser, applicationId, 1));
+        verifyNoInteractions(jdbcTemplate);
+    }
 }

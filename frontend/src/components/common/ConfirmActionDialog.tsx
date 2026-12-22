@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatedStatusIcon } from './AnimatedStatusIcon';
 
 export type ConfirmVariant = 'info' | 'warning' | 'danger';
 
@@ -32,53 +34,39 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
   onCancel,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const confirmBtnRef = useRef<HTMLButtonElement>(null);
-
-  // Focus trap & ESC handler
+  const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const latest = useRef({ isLoading, onCancel });
+  useEffect(() => { latest.current = { isLoading, onCancel }; }, [isLoading, onCancel]);
   useEffect(() => {
     if (!isOpen) return;
-
-    // Focus confirm button when opened
-    const timer = setTimeout(() => {
-      confirmBtnRef.current?.focus();
-    }, 50);
-
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const timer = window.setTimeout(() => cancelBtnRef.current?.focus(), 0);
     const handleKeyDown = (e: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (!dialog || Array.from(document.querySelectorAll('[data-midcv-confirm]')).at(-1) !== dialog.parentElement) return;
       if (e.key === 'Escape') {
-        if (!isLoading) {
-          onCancel();
-        }
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!latest.current.isLoading) latest.current.onCancel();
       }
-
-      if (e.key === 'Tab' && dialogRef.current) {
-        const focusableElements = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (focusableElements.length === 0) return;
-
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === firstElement) {
-            lastElement.focus();
-            e.preventDefault();
-          }
-        } else {
-          if (document.activeElement === lastElement) {
-            firstElement.focus();
-            e.preventDefault();
-          }
+      if (e.key === 'Tab') {
+        e.stopImmediatePropagation();
+        const items = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')).filter(el => el.getClientRects().length > 0);
+        const first = items[0], last = items[items.length - 1];
+        if (!first || !last) { e.preventDefault(); dialog.focus(); return; }
+        if (!dialog.contains(document.activeElement) || (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+          e.preventDefault(); (e.shiftKey ? last : first).focus();
         }
       }
     };
-
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener('keydown', handleKeyDown);
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
-  }, [isOpen, isLoading, onCancel]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -89,22 +77,12 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
           iconBg: 'bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400',
           btnBg: 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500',
           border: 'border-red-200 dark:border-red-900',
-          icon: (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          ),
         };
       case 'warning':
         return {
           iconBg: 'bg-amber-100 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400',
           btnBg: 'bg-amber-600 hover:bg-amber-700 text-white focus:ring-amber-500',
           border: 'border-amber-200 dark:border-amber-900',
-          icon: (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          ),
         };
       case 'info':
       default:
@@ -112,43 +90,39 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
           iconBg: 'bg-blue-100 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400',
           btnBg: 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500',
           border: 'border-blue-200 dark:border-blue-900',
-          icon: (
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          ),
         };
     }
   };
 
   const styles = getVariantStyles();
 
-  return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+  return createPortal(
+    <div data-midcv-confirm=""
+      className="midcv-confirm-backdrop fixed inset-0 z-[10000] overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="confirm-dialog-title"
-      aria-describedby="confirm-dialog-description"
+      aria-busy={isLoading}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
     >
       <div
-        ref={dialogRef}
-        className="relative bg-white dark:bg-slate-900 rounded-xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 transition-all transform scale-100"
+        ref={dialogRef} tabIndex={-1}
+        className="midcv-confirm-panel relative max-h-[90dvh] overflow-y-auto bg-white dark:bg-slate-900 rounded-xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 transition-all transform scale-100"
       >
         <div className="flex items-start gap-4">
           <div className={`p-3 rounded-xl flex-shrink-0 ${styles.iconBg}`}>
-            {styles.icon}
+            <AnimatedStatusIcon kind={variant === 'danger' ? 'error' : variant} />
           </div>
           <div className="flex-1 min-w-0">
             <h3
-              id="confirm-dialog-title"
+              id={titleId}
               className="text-lg font-bold text-slate-900 dark:text-white leading-6"
             >
               {title}
             </h3>
             {description && (
               <p
-                id="confirm-dialog-description"
+                id={descriptionId}
                 className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed"
               >
                 {description}
@@ -157,7 +131,7 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
             {children && <div className="mt-4">{children}</div>}
 
             {errorMessage && (
-              <div className="mt-3 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl text-sm text-red-600 dark:text-red-400">
+              <div role="alert" className="mt-3 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl text-sm text-red-600 dark:text-red-400">
                 {errorMessage}
               </div>
             )}
@@ -166,6 +140,7 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
 
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
           <button
+            ref={cancelBtnRef}
             type="button"
             disabled={isLoading}
             onClick={onCancel}
@@ -174,8 +149,7 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
             {cancelLabel}
           </button>
           <button
-            ref={confirmBtnRef}
-            type="button"
+                        type="button"
             disabled={isLoading}
             onClick={onConfirm}
             className={`w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${styles.btnBg}`}
@@ -194,6 +168,6 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 };

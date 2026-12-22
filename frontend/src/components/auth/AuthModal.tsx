@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -234,6 +236,7 @@ export const AuthModal: React.FC = () => {
         setPendingVerificationEmail(response.email);
         if (response.devVerificationToken) setDevVerificationToken(response.devVerificationToken);
       }
+      notifySuccess(locale === 'vi' ? 'Đã tạo tài khoản. Vui lòng xác thực email.' : 'Account created. Please verify your email.');
       setResendCooldown(60);
       setActiveTab('VERIFICATION_PENDING');
     } catch (error: unknown) {

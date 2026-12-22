@@ -14,6 +14,7 @@ export type CandidateApplicationDetail = {
     title: string;
     capturedAt: string | null;
     rawText: string;
+    structuredJsonSnapshot?: string | null;
     reviewedText: string;
     declaredSkills: string[];
     skillListAvailable: boolean;

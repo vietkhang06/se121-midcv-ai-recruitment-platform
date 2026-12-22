@@ -27,13 +27,13 @@ public class ApplicationController {
     private final CvOfficePreview officePreview;
     private final com.platform.recruitment.matching.JobMatchingPolicyService jobMatchingPolicyService;
 
-    @GetMapping("/recruiter/applications/{applicationId}/cv-original")
+    @GetMapping({"/recruiter/applications/{applicationId}/cv-original", "/candidate/applications/{applicationId}/cv-original"})
     public ResponseEntity<byte[]> getApplicationOriginalCv(
             @AuthenticationPrincipal User currentUser, @PathVariable UUID applicationId) {
         return cvFile(applicationService.getApplicationOriginalCv(currentUser, applicationId), false);
     }
 
-    @GetMapping("/recruiter/applications/{applicationId}/cv-preview")
+    @GetMapping({"/recruiter/applications/{applicationId}/cv-preview", "/candidate/applications/{applicationId}/cv-preview"})
     public ResponseEntity<byte[]> getApplicationCvPreview(
             @AuthenticationPrincipal User currentUser, @PathVariable UUID applicationId) {
         var original = applicationService.getApplicationOriginalCv(currentUser, applicationId);
@@ -50,13 +50,14 @@ public class ApplicationController {
                 .body(file.data());
     }
 
-    @GetMapping("/recruiter/applications/{applicationId}/cv-pages")
+    @GetMapping({"/recruiter/applications/{applicationId}/cv-pages", "/candidate/applications/{applicationId}/cv-pages"})
     public ResponseEntity<ApiResponse<List<java.util.Map<String,Object>>>> getApplicationCvPages(
             @AuthenticationPrincipal User currentUser, @PathVariable UUID applicationId) {
-        return ResponseEntity.ok(ApiResponse.success(applicationService.getApplicationSourcePages(currentUser, applicationId)));
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .body(ApiResponse.success(applicationService.getApplicationSourcePages(currentUser, applicationId)));
     }
 
-    @GetMapping("/recruiter/applications/{applicationId}/cv-pages/{pageOrder}")
+    @GetMapping({"/recruiter/applications/{applicationId}/cv-pages/{pageOrder}", "/candidate/applications/{applicationId}/cv-pages/{pageOrder}"})
     public ResponseEntity<byte[]> getApplicationCvPage(@AuthenticationPrincipal User currentUser,
             @PathVariable UUID applicationId, @PathVariable int pageOrder) {
         var result = applicationService.getApplicationSourcePage(currentUser, applicationId, pageOrder);

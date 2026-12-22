@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import { statusLabel } from '@/lib/statusLabels';
 import React, { useState, useRef, useEffect } from 'react';
 import { Upload, Eye, Trash2, FileText, Loader2, AlertCircle, X, ExternalLink } from 'lucide-react';
@@ -72,6 +74,7 @@ export const EvidenceAttachmentControl: React.FC<EvidenceAttachmentControlProps>
     setErrorMessage(null);
     try {
       const res = await uploadCVEvidence(cvId, file, itemType, itemId);
+      notifySuccess(vi ? 'Đã tải minh chứng.' : 'Evidence uploaded.');
       onAttachmentChange({
         attachmentId: res.attachment_id,
         cvId: cvId,
@@ -94,10 +97,12 @@ export const EvidenceAttachmentControl: React.FC<EvidenceAttachmentControlProps>
 
   const handleDelete = async () => {
     if (!attachment?.attachmentId) return;
+    if (!await requestConfirmation({ title: vi ? 'Xóa minh chứng này?' : 'Remove this evidence?', variant: 'warning' })) return;
     setIsDeleting(true);
     setErrorMessage(null);
     try {
       await deleteCVEvidence(cvId, attachment.attachmentId);
+      notifySuccess(vi ? 'Đã xóa minh chứng.' : 'Evidence removed.');
       onAttachmentChange(null);
     } catch (error: unknown) {
       setErrorMessage(error instanceof Error ? error.message : (vi ? 'Xóa minh chứng thất bại.' : 'Evidence removal failed.'));

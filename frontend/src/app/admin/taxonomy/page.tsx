@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, confirmChange, notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
@@ -78,10 +80,12 @@ export default function AdminTaxonomyPage() {
   }, [fetchSkills]);
 
   const handleToggleActive = async (skill: TaxonomySkillAdminDto) => {
+    if (!await requestConfirmation({ title: 'Xác nhận thay đổi trạng thái kỹ năng?', variant: 'warning' })) return;
     setTogglingId(skill.id);
     setFeedback(null);
     try {
       await adminApi.toggleTaxonomySkillActive(skill.id);
+      notifySuccess('Đã cập nhật kỹ năng.');
       setFeedback({
         type: 'success',
         text: `Đã ${skill.active ? 'ngừng hoạt động' : 'kích hoạt lại'} kỹ năng "${skill.name}".`
@@ -105,6 +109,7 @@ export default function AdminTaxonomyPage() {
       return;
     }
 
+    if (!await confirmChange('Thêm kỹ năng vào danh mục?')) return;
     setCreating(true);
     setCreateError(null);
     setFeedback(null);
@@ -117,6 +122,7 @@ export default function AdminTaxonomyPage() {
         type: 'success',
         text: `Đã thêm kỹ năng "${newSkillName.trim()}" vào danh mục hệ thống.`
       });
+      notifySuccess('Đã thêm kỹ năng.');
       setIsCreateModalOpen(false);
       setNewSkillName('');
       setNewSkillCategory('');

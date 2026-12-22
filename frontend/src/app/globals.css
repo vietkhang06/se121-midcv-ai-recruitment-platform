@@ -776,3 +776,28 @@ h1, h2, h3, .font-editorial {
   box-shadow: none !important;
   border-color: var(--input-border);
 }
+
+/* MidCV feedback: tiny one-shot motion, no external animations or assets. */
+.midcv-toast-stack { position: fixed; z-index: 10010; inset: 1rem 1rem auto auto; display: grid; gap: .65rem; width: min(390px, calc(100vw - 2rem)); pointer-events: none; }
+.midcv-toast { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; background: var(--surface, white); color: var(--heading, #172033); border: 1px solid var(--border, #dbe4ee); border-radius: 16px; box-shadow: 0 12px 32px #0f172a24; pointer-events: auto; animation: midcv-toast-enter .28s cubic-bezier(.2,.8,.2,1) both; }
+.midcv-toast-close { flex: none; width: 2rem; height: 2rem; border-radius: 9px; font-size: 1.4rem; color: var(--text-secondary, #64748b); }
+.midcv-toast-close:hover { background: var(--surface-secondary, #f1f5f9); }
+.midcv-toast-close:focus-visible { outline: 2px solid var(--primary, #2563eb); }
+.midcv-status-icon { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; animation: midcv-icon-pop .4s cubic-bezier(.2,.8,.3,1.3) both; }
+.midcv-status-icon svg { width: 36px; height: 36px; }
+.midcv-status-success { background: #dcfce7; color: #15803d; }
+.midcv-status-error { background: #fee2e2; color: #b91c1c; }
+.midcv-status-warning { background: #fef3c7; color: #a16207; }
+.midcv-status-info { background: #dbeafe; color: #1d4ed8; }
+.midcv-icon-ring, .midcv-icon-mark { stroke-dasharray: 100; stroke-dashoffset: 100; animation: midcv-icon-draw .4s ease-out forwards; }
+.midcv-icon-mark { animation-delay: .16s; }
+.midcv-confirm-backdrop { animation: midcv-fade-in .15s ease-out both; }
+.midcv-confirm-panel { animation: midcv-toast-enter .24s ease-out both; }
+@keyframes midcv-toast-enter { from { opacity: 0; transform: translateY(-8px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes midcv-icon-pop { from { opacity: .5; transform: scale(.72); } to { opacity: 1; transform: scale(1); } }
+@keyframes midcv-icon-draw { to { stroke-dashoffset: 0; } }
+@keyframes midcv-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .midcv-toast, .midcv-status-icon, .midcv-icon-ring, .midcv-icon-mark, .midcv-confirm-backdrop, .midcv-confirm-panel { animation: none !important; transform: none !important; stroke-dashoffset: 0; }
+}
+@media print { .midcv-toast-stack, .midcv-confirm-backdrop { display: none !important; } }

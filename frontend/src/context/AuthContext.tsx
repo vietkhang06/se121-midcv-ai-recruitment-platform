@@ -1,5 +1,7 @@
 'use client';
 
+import { rememberLoginSuccess } from '@/lib/globalFeedback';
+
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { destinationForRole, normalizeRole, portalHome, clearProfileLink } from '@/lib/navigationIntent';
 import { User, Industry, AuthState } from '@/types';
@@ -157,6 +159,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, password: string) => {
     const result = await loginAccount(email, password);
+    rememberLoginSuccess();
     sessionGeneration.current += 1;
     setUser(result.user);
     setAuthState('AUTHENTICATED');

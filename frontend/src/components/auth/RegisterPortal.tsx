@@ -1,5 +1,7 @@
 "use client";
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -178,6 +180,7 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
             })
           : await registerCandidateAccount(payload);
 
+      notifySuccess(isVi ? 'Đã tạo tài khoản. Vui lòng xác thực email.' : 'Account created. Please verify your email.');
       setSuccessNotice(
         isVi
           ? `Đã tạo tài khoản ${result.email}. Vui lòng xác thực email trước khi đăng nhập.`

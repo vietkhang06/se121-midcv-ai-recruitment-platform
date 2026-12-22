@@ -165,11 +165,16 @@ public class CVImageSetService {
 
   @Transactional(readOnly = true)
   public DownloadResult pageContentForApplication(UUID applicationId, int pageOrder) {
-    List<Map<String, Object>> rows = jdbc.queryForList("SELECT v.storage_key,s.filename_snapshot AS filename,s.media_type_snapshot AS media_type,s.size_bytes_snapshot AS size_bytes " +
+    List<Map<String, Object>> rows = jdbc.queryForList("SELECT v.storage_key,s.filename_snapshot AS filename,s.media_type_snapshot AS media_type,s.size_bytes_snapshot AS size_bytes,s.sha256_snapshot AS source_sha " +
         "FROM application_cv_snapshot_pages s JOIN document_versions v ON v.id=s.source_document_version_id " +
         "WHERE s.application_id=? AND s.page_order=?", applicationId, pageOrder);
     if (rows.isEmpty()) throw new ResourceNotFoundException("ApplicationCVSnapshotPage", "pageOrder", pageOrder);
-    return readPage(rows.get(0));
+    var row = rows.getFirst();
+    var file = readPage(row);
+    if (!Documents.shaHex(file.data()).equals(row.get("source_sha"))) {
+      throw new CustomException(ErrorCode.FILE_STORAGE_FAILED, "Stored CV page checksum does not match.");
+    }
+    return file;
   }
 
   private DownloadResult readPage(Map<String, Object> row) {

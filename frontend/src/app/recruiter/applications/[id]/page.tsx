@@ -1,5 +1,7 @@
 'use client';
 
+import { notifySuccess } from '@/lib/globalFeedback';
+
 import { statusLabel as aiStateLabel } from '@/lib/statusLabels';
 
 import { AccountAvatar } from '@/components/account/AccountAvatar';
@@ -247,6 +249,7 @@ function CandidateMatchInspection({ id }: { id: string }) {
         application.status
       );
 
+      notifySuccess(locale === 'vi' ? 'Đã cập nhật quyết định tuyển dụng.' : 'Recruitment decision updated.');
       decisionRevision.current += 1;
       setApplication(current => current ? { ...current, status: updated.status } : current);
       setSelectedDecision(null);

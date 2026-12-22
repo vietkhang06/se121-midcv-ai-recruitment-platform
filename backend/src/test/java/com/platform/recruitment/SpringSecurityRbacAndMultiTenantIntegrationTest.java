@@ -503,4 +503,49 @@ class SpringSecurityRbacAndMultiTenantIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.applicationId").value(appCand1JobA.getId().toString()));
     }
+
+    @Test
+    void candidateSubmittedFileRouteRejectsWrongRoleAndGuest() throws Exception {
+        String path = "/api/v1/candidate/applications/" + appCand1JobA.getId() + "/cv-original";
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + hrTokenA))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(applicationService);
+    }
+
+    @Test
+    void candidateSubmittedFileRouteDelegatesWithPrincipalAndPrivateCache() throws Exception {
+        UUID id = appCand1JobA.getId();
+        when(applicationService.getApplicationOriginalCv(any(User.class), eq(id)))
+                .thenReturn(new com.platform.recruitment.cv.DownloadResult(new byte[]{1, 2, 3}, "cv.pdf", "application/pdf"));
+        mockMvc.perform(get("/api/v1/candidate/applications/" + id + "/cv-original")
+                        .header("Authorization", "Bearer " + candToken1))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "private, no-store"));
+        verify(applicationService).getApplicationOriginalCv(argThat(user -> candUser1Id.equals(user.getId())), eq(id));
+    }
+
+    @Test
+    void candidateSubmittedImagePagesRouteDelegatesWithPrincipalAndPrivateCache() throws Exception {
+        UUID id = appCand1JobA.getId();
+        when(applicationService.getApplicationSourcePages(any(User.class), eq(id)))
+                .thenReturn(List.of(java.util.Map.of("page_order", 1, "filename", "page.png")));
+        when(applicationService.getApplicationSourcePage(any(User.class), eq(id), eq(1)))
+                .thenReturn(new com.platform.recruitment.cv.DownloadResult(new byte[]{1, 2, 3}, "page.png", "image/png"));
+
+        mockMvc.perform(get("/api/v1/candidate/applications/" + id + "/cv-pages")
+                        .header("Authorization", "Bearer " + candToken1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].page_order").value(1))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "private, no-store"));
+        mockMvc.perform(get("/api/v1/candidate/applications/" + id + "/cv-pages/1")
+                        .header("Authorization", "Bearer " + candToken1))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("image/png"));
+
+        verify(applicationService).getApplicationSourcePages(argThat(user -> candUser1Id.equals(user.getId())), eq(id));
+        verify(applicationService).getApplicationSourcePage(argThat(user -> candUser1Id.equals(user.getId())), eq(id), eq(1));
+    }
 }

@@ -36,7 +36,7 @@ public class CandidateApplicationService {
     public record SkillRequirement(String skill, String type, int minimumYears) {}
     public record PinnedJd(UUID id, int version, String title, List<SkillRequirement> requirements) {}
     public record SubmittedCv(UUID versionId, Integer version, String title, ZonedDateTime capturedAt,
-                              String rawText, String reviewedText, List<String> declaredSkills, boolean skillListAvailable) {}
+                              String rawText, String reviewedText, List<String> declaredSkills, boolean skillListAvailable, String structuredJsonSnapshot) {}
     public record Transition(ApplicationStatus from, ApplicationStatus to, ZonedDateTime at) {}
     public record Detail(UUID id, ApplicationJobSummary job, ZonedDateTime appliedAt, ApplicationStatus status,
                          String coverLetter, Boolean aiConsent, ZonedDateTime consentAt, SubmittedCv cv,
@@ -102,7 +102,7 @@ public class CandidateApplicationService {
             return new SubmittedCv(version == null ? null : version.getId(),
                     version == null ? null : version.getVersionNumber(), snapshot.getCvTitle(),
                     snapshot.getSnapshotCreatedAt(), snapshot.getRawTextSnapshot(),
-                    ConfirmedCvInput.textFromSnapshot(structured.toString()), List.copyOf(names), skillNodes.isArray());
+                    ConfirmedCvInput.textFromSnapshot(structured.toString()), List.copyOf(names), skillNodes.isArray(), snapshot.getStructuredJsonSnapshot());
         }).orElse(null);
     }
 

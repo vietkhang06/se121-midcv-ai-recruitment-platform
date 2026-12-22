@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "lenis/dist/lenis.css";
 import "./globals.css";
+import { GlobalFeedbackHost } from "@/components/common/GlobalFeedbackHost";
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -37,6 +38,7 @@ export default function RootLayout({
           <ThemeProvider>
             <LanguageProvider>
               <AuthProvider>
+                <GlobalFeedbackHost />
                 <Navbar />
                 <SuspensionBanner />
                 <main className="flex-1">

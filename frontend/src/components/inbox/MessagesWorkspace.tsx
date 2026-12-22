@@ -1,4 +1,6 @@
 "use client";
+
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
 import { AccountAvatar } from '@/components/account/AccountAvatar';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -339,9 +341,11 @@ function ChatThread({
   }
   async function action(value: string) {
     if (actionBusy) return;
+    if (!await requestConfirmation(vi ? 'Xác nhận thay đổi trạng thái cuộc trò chuyện?' : 'Confirm conversation action?')) return;
     setActionBusy(true);
     try {
       await inbox(`/conversations/${id}/action`, "POST", { action: value });
+      notifySuccess(vi ? 'Đã cập nhật cuộc trò chuyện.' : 'Conversation updated.');
       setThread(await inbox("/conversations/" + id));
       onChange();
     } catch (e) {

@@ -1,5 +1,7 @@
 'use client';
 
+import { requestConfirmation, notifySuccess } from '@/lib/globalFeedback';
+
 import React, { useEffect, useState } from 'react';
 import {
   Cloud,
@@ -94,6 +96,7 @@ export function AiSettingsPanel() {
   }, []);
 
   const handleSave = async () => {
+    if (!await requestConfirmation({ title: 'Xác nhận lưu cấu hình AI?', variant: 'warning' })) return;
     setSaving(true);
     setMessage(null);
     try {
@@ -106,6 +109,7 @@ export function AiSettingsPanel() {
         payload.cloudApiKey = apiKey.trim();
       }
       const updated = await updateAiSettings(payload);
+      notifySuccess('Đã lưu cấu hình AI.');
       setSettings(updated);
       setApiKey('');
       setMessage({ type: 'success', text: 'Đã lưu cấu hình AI thành công.' });
