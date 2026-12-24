@@ -5,7 +5,7 @@ import { notifySuccess } from '@/lib/globalFeedback';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle, ArrowRight, BriefcaseBusiness, Building2, CheckCircle2,
+  AlertCircle, ArrowRight, BriefcaseBusiness, Building2,
   Eye, EyeOff, ExternalLink, Globe, Mail, RefreshCw, User, X,
 } from 'lucide-react';
 import { AnimatedModalShell } from '@/components/motion/AnimatedModalShell';
@@ -16,10 +16,11 @@ import { internalPath } from '@/lib/navigationIntent';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import {
-  checkEmailAvailability, registerCandidateAccount, registerRecruiterAccount, resendVerificationToken,
+  registerCandidateAccount, registerRecruiterAccount, resendVerificationToken,
 } from '@/lib/api';
-import { EmailCheckStatus, Industry } from '@/types';
+import { Industry } from '@/types';
 import { BASE_URL } from '@/lib/api';
+import { hasValidNewPasswordLength } from '@/lib/passwordPolicy';
 
 const TARGET_INDUSTRIES_LIST = [
   'Information Technology', 'Marketing', 'Finance', 'Human Resources', 'Design',
@@ -84,7 +85,6 @@ export const AuthModal: React.FC = () => {
   const [regCompanyName, setRegCompanyName] = useState('');
   const [regCompanyIndustry, setRegCompanyIndustry] = useState<Industry>('Technology');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
-  const [emailCheckStatus, setEmailCheckStatus] = useState<EmailCheckStatus>('UNKNOWN');
   const [registerError, setRegisterError] = useState<string | null>(null);
   const [isRegisterLoading, setIsRegisterLoading] = useState(false);
 
@@ -154,25 +154,9 @@ export const AuthModal: React.FC = () => {
 
   const handleEmailChange = (value: string) => {
     setRegEmail(value);
-    setRegisterError(null);
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    const trimmed = value.trim();
-    if (!trimmed || !trimmed.includes('@') || !trimmed.includes('.')) {
-      setEmailCheckStatus('UNKNOWN');
-      return;
-    }
-    setEmailCheckStatus('CHECKING');
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        const check = await checkEmailAvailability(trimmed);
-        setEmailCheckStatus(check.status);
-        setRegisterError(check.status === 'ALREADY_EXISTS'
-          ? locale === 'vi' ? 'Email này đã được sử dụng. Hãy đăng nhập hoặc sử dụng email khác.' : 'This email is already in use. Please sign in or use another email.'
-          : null);
-      } catch {
-        setEmailCheckStatus('UNKNOWN');
-      }
-    }, 450);
+    setRegisterError(value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+      ? (locale === 'vi' ? 'Định dạng email không hợp lệ.' : 'Enter a valid email address.')
+      : null);
   };
 
   const handleLoginSubmit = async (event: React.FormEvent) => {
@@ -210,12 +194,8 @@ export const AuthModal: React.FC = () => {
       setRegisterError(locale === 'vi' ? 'Mật khẩu xác nhận không khớp.' : 'Passwords do not match.');
       return;
     }
-    if (regPassword.length < 6) {
-      setRegisterError(locale === 'vi' ? 'Mật khẩu phải chứa ít nhất 6 ký tự.' : 'Password must be at least 6 characters.');
-      return;
-    }
-    if (emailCheckStatus === 'ALREADY_EXISTS') {
-      setRegisterError(locale === 'vi' ? 'Email này đã được sử dụng. Hãy đăng nhập hoặc sử dụng email khác.' : 'This email is already in use. Please sign in or use another email.');
+    if (!hasValidNewPasswordLength(regPassword)) {
+      setRegisterError(locale === 'vi' ? 'Mật khẩu phải có từ 15 đến 256 ký tự.' : 'Password must contain 15 to 256 characters.');
       return;
     }
 
@@ -236,7 +216,7 @@ export const AuthModal: React.FC = () => {
         setPendingVerificationEmail(response.email);
         if (response.devVerificationToken) setDevVerificationToken(response.devVerificationToken);
       }
-      notifySuccess(locale === 'vi' ? 'Đã tạo tài khoản. Vui lòng xác thực email.' : 'Account created. Please verify your email.');
+      notifySuccess('Nếu địa chỉ email đủ điều kiện đăng ký, midCV sẽ gửi hướng dẫn xác thực tài khoản. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc sử dụng chức năng quên mật khẩu.');
       setResendCooldown(60);
       setActiveTab('VERIFICATION_PENDING');
     } catch (error: unknown) {
@@ -284,7 +264,7 @@ export const AuthModal: React.FC = () => {
     ? locale === 'vi' ? 'Đăng nhập để tiếp tục hành trình nghề nghiệp của bạn cùng midCV' : 'Sign in to continue your career journey with midCV'
     : activeTab === 'REGISTER'
       ? locale === 'vi' ? 'Tạo hồ sơ miễn phí và bắt đầu hành trình nghề nghiệp thông minh.' : 'Create a free profile and begin a smarter career journey.'
-      : locale === 'vi' ? `Liên kết xác thực đã được gửi đến ${pendingVerificationEmail}` : `A verification link was sent to ${pendingVerificationEmail}`;
+      : 'Nếu địa chỉ email đủ điều kiện đăng ký, midCV sẽ gửi hướng dẫn xác thực tài khoản. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc sử dụng chức năng quên mật khẩu.';
 
   return (
     <AnimatedModalShell isOpen={isAuthModalOpen} onRequestClose={closeAuthModal}
@@ -401,16 +381,7 @@ export const AuthModal: React.FC = () => {
                   </div>
                   <div>
                     <label htmlFor="auth-register-email" className={labelClass}>Email <span className="text-rose-500">*</span></label>
-                    <input id="auth-register-email" type="email" autoComplete="email" value={regEmail} onChange={(event) => handleEmailChange(event.target.value)} placeholder="name@example.com"
-                      className={`${inputClass} ${emailCheckStatus === 'AVAILABLE' ? 'border-emerald-400' : emailCheckStatus === 'ALREADY_EXISTS' ? 'border-rose-400' : ''}`} required />
-                    {emailCheckStatus !== 'UNKNOWN' && (
-                      <p className={`mt-1 flex items-center gap-1 text-[11px] ${emailCheckStatus === 'AVAILABLE' ? 'text-emerald-600' : emailCheckStatus === 'ALREADY_EXISTS' ? 'text-rose-600' : 'text-[var(--text-secondary)]'}`}>
-                        {emailCheckStatus === 'CHECKING' && <RefreshCw className="h-3 w-3 animate-spin" />}
-                        {emailCheckStatus === 'AVAILABLE' && <CheckCircle2 className="h-3 w-3" />}
-                        {emailCheckStatus === 'ALREADY_EXISTS' && <AlertCircle className="h-3 w-3" />}
-                        {emailCheckStatus === 'CHECKING' ? (locale === 'vi' ? 'Đang kiểm tra email...' : 'Checking email...') : emailCheckStatus === 'AVAILABLE' ? (locale === 'vi' ? 'Email có thể sử dụng.' : 'Email is available.') : (locale === 'vi' ? 'Email đã tồn tại.' : 'Email already exists.')}
-                      </p>
-                    )}
+                    <input id="auth-register-email" type="email" autoComplete="email" value={regEmail} onChange={(event) => handleEmailChange(event.target.value)} placeholder="name@example.com" className={inputClass} required />
                   </div>
                 </div>
                 {registerRole === 'CANDIDATE' ? (
@@ -469,14 +440,14 @@ export const AuthModal: React.FC = () => {
                   <div>
                     <label htmlFor="auth-register-password" className={labelClass}>{locale === 'vi' ? 'Mật khẩu' : 'Password'} <span className="text-rose-500">*</span></label>
                     <div className="relative">
-                      <input id="auth-register-password" type={showRegisterPassword ? 'text' : 'password'} autoComplete="new-password" value={regPassword} onChange={(event) => setRegPassword(event.target.value)} placeholder={locale === 'vi' ? 'Tối thiểu 8 ký tự' : 'At least 8 characters'} className={`${inputClass} pr-11`} required />
+                      <input id="auth-register-password" type={showRegisterPassword ? 'text' : 'password'} autoComplete="new-password" value={regPassword} onChange={(event) => setRegPassword(event.target.value)} placeholder={locale === 'vi' ? '15–256 ký tự' : '15–256 characters'} className={`${inputClass} pr-11`} minLength={15} maxLength={512} required />
                       <button type="button" onClick={() => setShowRegisterPassword((current) => !current)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl p-1 text-[var(--primary)]" aria-label={showRegisterPassword ? 'Hide password' : 'Show password'}>{showRegisterPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                     </div>
                   </div>
                   <div>
                     <label htmlFor="auth-register-confirm" className={labelClass}>{locale === 'vi' ? 'Nhập lại mật khẩu' : 'Confirm password'} <span className="text-rose-500">*</span></label>
                     <div className="relative">
-                      <input id="auth-register-confirm" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" value={regConfirmPassword} onChange={(event) => setRegConfirmPassword(event.target.value)} placeholder={locale === 'vi' ? 'Xác nhận lại mật khẩu' : 'Confirm your password'} className={`${inputClass} pr-11`} required />
+                      <input id="auth-register-confirm" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" value={regConfirmPassword} onChange={(event) => setRegConfirmPassword(event.target.value)} placeholder={locale === 'vi' ? 'Xác nhận lại mật khẩu' : 'Confirm your password'} className={`${inputClass} pr-11`} minLength={15} maxLength={512} required />
                       <button type="button" onClick={() => setShowConfirmPassword((current) => !current)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl p-1 text-[var(--primary)]" aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}>{showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                     </div>
                   </div>
@@ -486,7 +457,7 @@ export const AuthModal: React.FC = () => {
                   <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]" />
                   <span>{locale === 'vi' ? 'Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của midCV.' : 'I agree to the midCV Terms of Service and Privacy Policy.'}</span>
                 </label>
-                <button type="submit" disabled={isRegisterLoading || emailCheckStatus === 'ALREADY_EXISTS'}
+                <button type="submit" disabled={isRegisterLoading}
                   className="flex h-13 w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[var(--primary)] to-[var(--primary)] px-5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--border)]/25 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60">
                   {isRegisterLoading && <RefreshCw className="h-4 w-4 animate-spin" />}<span>{isRegisterLoading ? (locale === 'vi' ? 'Đang tạo tài khoản...' : 'Creating account...') : (locale === 'vi' ? 'Tạo tài khoản & nhận link xác thực' : 'Create account & get verification link')}</span>{!isRegisterLoading && <ArrowRight className="h-5 w-5" />}
                 </button>
@@ -501,7 +472,7 @@ export const AuthModal: React.FC = () => {
           {activeTab === 'VERIFICATION_PENDING' && (
             <div className="mt-7 space-y-4">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-800">
-                <div className="flex items-start gap-3"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white"><Mail className="h-5 w-5" /></div><div><h3 className="font-bold text-[var(--heading)]">{locale === 'vi' ? 'Kiểm tra hộp thư của bạn' : 'Check your inbox'}</h3><p className="mt-1 text-xs leading-5 text-emerald-700">{locale === 'vi' ? 'Nhấn liên kết bảo mật trong email để kích hoạt tài khoản.' : 'Use the secure link in the email to activate your account.'}</p><strong className="mt-1 block break-all text-xs">{pendingVerificationEmail}</strong></div></div>
+                <div className="flex items-start gap-3"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white"><Mail className="h-5 w-5" /></div><div><h3 className="font-bold text-[var(--heading)]">{locale === 'vi' ? 'Yêu cầu đăng ký đã được tiếp nhận' : 'Registration request received'}</h3><p className="mt-1 text-xs leading-5 text-emerald-700">Nếu địa chỉ email đủ điều kiện đăng ký, midCV sẽ gửi hướng dẫn xác thực tài khoản. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc sử dụng chức năng quên mật khẩu.</p></div></div>
               </div>
               {devVerificationToken && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900"><p className="font-bold">{locale === 'vi' ? 'Môi trường phát triển: mã xác thực' : 'Development verification token'}</p><code className="mt-2 block break-all rounded-xl bg-white p-2 text-[var(--heading)]">{devVerificationToken}</code><Link href={`/verify-email?token=${devVerificationToken}`} onClick={closeAuthModal} className="mt-2 inline-flex items-center gap-1 font-semibold text-[var(--primary)] underline"><ExternalLink className="h-3.5 w-3.5" />{locale === 'vi' ? 'Xác thực ngay (mở liên kết)' : 'Verify now (open link)'}</Link></div>}
               {resendMessage && <p role="status" className="rounded-xl bg-[var(--surface-secondary)] p-3 text-xs text-[var(--primary)]">{resendMessage}</p>}

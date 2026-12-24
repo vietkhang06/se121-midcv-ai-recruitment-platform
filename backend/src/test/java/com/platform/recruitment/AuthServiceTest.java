@@ -80,8 +80,6 @@ class AuthServiceTest {
 
     @Test
     void testCheckEmail_Available() {
-        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
-
         EmailCheckResponse response = authService.checkEmail("new@example.com");
 
         assertNotNull(response);
@@ -91,27 +89,26 @@ class AuthServiceTest {
 
     @Test
     void testCheckEmail_AlreadyExists() {
-        when(userRepository.existsByEmail("candidate@example.com")).thenReturn(true);
-
         EmailCheckResponse response = authService.checkEmail("candidate@example.com");
 
         assertNotNull(response);
-        assertTrue(response.isExists());
-        assertEquals("ALREADY_EXISTS", response.getStatus());
+        assertFalse(response.isExists());
+        assertEquals("AVAILABLE", response.getStatus());
+        verify(userRepository, never()).existsByEmail("candidate@example.com");
     }
 
     @Test
     void testRegisterCandidate_CreatesUnverifiedUserAndToken() {
         RegisterCandidateRequest request = new RegisterCandidateRequest();
         request.setEmail("newcandidate@example.com");
-        request.setPassword("Password123!");
+        request.setPassword("LongSecurePassphrase123!");
         request.setFullName("Nguyen Van Candidate");
         request.setAge(24);
         request.setTargetIndustry("Technology");
 
         when(userRepository.existsByEmail(any())).thenReturn(false);
         when(passwordEncoder.encode(any())).thenReturn("hashed_password");
-        when(userRepository.save(any())).thenAnswer(invocation -> {
+        when(userRepository.saveAndFlush(any())).thenAnswer(invocation -> {
             User u = invocation.getArgument(0);
             u.setId(UUID.randomUUID());
             return u;
@@ -124,10 +121,30 @@ class AuthServiceTest {
         assertFalse(response.isEmailVerified());
         assertNull(response.getDevVerificationToken(), "Non-development email providers must not expose verification tokens in HTTP responses");
 
-        verify(userRepository, times(1)).save(any());
+        verify(userRepository, times(1)).saveAndFlush(any());
         verify(candidateProfileRepository, times(1)).save(any());
         verify(emailVerificationTokenRepository, times(1)).save(any());
         verify(emailService, times(1)).sendVerificationEmail(eq("newcandidate@example.com"), anyString());
+    }
+
+    @Test
+    void testRegisterCandidate_DuplicateDoesNotMutateAccountOrSendAnotherToken() {
+        RegisterCandidateRequest request = new RegisterCandidateRequest();
+        request.setEmail("existing@example.com");
+        request.setPassword("A secure passphrase with 123!");
+        request.setFullName("Existing Candidate");
+        request.setAge(24);
+        request.setTargetIndustry("Technology");
+        when(userRepository.existsByEmail("existing@example.com")).thenReturn(true);
+        when(passwordEncoder.encode(anyString())).thenReturn("discarded-hash");
+
+        RegisterResponse response = authService.registerCandidate(request);
+
+        assertEquals(AuthService.REGISTRATION_ACKNOWLEDGEMENT, response.getMessage());
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+        verify(candidateProfileRepository, never()).save(any(CandidateProfile.class));
+        verify(emailVerificationTokenRepository, never()).save(any(EmailVerificationToken.class));
+        verify(emailService, never()).sendVerificationEmail(anyString(), anyString());
     }
 
     @Test
@@ -251,7 +268,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void testResendVerification_RateLimited() {
+    void testResendVerification_CooldownUsesNeutralResponseWithoutResending() {
         User unverifiedUser = User.builder()
                 .email("unverified@example.com")
                 .role(Role.CANDIDATE)
@@ -269,8 +286,21 @@ class AuthServiceTest {
         when(userRepository.findByEmail("unverified@example.com")).thenReturn(Optional.of(unverifiedUser));
         when(emailVerificationTokenRepository.findTopByUserIdOrderByCreatedAtDesc(unverifiedUser.getId())).thenReturn(Optional.of(recentToken));
 
-        CustomException ex = assertThrows(CustomException.class, () -> authService.resendVerification("unverified@example.com"));
-        assertEquals(ErrorCode.RATE_LIMIT_EXCEEDED, ex.getErrorCode());
+        assertEquals(AuthService.RESEND_ACKNOWLEDGEMENT,
+                authService.resendVerification("unverified@example.com"));
+        verify(emailService, never()).sendVerificationEmail(anyString(), anyString());
+    }
+
+    @Test
+    void testResendVerification_AlreadyVerifiedUsesSameNeutralResponse() {
+        User verified = User.builder().email("verified@example.com").role(Role.CANDIDATE).emailVerified(true).build();
+        verified.setId(UUID.randomUUID());
+        when(userRepository.findByEmail("verified@example.com")).thenReturn(Optional.of(verified));
+
+        assertEquals(AuthService.RESEND_ACKNOWLEDGEMENT,
+                authService.resendVerification("verified@example.com"));
+        verify(emailVerificationTokenRepository, never()).findTopByUserIdOrderByCreatedAtDesc(any());
+        verify(emailService, never()).sendVerificationEmail(anyString(), anyString());
     }
 
     @Test
@@ -280,11 +310,11 @@ class AuthServiceTest {
         request.setPassword("SecurePass123!@#");
         request.setFullName("Multi Industry Candidate");
         request.setAge(24);
-        request.setTargetIndustries(List.of("Information Technology", "Marketing", "Finance"));
+        request.setTargetIndustries(List.of("IND_TECH", "IND_DATA_AI", "IND_FINANCE"));
 
         when(userRepository.existsByEmail("multi-ind@example.com")).thenReturn(false);
         when(passwordEncoder.encode(anyString())).thenReturn("hashed-pwd");
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(UUID.randomUUID());
             return u;

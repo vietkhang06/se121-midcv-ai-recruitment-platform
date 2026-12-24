@@ -15,6 +15,7 @@ import {
   registerRecruiterAccount,
 } from "@/lib/api";
 import { PasswordStrengthBar } from "@/components/auth/PasswordStrengthBar";
+import { hasValidNewPasswordLength } from "@/lib/passwordPolicy";
 import { Reveal } from "@/components/motion/Reveal";
 import {
   User,
@@ -109,12 +110,14 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
     setSuccessNotice(null);
 
     const trimmedEmail = email.trim();
-    const trimmedFullName = fullName.trim();
+    const trimmedFullName = fullName.normalize("NFC").replace(/\s+/g, " ").trim();
     const trimmedCompanyName = companyName.trim();
 
-    if (!trimmedFullName) {
+    if (trimmedFullName.length < 2 || trimmedFullName.length > 100 || !/\p{L}/u.test(trimmedFullName) || !/^[\p{L}\p{M} '\u2019-]+$/u.test(trimmedFullName)) {
       setError(
-        isVi ? "Vui lòng nhập họ và tên." : "Please enter your full name.",
+        isVi
+          ? "Họ và tên phải dài 2–100 ký tự, chỉ gồm chữ cái, khoảng trắng, dấu gạch ngang hoặc dấu nháy đơn."
+          : "Full name must be 2–100 characters using letters, spaces, hyphens, or apostrophes.",
       );
       return;
     }
@@ -144,11 +147,11 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
       return;
     }
 
-    if (password.length < 8) {
+    if (!hasValidNewPasswordLength(password)) {
       setError(
         isVi
-          ? "Mật khẩu phải chứa ít nhất 8 ký tự."
-          : "Password must be at least 8 characters.",
+          ? "Mật khẩu phải có từ 15 đến 256 ký tự."
+          : "Password must contain 15 to 256 characters.",
       );
       return;
     }
@@ -452,7 +455,7 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     placeholder={
-                      isVi ? "Tối thiểu 8 ký tự" : "At least 8 characters"
+                      isVi ? "15–256 ký tự" : "15–256 characters"
                     }
                     value={password}
                     onChange={(e) => {
@@ -460,7 +463,8 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
                       setError(null);
                     }}
                     required
-                    minLength={8}
+                    minLength={15}
+                    maxLength={512}
                     className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[var(--surface)] text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--border)]/20 focus:border-[var(--border)] transition"
                   />
                   <button
@@ -511,7 +515,8 @@ function RegisterFormContent({ audience }: { audience?: AuthRole }) {
                       setError(null);
                     }}
                     required
-                    minLength={8}
+                    minLength={15}
+                    maxLength={512}
                     className={`w-full pl-4 pr-11 py-2.5 rounded-xl border bg-white dark:bg-[var(--surface)] text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 transition ${
                       passwordsMatch
                         ? "border-emerald-500 focus:ring-emerald-500/20"

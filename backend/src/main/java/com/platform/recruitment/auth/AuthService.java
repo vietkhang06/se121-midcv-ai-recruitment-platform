@@ -34,6 +34,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+    public static final String REGISTRATION_ACKNOWLEDGEMENT = "Nếu địa chỉ email đủ điều kiện đăng ký, midCV sẽ gửi hướng dẫn xác thực tài khoản. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc sử dụng chức năng quên mật khẩu.";
+    public static final String RESEND_ACKNOWLEDGEMENT = "Nếu email đủ điều kiện, midCV sẽ gửi hướng dẫn xác thực. Vui lòng kiểm tra hộp thư của bạn.";
 
     private final UserRepository userRepository;
     private final CandidateProfileRepository candidateProfileRepository;
@@ -48,12 +50,11 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public EmailCheckResponse checkEmail(String email) {
-        boolean exists = userRepository.existsByEmail(email);
-
+        String normalizedEmail = InputSecurityValidator.normalizeAndValidateEmail(email);
         return EmailCheckResponse.builder()
-                .email(email)
-                .exists(exists)
-                .status(exists ? "ALREADY_EXISTS" : "AVAILABLE")
+                .email(normalizedEmail)
+                .exists(false)
+                .status("AVAILABLE")
                 .build();
     }
 
@@ -65,71 +66,48 @@ public class AuthService {
     }
 
     RegisterResponse registerCandidate(RegisterCandidateRequest request, boolean providerVerified) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new CustomException(
-                    ErrorCode.EMAIL_ALREADY_EXISTS,
-                    "Email is already registered: " + request.getEmail()
-            );
+        String normalizedEmail = InputSecurityValidator.normalizeAndValidateEmail(request.getEmail());
+        String normalizedName = InputSecurityValidator.normalizeAndValidateFullName(request.getFullName());
+        Integer validatedAge = InputSecurityValidator.validateAge(request.getAge());
+        List<String> industries = InputSecurityValidator.normalizeAndValidateIndustries(
+                request.getTargetIndustry(), request.getTargetIndustries());
+        if (!providerVerified) {
+            InputSecurityValidator.validateNewPassword(request.getPassword(), normalizedEmail, normalizedName);
         }
 
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        if (userRepository.existsByEmail(normalizedEmail)) return duplicateRegistrationResponse(normalizedEmail);
+
         User user = User.builder()
-                .email(request.getEmail())
-                .passwordHash(
-                        passwordEncoder.encode(request.getPassword())
-                )
+                .email(normalizedEmail)
+                .passwordHash(encodedPassword)
                 .role(Role.CANDIDATE)
                 .isActive(true)
                 .emailVerified(providerVerified)
                 .build();
 
-        User savedUser = userRepository.save(user);
+        User savedUser = userRepository.saveAndFlush(user);
 
-        String primaryIndustry = request.getTargetIndustry();
-        List<String> industries = request.getTargetIndustries();
-
-        if (industries != null && !industries.isEmpty()) {
-            primaryIndustry = industries.get(0);
-        }
+        String primaryIndustry = industries.isEmpty() ? null : industries.get(0);
 
         CandidateProfile candidateProfile =
                 CandidateProfile.builder()
                         .user(savedUser)
-                        .fullName(request.getFullName())
-                        .age(request.getAge())
+                        .fullName(normalizedName)
+                        .age(validatedAge)
                         .targetIndustry(primaryIndustry)
                         .build();
 
         CandidateProfile savedCandidateProfile =
                 candidateProfileRepository.save(candidateProfile);
 
-        if (industries != null && !industries.isEmpty()) {
-            for (int index = 0; index < industries.size(); index++) {
-                String industryName = industries.get(index);
-
-                if (industryName == null || industryName.isBlank()) {
-                    continue;
-                }
-
-                CandidateTargetIndustry targetIndustry =
-                        CandidateTargetIndustry.builder()
-                                .candidate(savedCandidateProfile)
-                                .industryName(industryName.trim())
-                                .isPrimary(index == 0)
-                                .build();
-
-                candidateTargetIndustryRepository.save(targetIndustry);
-            }
-        } else if (
-                primaryIndustry != null
-                        && !primaryIndustry.isBlank()
-        ) {
+        for (int index = 0; index < industries.size(); index++) {
             CandidateTargetIndustry targetIndustry =
                     CandidateTargetIndustry.builder()
                             .candidate(savedCandidateProfile)
-                            .industryName(primaryIndustry.trim())
-                            .isPrimary(true)
+                            .industryName(industries.get(index))
+                            .isPrimary(index == 0)
                             .build();
-
             candidateTargetIndustryRepository.save(targetIndustry);
         }
 
@@ -155,27 +133,27 @@ public class AuthService {
     }
 
     RegisterResponse registerRecruiter(RegisterRecruiterRequest request, boolean providerVerified) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new CustomException(
-                    ErrorCode.EMAIL_ALREADY_EXISTS,
-                    "Email is already registered: " + request.getEmail()
-            );
+        String normalizedEmail = InputSecurityValidator.normalizeAndValidateEmail(request.getEmail());
+        String normalizedName = InputSecurityValidator.normalizeAndValidateFullName(request.getFullName());
+        if (!providerVerified) {
+            InputSecurityValidator.validateNewPassword(request.getPassword(), normalizedEmail, normalizedName);
         }
 
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        if (userRepository.existsByEmail(normalizedEmail)) return duplicateRegistrationResponse(normalizedEmail);
+
         User user = User.builder()
-                .email(request.getEmail())
-                .passwordHash(
-                        passwordEncoder.encode(request.getPassword())
-                )
+                .email(normalizedEmail)
+                .passwordHash(encodedPassword)
                 .role(Role.HR)
                 .isActive(true)
                 .emailVerified(providerVerified)
                 .build();
 
-        User savedUser = userRepository.save(user);
+        User savedUser = userRepository.saveAndFlush(user);
 
         Company company = Company.builder()
-                .name(request.getCompanyName())
+                .name(request.getCompanyName() == null ? null : request.getCompanyName().trim())
                 .taxCode(request.getCompanyTaxCode())
                 .contactPhone(request.getPhone())
                 .address(request.getCompanyAddress())
@@ -184,20 +162,13 @@ public class AuthService {
                 .verificationStatus(CompanyVerification.PENDING)
                 .build();
 
-        /*
-         * Phải sử dụng instance mà repository trả về.
-         *
-         * Trong trường hợp save() thực hiện merge(), savedCompany mới là
-         * managed entity. Không tiếp tục gắn biến company ban đầu vào
-         * RecruiterProfile vì biến đó có thể vẫn là transient instance.
-         */
         Company savedCompany = companyRepository.save(company);
 
         RecruiterProfile recruiterProfile =
                 RecruiterProfile.builder()
                         .user(savedUser)
                         .company(savedCompany)
-                        .fullName(request.getFullName())
+                        .fullName(normalizedName)
                         .build();
 
         recruiterProfileRepository.save(recruiterProfile);
@@ -214,6 +185,27 @@ public class AuthService {
                 .emailVerified(providerVerified)
                 .devVerificationToken(emailService instanceof com.platform.recruitment.email.MockEmailService ? token : null)
                 .build();
+    }
+
+    static RegisterResponse duplicateRegistrationResponse(String email) {
+        return registrationAcknowledgementResponse(email);
+    }
+
+    static RegisterResponse registrationAcknowledgementResponse(String email) {
+        return RegisterResponse.builder().message(REGISTRATION_ACKNOWLEDGEMENT)
+                .email(email == null ? null : email.trim().toLowerCase(java.util.Locale.ROOT))
+                .emailVerified(false).devVerificationToken(null).build();
+    }
+
+    static boolean isEmailUniqueConstraintViolation(Throwable error) {
+        for (Throwable cause = error; cause != null && cause.getCause() != cause; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && "users_email_key".equalsIgnoreCase(violation.getConstraintName())) return true;
+            if (cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())
+                    && sql.getMessage() != null
+                    && sql.getMessage().toLowerCase(java.util.Locale.ROOT).contains("users_email_key")) return true;
+        }
+        return false;
     }
 
     @Transactional
@@ -264,62 +256,26 @@ public class AuthService {
 
     @Transactional
     public String resendVerification(String email) {
-        Optional<User> userOptional =
-                userRepository.findByEmail(email);
-
-        if (userOptional.isEmpty()) {
-            /*
-             * Trả response chung để tránh lộ việc email
-             * có tồn tại trong hệ thống hay không.
-             */
-            return "If this email is registered and unverified, "
-                    + "a verification link has been sent.";
-        }
-
-        User user = userOptional.get();
-
-        if (Boolean.TRUE.equals(user.getEmailVerified())) {
-            return "Email is already verified. "
-                    + "Please proceed to login.";
-        }
-
-        /*
-         * Giới hạn gửi lại email: 60 giây.
-         */
-        Optional<EmailVerificationToken> lastTokenOptional =
-                emailVerificationTokenRepository
-                        .findTopByUserIdOrderByCreatedAtDesc(
-                                user.getId()
-                        );
-
-        if (lastTokenOptional.isPresent()) {
-            EmailVerificationToken lastToken =
-                    lastTokenOptional.get();
-
-            if (
-                    lastToken.getCreatedAt() != null
-                            && lastToken.getCreatedAt().isAfter(
-                                    ZonedDateTime.now()
-                                            .minusSeconds(60)
-                            )
-            ) {
-                throw new CustomException(
-                        ErrorCode.RATE_LIMIT_EXCEEDED,
-                        "Please wait 60 seconds before requesting "
-                                + "another verification email."
-                );
+        String normalizedEmail = InputSecurityValidator.normalizeAndValidateEmail(email);
+        Optional<User> userOptional = userRepository.findByEmail(normalizedEmail);
+        if (userOptional.isPresent()) {
+            User user = userOptional.get();
+            if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+                Optional<EmailVerificationToken> lastToken = emailVerificationTokenRepository
+                        .findTopByUserIdOrderByCreatedAtDesc(user.getId());
+                boolean cooldownElapsed = lastToken.isEmpty()
+                        || lastToken.get().getCreatedAt() == null
+                        || !lastToken.get().getCreatedAt().isAfter(ZonedDateTime.now().minusSeconds(60));
+                if (cooldownElapsed) generateAndScheduleVerificationEmail(user);
             }
         }
-
-        generateAndScheduleVerificationEmail(user);
-
-        return "Verification email has been sent successfully.";
+        return RESEND_ACKNOWLEDGEMENT;
     }
-
     @Transactional
     public JwtResponse login(LoginRequest request) {
+        String normalizedEmail = InputSecurityValidator.normalizeAndValidateEmail(request.getEmail());
         User user = userRepository
-                .findByEmail(request.getEmail())
+                .findByEmail(normalizedEmail)
                 .orElseThrow(
                         () -> new CustomException(
                                 ErrorCode.AUTHENTICATION_FAILED,
@@ -337,6 +293,11 @@ public class AuthService {
                     ErrorCode.AUTHENTICATION_FAILED,
                     "Invalid email or password."
             );
+        }
+
+        if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
+            user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+            userRepository.save(user);
         }
 
         if (!Boolean.TRUE.equals(user.getIsActive())) {

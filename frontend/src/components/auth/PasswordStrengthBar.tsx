@@ -2,11 +2,22 @@
 
 import React from 'react';
 import { Check, Dot } from 'lucide-react';
+import { passwordCodePointLength } from '@/lib/passwordPolicy';
 
 interface PasswordStrengthBarProps {
   password: string;
   locale: string;
 }
+
+const COMMON_WEAK_PATTERNS = [
+  'password',
+  '123456',
+  'qwerty',
+  'admin123',
+  'letmein',
+  'welcome',
+  'midcv123',
+];
 
 export function evaluatePasswordStrength(pwd: string): {
   score: number;
@@ -15,25 +26,30 @@ export function evaluatePasswordStrength(pwd: string): {
   hasUpper: boolean;
   hasNumber: boolean;
   hasSpecial: boolean;
+  isCommon: boolean;
 } {
-  const hasLength = pwd.length >= 8;
-  const hasLower = /[a-z]/.test(pwd);
-  const hasUpper = /[A-Z]/.test(pwd);
+  const codePointLength = passwordCodePointLength(pwd);
+  const hasLength = codePointLength >= 15 && codePointLength <= 256;
+  const hasLower = /\p{Ll}/u.test(pwd);
+  const hasUpper = /\p{Lu}/u.test(pwd);
   const hasNumber = /[0-9]/.test(pwd);
-  const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
+  const hasSpecial = /[^\p{L}0-9]/u.test(pwd);
+  const lower = pwd.toLowerCase();
+  const isCommon =
+    COMMON_WEAK_PATTERNS.some((p) => lower.includes(p)) ||
+    new Set(Array.from(pwd)).size < 3;
 
   if (!pwd) {
-    return { score: 0, hasLength: false, hasLower: false, hasUpper: false, hasNumber: false, hasSpecial: false };
+    return { score: 0, hasLength: false, hasLower: false, hasUpper: false, hasNumber: false, hasSpecial: false, isCommon: false };
   }
 
   let criteriaCount = 0;
   if (hasLength) criteriaCount++;
+  if (codePointLength >= 24 && codePointLength <= 256) criteriaCount++;
   if (hasLower && hasUpper) criteriaCount++;
-  if (hasNumber) criteriaCount++;
-  if (hasSpecial) criteriaCount++;
+  if (hasNumber || hasSpecial) criteriaCount++;
 
-  // score from 1 to 4
-  const score = Math.max(1, criteriaCount);
+  const score = !hasLength || isCommon ? Math.min(2, Math.max(1, criteriaCount)) : Math.min(4, Math.max(2, criteriaCount));
 
   return {
     score,
@@ -42,6 +58,7 @@ export function evaluatePasswordStrength(pwd: string): {
     hasUpper,
     hasNumber,
     hasSpecial,
+    isCommon,
   };
 }
 
@@ -114,7 +131,7 @@ export function PasswordStrengthBar({ password, locale }: PasswordStrengthBarPro
       <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 pt-1 text-[10px] text-slate-500 dark:text-slate-400">
         <div className={`flex items-center gap-1 ${hasLength ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}`}>
           {hasLength ? <Check className="w-3 h-3 shrink-0" /> : <Dot className="w-3 h-3 shrink-0" />}
-          <span>{isVi ? 'Tối thiểu 8 ký tự' : '8+ characters'}</span>
+          <span>{isVi ? 'Từ 15 đến 256 ký tự' : '15–256 characters'}</span>
         </div>
         <div className={`flex items-center gap-1 ${hasUpper && hasLower ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}`}>
           {hasUpper && hasLower ? <Check className="w-3 h-3 shrink-0" /> : <Dot className="w-3 h-3 shrink-0" />}
