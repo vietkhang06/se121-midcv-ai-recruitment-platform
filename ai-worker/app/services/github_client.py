@@ -1,4 +1,5 @@
 import logging
+import re
 from collections import OrderedDict
 from threading import Lock
 import httpx
@@ -6,6 +7,7 @@ from typing import Dict, Any, Optional, List
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+_GITHUB_USERNAME_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$")
 
 class GitHubClient:
     """
@@ -63,6 +65,11 @@ class GitHubClient:
         Fetch public GitHub user profile, discover public repositories (with pagination),
         and retrieve actual language byte counts via /repos/{owner}/{repo}/languages.
         """
+        cleaned_username = (username or "").strip()
+        if not _GITHUB_USERNAME_RE.match(cleaned_username):
+            logger.warning("[GitHubScan] Rejected invalid GitHub username pattern.")
+            return {"username": cleaned_username, "status": "INVALID_USERNAME", "error": "INVALID_USERNAME"}
+        username = cleaned_username
         logger.info(f"[GitHubScan] Starting scan for username='{username}' against {self.api_base_url}")
         headers = self._get_headers()
 
