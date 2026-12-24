@@ -18,9 +18,10 @@ public class SessionController {
     private final PasswordResetService resets;
     private final JwtTokenProvider tokens;
     private final BrowserSessionCookies browserCookies;
+    private final AuthRateLimiter rateLimiter;
     public record RefreshRequest(@NotBlank String refreshToken) {}
-    public record ForgotRequest(@NotBlank @Email String email) {}
-    public record ResetRequest(@NotBlank String token, @NotBlank @Size(min=8,max=72) String password) {}
+    public record ForgotRequest(@NotBlank @Email @Size(max=255) String email) {}
+    public record ResetRequest(@NotBlank String token, @NotBlank @Size(min=15,max=512) String password) {}
 
     @PostMapping("/refresh")
     public ApiResponse<JwtResponse> refresh(@RequestBody(required = false) RefreshRequest request,
@@ -45,11 +46,15 @@ public class SessionController {
         sessions.revoke(user.getId(), tokens.getSessionId(authorization.substring(7))); return ApiResponse.success("Đã đăng xuất.",null);
     }
     @PostMapping("/forgot-password")
-    public ApiResponse<Void> forgot(@Valid @RequestBody ForgotRequest request) {
+    public ApiResponse<Void> forgot(@Valid @RequestBody ForgotRequest request,
+            jakarta.servlet.http.HttpServletRequest http) {
+        rateLimiter.checkAllowed("forgot-password", http.getRemoteAddr(), 5, java.time.Duration.ofMinutes(5));
         resets.request(request.email()); return ApiResponse.success("Nếu email hợp lệ và đang hoạt động, liên kết đặt lại mật khẩu sẽ được gửi đến hộp thư.", null);
     }
     @PostMapping("/reset-password")
-    public ApiResponse<Void> reset(@Valid @RequestBody ResetRequest request) {
+    public ApiResponse<Void> reset(@Valid @RequestBody ResetRequest request,
+            jakarta.servlet.http.HttpServletRequest http) {
+        rateLimiter.checkAllowed("reset-password", http.getRemoteAddr(), 10, java.time.Duration.ofMinutes(5));
         resets.reset(request.token(),request.password()); return ApiResponse.success("Mật khẩu đã được cập nhật. Hãy đăng nhập lại.",null);
     }
 }

@@ -45,7 +45,7 @@ public class PasswordResetService {
 
     @Transactional
     public void reset(String token, String password) {
-        if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) throw new CustomException(ErrorCode.VALIDATION_ERROR,"Mật khẩu không được vượt quá 72 byte UTF-8.");
+        InputSecurityValidator.validateNewPassword(password, null, null);
         db.queryForList("SELECT id FROM users WHERE id=(SELECT user_id FROM password_reset_tokens WHERE token_hash=?) FOR UPDATE", Documents.shaHex(token));
         List<Map<String,Object>> rows = db.queryForList("SELECT * FROM password_reset_tokens WHERE token_hash=? FOR UPDATE", Documents.shaHex(token));
         if (rows.isEmpty()) throw invalid();

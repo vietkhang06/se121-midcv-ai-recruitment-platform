@@ -47,7 +47,44 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(10);
+        BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(10);
+        return new PasswordEncoder() {
+            private static final String SHA256_BCRYPT_PREFIX = "{sha256-bcrypt}";
+
+            private String sha256Base64(CharSequence rawPassword) {
+                try {
+                    byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(rawPassword.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    return java.util.Base64.getEncoder().encodeToString(digest);
+                } catch (java.security.NoSuchAlgorithmException e) {
+                    throw new IllegalStateException("SHA-256 unavailable", e);
+                }
+            }
+
+            @Override
+            public String encode(CharSequence rawPassword) {
+                return SHA256_BCRYPT_PREFIX + bcrypt.encode(sha256Base64(rawPassword));
+            }
+
+            @Override
+            public boolean matches(CharSequence rawPassword, String encodedPassword) {
+                if (rawPassword == null || encodedPassword == null || encodedPassword.isBlank()) {
+                    return false;
+                }
+                if (encodedPassword.startsWith(SHA256_BCRYPT_PREFIX)) {
+                    return bcrypt.matches(sha256Base64(rawPassword), encodedPassword.substring(SHA256_BCRYPT_PREFIX.length()));
+                }
+                String legacy = encodedPassword.startsWith("{bcrypt}")
+                        ? encodedPassword.substring("{bcrypt}".length())
+                        : encodedPassword;
+                return bcrypt.matches(rawPassword, legacy);
+            }
+
+            @Override
+            public boolean upgradeEncoding(String encodedPassword) {
+                return encodedPassword != null && !encodedPassword.startsWith(SHA256_BCRYPT_PREFIX);
+            }
+        };
     }
 
     @Bean

@@ -2,7 +2,8 @@
 
 import React, { useMemo } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
-import { Check, X, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Check, X } from 'lucide-react';
+import { passwordCodePointLength } from '@/lib/passwordPolicy';
 
 interface PasswordStrengthMeterProps {
   password: string;
@@ -29,7 +30,8 @@ export const PasswordStrengthMeter: React.FC<PasswordStrengthMeterProps> = ({ pa
       };
     }
 
-    const length = password.length >= 8;
+    const codePointLength = passwordCodePointLength(password);
+    const length = codePointLength >= 15 && codePointLength <= 256;
     const hasUpper = /[A-Z]/.test(password);
     const hasLower = /[a-z]/.test(password);
     const hasNumber = /[0-9]/.test(password);
@@ -121,7 +123,7 @@ export const PasswordStrengthMeter: React.FC<PasswordStrengthMeterProps> = ({ pa
             <X className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           )}
           <span className={assessment.checks.length ? 'text-slate-800 dark:text-slate-200 font-medium' : ''}>
-            {t('auth.criteriaLength', 'At least 8 characters')}
+            {t('auth.criteriaLength', '15 to 256 characters')}
           </span>
         </div>
 

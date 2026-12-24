@@ -15,6 +15,7 @@ import {
   registerRecruiterAccount,
 } from '@/lib/api';
 import { PasswordStrengthBar } from '@/components/auth/PasswordStrengthBar';
+import { hasValidNewPasswordLength } from '@/lib/passwordPolicy';
 import { Reveal } from '@/components/motion/Reveal';
 import {
   User,
@@ -140,11 +141,11 @@ function RegisterFormContent() {
       return;
     }
 
-    if (password.length < 8) {
+    if (!hasValidNewPasswordLength(password)) {
       setError(
         isVi
-          ? 'Mật khẩu phải chứa ít nhất 8 ký tự.'
-          : 'Password must be at least 8 characters.'
+          ? 'Mật khẩu phải có từ 15 đến 256 ký tự.'
+          : 'Password must contain 15 to 256 characters.'
       );
       return;
     }
@@ -412,16 +413,15 @@ function RegisterFormContent() {
                     id="register-password-input"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
-                    placeholder={
-                      isVi ? 'Tối thiểu 8 ký tự' : 'At least 8 characters'
-                    }
+                    placeholder={isVi ? '15–256 ký tự' : '15–256 characters'}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       setError(null);
                     }}
                     required
-                    minLength={8}
+                    minLength={15}
+                    maxLength={512}
                     className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[var(--surface)] text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--border)]/20 focus:border-[var(--border)] transition"
                   />
                   <button
@@ -472,7 +472,8 @@ function RegisterFormContent() {
                       setError(null);
                     }}
                     required
-                    minLength={8}
+                    minLength={15}
+                    maxLength={512}
                     className={`w-full pl-4 pr-11 py-2.5 rounded-xl border bg-white dark:bg-[var(--surface)] text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 transition ${
                       passwordsMatch
                         ? 'border-emerald-500 focus:ring-emerald-500/20'
